@@ -5,6 +5,8 @@ import { api, errorMessage, type ApiEnvelope, unwrap } from "../../lib/api";
 import { ErrorNotice, Loading } from "../../components/Feedback";
 import { QueryError } from "../../components/SocialFeedback";
 
+import { WebPushSettings } from "./WebPushSettings";
+
 interface PushSettings {
   push_enabled?: boolean;
   sound_enabled?: boolean;
@@ -60,7 +62,6 @@ function PushSettingsForm({ initial }: { initial: PushSettings }) {
       </Link>
       <div className="page-heading">
         <div>
-          <p className="eyebrow text-brand">TÙY CHỌN CỦA BẠN</p>
           <h1>Cài đặt thông báo</h1>
         </div>
       </div>
@@ -168,6 +169,7 @@ function PushSettingsForm({ initial }: { initial: PushSettings }) {
           </button>
         </fieldset>
       </form>
+      <WebPushSettings />
     </div>
   );
 }

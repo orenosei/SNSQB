@@ -15,6 +15,7 @@ import {
   usePeople,
   acceptFriendRequest,
   declineFriendRequest,
+  withdrawFriendRequest,
   unfriend,
   unblock,
   refreshPeople,
@@ -43,11 +44,12 @@ function FriendRequestCard({
   const [confirm, setConfirm] = useState(false);
   const mutation = useMutation({
     mutationFn: async (
-      action: "accept" | "decline" | "unfriend" | "unblock",
+      action: "accept" | "decline" | "withdraw" | "unfriend" | "unblock",
     ) => {
       const actions = {
         accept: acceptFriendRequest,
         decline: declineFriendRequest,
+        withdraw: withdrawFriendRequest,
         unfriend,
         unblock,
       };
@@ -93,6 +95,11 @@ function FriendRequestCard({
                 ? "Lời mời đã bị từ chối"
                 : "Chưa rõ trạng thái"}
         </span>
+      )}
+      {kind === "sent" && entry.status === "PENDING" && (
+        <button className="button button-secondary" disabled={disabled} onClick={() => mutation.mutate("withdraw")}>
+          Rút lời mời
+        </button>
       )}
       {kind === "friends" && (
         <button
@@ -169,7 +176,6 @@ export function PeoplePage() {
     <div className="social-page people-page">
       <div className="page-heading">
         <div>
-          <p className="eyebrow text-brand">CỘNG ĐỒNG HỌC TẬP</p>
           <h1>Kết nối của bạn</h1>
         </div>
         <Link className="button button-secondary" to="/search">

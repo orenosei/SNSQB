@@ -1,6 +1,7 @@
-﻿import { Suspense, useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  Award,
   BookOpen,
   Bell,
   ClipboardCheck,
@@ -15,6 +16,8 @@ import {
   School,
   Search,
   Settings,
+  ShoppingBag,
+  Trophy,
   UserRound,
   Users,
   Video,
@@ -27,29 +30,35 @@ import { Modal } from "../components/Modal";
 import { logout } from "../features/auth/api";
 import { setSession } from "../features/auth/session";
 import { useProfile } from "../features/profile/api";
+import { saveSearch } from "../features/search/api";
+import { pushConfigured } from "../features/notifications/firebaseConfig";
 import { getNotifications } from "../features/notifications/api";
 import { ChatConnectionProvider } from "../features/chat/ChatConnection";
+import { useSurfaceEntrance } from "./useSurfaceEntrance";
 
 const communityLinks = [
   { label: "Bảng tin", icon: House, to: "/" },
   { label: "Bài viết của tôi", icon: Pencil, to: "/my-posts" },
   { label: "Bạn bè", icon: Users, to: "/friends" },
-  { label: "Tìm kiếm", icon: Search, to: "/search" },
-  { label: "Tin nhắn", icon: MessageCircle, to: "/chat" },
 ];
 const learningLinks = [
   { label: "Ngân hàng câu hỏi", icon: BookOpen, to: "/question-bank" },
   { label: "Bộ câu hỏi của tôi", icon: GraduationCap, to: "/submissions" },
+  { label: "Kho luyện tập", icon: BookOpen, to: "/practice-catalog" },
   { label: "Video bài giảng", icon: Video, to: "/videos" },
 ];
 const teachingLinks = [
   { label: "Duyệt câu hỏi", icon: ClipboardCheck, to: "/lecturer/reviews" },
   { label: "Đề thi", icon: FileCheck2, to: "/lecturer/exams" },
+  { label: "Chủ đề môn học", icon: BookOpen, to: "/lecturer/topics" },
   { label: "Lớp học phần", icon: School, to: "/lecturer/course-classes" },
 ];
 const accountLinks = [
   { label: "Hồ sơ cá nhân", icon: UserRound, to: "/me" },
   { label: "Thông báo", icon: Bell, to: "/notifications" },
+  { label: "Hoạt động & thành tích", icon: Trophy, to: "/rewards" },
+  { label: "Huy hiệu", icon: Award, to: "/badges" },
+  { label: "Vật phẩm trang trí", icon: ShoppingBag, to: "/cosmetics" },
   { label: "Thiết bị đăng nhập", icon: Monitor, to: "/settings/devices" },
   { label: "Cài đặt thông báo", icon: Settings, to: "/settings/notifications" },
 ];
@@ -94,14 +103,32 @@ export function AppShell() {
   const navigate = useNavigate();
   const location = useLocation();
   const client = useQueryClient();
+  useEffect(() => {
+    if (!pushConfigured) return;
+    let cancelled = false;
+    let unsubscribe: (() => void) | undefined;
+    void import("../features/notifications/webPush")
+      .then(({ watchWebPush }) => watchWebPush(() => {
+        void client.invalidateQueries({ queryKey: ["notifications"] });
+      }))
+      .then((cleanup) => {
+        if (cancelled) cleanup?.();
+        else unsubscribe = cleanup;
+      })
+      .catch(() => undefined);
+    return () => { cancelled = true; unsubscribe?.(); };
+  }, [client]);
   const path = location.pathname;
+  const surfaceRef = useRef<HTMLElement>(null);
+  useSurfaceEntrance(surfaceRef, path);
   const mode = path.startsWith("/lecturer/")
     ? "teaching"
     : path.startsWith("/settings/") ||
+        /^\/(rewards|badges|cosmetics)(\/|$)/.test(path) ||
         path === "/me" ||
         path === "/notifications"
       ? "account"
-      : /^\/(question-bank|submissions|practice|videos)(\/|$)/.test(path)
+      : /^\/(question-bank|submissions|practice|practice-catalog|videos)(\/|$)/.test(path)
         ? "learning"
         : "community";
   const isLecturer = profile.data?.role === "LECTURER";
@@ -144,12 +171,12 @@ export function AppShell() {
   );
   const navigationGroups = (
     <>
-      <NavigationGroup label="CỘNG ĐỒNG" links={communityLinks} />
-      <NavigationGroup label="HỌC TẬP" links={learningLinks} />
+      <NavigationGroup label="Cộng đồng" links={communityLinks} />
+      <NavigationGroup label="Học tập" links={learningLinks} />
       {isLecturer && (
-        <NavigationGroup label="GIẢNG DẠY" links={teachingLinks} />
+        <NavigationGroup label="Giảng dạy" links={teachingLinks} />
       )}
-      <NavigationGroup label="TÀI KHOẢN" links={accountLinks} />
+      <NavigationGroup label="Tài khoản" links={accountLinks} />
     </>
   );
   return (
@@ -181,6 +208,7 @@ export function AppShell() {
             </NavLink>
             <NavLink
               to="/"
+              end
               className={mode === "community" ? "workspace-active" : ""}
             >
               Cộng đồng
@@ -203,11 +231,14 @@ export function AppShell() {
               const value = String(
                 new FormData(event.currentTarget).get("query") || "",
               ).trim();
-              if (value)
-                navigate(`/search?query=${encodeURIComponent(value)}&type=ALL`);
+              if (!value) return;
+              navigate(`/search?query=${encodeURIComponent(value)}&type=ALL`);
+              void saveSearch(value).then(
+                () => client.invalidateQueries({ queryKey: ["saved-searches"] }),
+                () => undefined,
+              );
             }}
           >
-            <Search size={17} />
             <input
               name="query"
               aria-label="Tìm kiếm nhanh"
@@ -218,6 +249,20 @@ export function AppShell() {
               <Search size={17} />
             </button>
           </form>
+          <NavLink
+            to="/search"
+            className="icon-button search-shortcut"
+            aria-label="Tìm kiếm"
+          >
+            <Search size={21} />
+          </NavLink>
+          <NavLink
+            to="/chat"
+            className="icon-button message-shortcut"
+            aria-label="Tin nhắn"
+          >
+            <MessageCircle size={21} />
+          </NavLink>
           <NavLink
             to="/notifications"
             className="icon-button notification-shortcut"
@@ -240,6 +285,7 @@ export function AppShell() {
             <Avatar
               name={profile.data?.full_name}
               url={profile.data?.avatar_url}
+              frame={profile.data?.frame_url}
             />
             <span>{profile.data?.full_name || "Trang cá nhân"}</span>
           </NavLink>
@@ -247,10 +293,6 @@ export function AppShell() {
         <aside className="sidebar" aria-label="Điều hướng không gian">
           <div className="sidebar-top">{navigationGroups}</div>
           <div className="sidebar-bottom">
-            <div className="workspace-signature">
-              <span className="status-dot" />
-              Mỗi ngày, thêm một điều hay.
-            </div>
             {logoutButton}
           </div>
         </aside>
@@ -258,18 +300,15 @@ export function AppShell() {
           <Modal
             title="Điều hướng SNSQB"
             className="navigation-modal"
-            onClose={() => {
-              setMenuOpen(false);
-              document.getElementById("menu-toggle")?.focus();
-            }}
+            onClose={() => setMenuOpen(false)}
           >
             <nav id="mobile-navigation" aria-label="Điều hướng chính">
               {navigationGroups}
-              {logoutButton}
             </nav>
+            <div className="navigation-footer">{logoutButton}</div>
           </Modal>
         )}
-        <main className="app-main" id="main-content" tabIndex={-1}>
+        <main ref={surfaceRef} className="app-main" id="main-content" tabIndex={-1}>
           <Suspense fallback={<Loading label="Đang mở không gian học tập…" />}>
             <Outlet />
           </Suspense>

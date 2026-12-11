@@ -7,6 +7,9 @@ playwright-report/
 test-results/
 *.tsbuildinfo
 .DS_Store
+frontend_sample
 debug.log
 test-results-api/
 test-results-realtime/
+.DS_Store
+docs
