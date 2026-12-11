@@ -1,8 +1,8 @@
 @import "tailwindcss";
 
 @theme {
-  --color-brand: var(--brand-primary);
-  --font-sans: "Montserrat Variable", system-ui, sans-serif;
+  --color-brand: var(--x-accent);
+  --font-sans: var(--x-font-sans);
 }
 
 :root {

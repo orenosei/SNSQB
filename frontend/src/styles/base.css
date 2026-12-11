@@ -1,0 +1,48 @@
+@layer base {
+  :root {
+    font-family: var(--x-font-sans);
+    color: var(--x-text);
+    background-color: var(--x-bg);
+    font-synthesis: none;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    margin: 0;
+    min-width: 320px;
+    background-color: var(--x-bg);
+    color: var(--x-text);
+    font-family: var(--x-font-sans);
+    font-size: 15px;
+    line-height: 20px;
+    overflow-y: scroll;
+  }
+
+  ::selection {
+    background-color: var(--x-accent-tint);
+    color: var(--x-text);
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  textarea:focus-visible,
+  select:focus-visible,
+  [tabindex]:focus-visible {
+    outline: 2px solid var(--x-accent);
+    outline-offset: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

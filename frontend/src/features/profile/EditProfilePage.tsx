@@ -1,28 +1,39 @@
 import { useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Check, LoaderCircle, Pencil } from "lucide-react";
+import { Check, LoaderCircle } from "lucide-react";
 import { Link, useNavigate } from "react-router";
 import { ErrorNotice, Loading } from "../../components/Feedback";
+import { SettingsShell } from "../../components/ui/SettingsShell";
 import { errorMessage } from "../../lib/api";
 import { profileKey, updateProfile, useProfile } from "./api";
-import type { Profile, UpdateProfileRequest } from "./types";
 import { ProfileImageField } from "./ProfileImageField";
+import type { Profile, UpdateProfileRequest } from "./types";
 
 export function EditProfilePage() {
   const profile = useProfile();
-  if (profile.isPending) return <Loading />;
-  if (profile.error || !profile.data)
+  if (profile.isPending) {
     return (
-      <div className="page-error">
-        <ErrorNotice message={errorMessage(profile.error)} />
-        <button
-          className="button button-secondary"
-          onClick={() => void profile.refetch()}
-        >
-          Thử lại
-        </button>
-      </div>
+      <SettingsShell title="Chỉnh sửa hồ sơ">
+        <Loading />
+      </SettingsShell>
     );
+  }
+  if (profile.error || !profile.data) {
+    return (
+      <SettingsShell title="Chỉnh sửa hồ sơ">
+        <div className="x-settings-panel">
+          <ErrorNotice message={errorMessage(profile.error)} />
+          <button
+            type="button"
+            className="button button-secondary"
+            onClick={() => void profile.refetch()}
+          >
+            Thử lại
+          </button>
+        </div>
+      </SettingsShell>
+    );
+  }
   return <ProfileForm profile={profile.data} />;
 }
 
@@ -40,6 +51,7 @@ function ProfileForm({ profile }: { profile: Profile }) {
   const [uploads, setUploads] = useState(0);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+
   const mutation = useMutation({
     mutationFn: updateProfile,
     onSuccess: (updated) => {
@@ -47,9 +59,11 @@ function ProfileForm({ profile }: { profile: Profile }) {
       navigate("/me", { replace: true, state: { saved: true } });
     },
   });
+
   function change(key: keyof typeof form, value: string) {
     setForm((previous) => ({ ...previous, [key]: value }));
   }
+
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (mutation.isPending || uploads > 0) return;
@@ -85,29 +99,21 @@ function ProfileForm({ profile }: { profile: Profile }) {
   }
 
   return (
-    <div className="page-container edit-container">
-      <Link className="back-link" to="/me">
-        <ArrowLeft size={17} /> Trở về hồ sơ
-      </Link>
-      <div className="page-heading">
-        <div>
-          <h1>Chỉnh sửa hồ sơ</h1>
-          <p className="muted mt-2">
-            Một vài thông tin để mọi người hiểu bạn hơn.
-          </p>
-        </div>
-        <span className="welcome-icon">
-          <Pencil size={25} />
-        </span>
-      </div>
+    <SettingsShell
+      title="Chỉnh sửa hồ sơ"
+      subtitle="Một vài thông tin để mọi người hiểu bạn hơn"
+    >
       <form
-        className="surface edit-form"
+        className="x-settings-panel"
         onSubmit={submit}
         aria-label="Chỉnh sửa hồ sơ"
       >
-        <fieldset disabled={mutation.isPending}>
-          <legend>Thông tin cá nhân</legend>
-          <div className="field">
+        <fieldset
+          disabled={mutation.isPending}
+          className="x-modal-stack"
+          style={{ border: "none", padding: 0, margin: 0 }}
+        >
+          <div className="x-form-field">
             <label htmlFor="full_name">Họ và tên</label>
             <input
               id="full_name"
@@ -116,9 +122,10 @@ function ProfileForm({ profile }: { profile: Profile }) {
               maxLength={100}
               onChange={(event) => change("full_name", event.target.value)}
             />
-            <span className="field-hint">Tối đa 100 ký tự.</span>
+            <span className="x-post-meta">Tối đa 100 ký tự.</span>
           </div>
-          <div className="field">
+
+          <div className="x-form-field">
             <label htmlFor="bio">Giới thiệu bản thân</label>
             <textarea
               id="bio"
@@ -128,12 +135,13 @@ function ProfileForm({ profile }: { profile: Profile }) {
               placeholder="Chia sẻ một chút về bạn…"
               onChange={(event) => change("bio", event.target.value)}
             />
-            <span className="field-hint text-right">
+            <span className="x-post-meta" style={{ textAlign: "right" }}>
               {form.bio.length}/500 ký tự
             </span>
           </div>
+
           <div className="form-grid">
-            <div className="field">
+            <div className="x-form-field">
               <label htmlFor="gender">Giới tính</label>
               <select
                 id="gender"
@@ -147,7 +155,7 @@ function ProfileForm({ profile }: { profile: Profile }) {
                 <option value="FEMALE">Nữ</option>
               </select>
             </div>
-            <div className="field">
+            <div className="x-form-field">
               <label htmlFor="date_of_birth">Ngày sinh</label>
               <input
                 id="date_of_birth"
@@ -161,7 +169,8 @@ function ProfileForm({ profile }: { profile: Profile }) {
               />
             </div>
           </div>
-          <div className="field">
+
+          <div className="x-form-field">
             <label htmlFor="timezone">Múi giờ</label>
             <input
               id="timezone"
@@ -170,16 +179,20 @@ function ProfileForm({ profile }: { profile: Profile }) {
               required={!!profile.timezone}
               onChange={(event) => change("timezone", event.target.value)}
             />
-            <span className="field-hint">
+            <span className="x-post-meta">
               Ví dụ: Asia/Ho_Chi_Minh, Asia/Tokyo, Europe/Paris.
             </span>
           </div>
-          <div className="form-section-heading">
-            <h2>Ảnh hồ sơ</h2>
-            <p className="muted text-sm">
+
+          <div>
+            <h2 style={{ fontSize: 16, fontWeight: 800, margin: "8px 0 4px" }}>
+              Ảnh hồ sơ
+            </h2>
+            <p className="x-post-meta">
               Chọn ảnh từ thiết bị hoặc sử dụng đường dẫn ảnh có sẵn.
             </p>
           </div>
+
           {(["avatar_url", "cover_url"] as const).map((key) => (
             <ProfileImageField
               key={key}
@@ -193,11 +206,13 @@ function ProfileForm({ profile }: { profile: Profile }) {
             />
           ))}
         </fieldset>
+
         {validation && <ErrorNotice message={validation} />}
         {mutation.isError && (
           <ErrorNotice message={errorMessage(mutation.error)} />
         )}
-        <div className="form-actions">
+
+        <div className="inline-actions">
           <Link
             to="/me"
             className="button button-secondary"
@@ -225,6 +240,6 @@ function ProfileForm({ profile }: { profile: Profile }) {
           </button>
         </div>
       </form>
-    </div>
+    </SettingsShell>
   );
 }

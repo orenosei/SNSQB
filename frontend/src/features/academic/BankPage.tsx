@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router";
 import { ArrowRight, BookOpen, Layers, Plus, X } from "lucide-react";
+import { TabBar } from "../../components/ui/TabBar";
 import { SearchForm } from "../../components/SearchForm";
 import { Loading } from "../../components/Feedback";
 import {
@@ -60,21 +61,18 @@ export function BankPage() {
         </div>
       </div>
       <SearchForm label="Tìm câu hỏi hoặc bộ câu hỏi" value={draft} onChange={setDraft} onSubmit={submit} placeholder="Tìm theo từ khóa, nội dung hoặc mã câu hỏi…"/>
-      <nav className="social-tabs" aria-label="Loại nội dung học tập">
-        {(["SESSION", "QUESTION"] as const).map((value) => (
-          <button
-            key={value}
-            className={value === type ? "tab-active" : ""}
-            aria-pressed={value === type}
-            onClick={() => {
-              setSelected(undefined);
-              setParams({ type: value, ...(term ? { query: term } : {}) });
-            }}
-          >
-            {value === "SESSION" ? "Bộ câu hỏi" : "Câu hỏi"}
-          </button>
-        ))}
-      </nav>
+      <TabBar
+        tabs={[
+          { id: "SESSION", label: "Bộ câu hỏi" },
+          { id: "QUESTION", label: "Câu hỏi" },
+        ]}
+        activeId={type}
+        onChange={(value) => {
+          setSelected(undefined);
+          setParams({ type: value, ...(term ? { query: term } : {}) });
+        }}
+        ariaLabel="Loại nội dung học tập"
+      />
       {selected ? (
         <section
           className="surface question-detail"
@@ -217,6 +215,11 @@ export function BankPage() {
           <QueryError
             error={subjects.error}
             retry={() => void subjects.refetch()}
+          />
+        ) : !subjects.data?.length ? (
+          <EmptyState
+            title="Chưa có môn học"
+            description="Danh mục môn học sẽ hiển thị tại đây khi được cập nhật."
           />
         ) : (
           <div className="subject-grid">

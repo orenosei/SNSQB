@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { Modal } from "../../components/Modal";
 import { ErrorNotice, Loading } from "../../components/Feedback";
+import { Modal } from "../../components/Modal";
 import { LoadMore, QueryError } from "../../components/SocialFeedback";
 import { api, type ApiEnvelope, errorMessage, unwrap } from "../../lib/api";
 import { validId, type CursorPage } from "../../lib/cursor";
@@ -31,6 +31,7 @@ export function HiddenChats({
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const unlocked = expiresAt > Date.now();
+
   const query = useInfiniteQuery({
     queryKey: [...hiddenKey, expiresAt],
     enabled: unlocked && mode === "unlock",
@@ -55,6 +56,7 @@ export function HiddenChats({
       return next === cursor ? undefined : next;
     },
   });
+
   async function submit() {
     if (
       pending ||
@@ -95,6 +97,7 @@ export function HiddenChats({
       setPending(false);
     }
   }
+
   async function lock() {
     setPending(true);
     setError("");
@@ -109,81 +112,107 @@ export function HiddenChats({
       setPending(false);
     }
   }
+
   const items = query.data?.pages.flatMap((page) => page.items || []) || [];
+
   return (
     <Modal title="Kho chat ẩn" pending={pending} onClose={onClose}>
-      <div className="invite-actions">
-        {(["unlock", "set", "change"] as const).map((item) => (
-          <button
-            key={item}
-            className="button button-secondary"
-            aria-pressed={item === mode}
-            disabled={pending}
-            onClick={() => {
-              setMode(item);
-              setPin("");
-              setOldPin("");
-              setError("");
-              setMessage("");
+      <div className="x-modal-stack">
+        <div className="inline-actions">
+          {(["unlock", "set", "change"] as const).map((item) => (
+            <button
+              type="button"
+              key={item}
+              className={`button ${item === mode ? "button-primary" : "button-secondary"}`}
+              aria-pressed={item === mode}
+              disabled={pending}
+              onClick={() => {
+                setMode(item);
+                setPin("");
+                setOldPin("");
+                setError("");
+                setMessage("");
+              }}
+            >
+              {item === "unlock"
+                ? "Kho chat"
+                : item === "set"
+                  ? "Tạo PIN"
+                  : "Đổi PIN"}
+            </button>
+          ))}
+        </div>
+
+        {mode === "unlock" && unlocked ? (
+          <>
+            <button
+              type="button"
+              className="button button-secondary"
+              disabled={pending}
+              onClick={() => void lock()}
+            >
+              Khóa kho chat
+            </button>
+            {query.isPending && <Loading label="Đang tải chat ẩn…" />}
+            {query.isError && (
+              <QueryError
+                error={query.error}
+                retry={() =>
+                  void (query.isFetchNextPageError
+                    ? query.fetchNextPage()
+                    : query.refetch())
+                }
+              />
+            )}
+            {query.isSuccess && !items.length && (
+              <p className="x-post-meta">Kho chưa có hội thoại ẩn.</p>
+            )}
+            <ul className="x-modal-list">
+              {items
+                .filter((item) => validId(item.conversation_id))
+                .map((item) => (
+                  <li className="x-modal-row" key={item.conversation_id}>
+                    <button
+                      type="button"
+                      className="text-button"
+                      onClick={() => onOpen(item)}
+                    >
+                      {item.display_name || "Hội thoại ẩn"}
+                    </button>
+                  </li>
+                ))}
+            </ul>
+            <LoadMore
+              hasNext={query.hasNextPage}
+              pending={query.isFetchingNextPage}
+              load={() => void query.fetchNextPage()}
+            />
+          </>
+        ) : (
+          <form
+            className="x-modal-stack"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void submit();
             }}
           >
-            {item === "unlock"
-              ? "Kho chat"
-              : item === "set"
-                ? "Tạo PIN"
-                : "Đổi PIN"}
-          </button>
-        ))}
-      </div>
-      {mode === "unlock" && unlocked ? (
-        <>
-          <button
-            className="button button-secondary"
-            disabled={pending}
-            onClick={() => void lock()}
-          >
-            Khóa kho chat
-          </button>
-          {query.isPending && <Loading label="Đang tải chat ẩn…" />}
-          {query.isError && (
-            <QueryError
-              error={query.error}
-              retry={() =>
-                void (query.isFetchNextPageError
-                  ? query.fetchNextPage()
-                  : query.refetch())
-              }
-            />
-          )}
-          {query.isSuccess && !items.length && <p>Kho chưa có hội thoại ẩn.</p>}
-          <ul className="rewards-list">
-            {items
-              .filter((item) => validId(item.conversation_id))
-              .map((item) => (
-                <li className="invite-row" key={item.conversation_id}>
-                  <button className="text-button" onClick={() => onOpen(item)}>
-                    {item.display_name || "Hội thoại ẩn"}
-                  </button>
-                </li>
-              ))}
-          </ul>
-          <LoadMore
-            hasNext={query.hasNextPage}
-            pending={query.isFetchingNextPage}
-            load={() => void query.fetchNextPage()}
-          />
-        </>
-      ) : (
-        <form
-          className="rewards-form"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void submit();
-          }}
-        >
-          {mode === "change" && (
+            {mode === "change" && (
+              <label>
+                PIN cũ
+                <input
+                  type="password"
+                  autoComplete="off"
+                  inputMode="numeric"
+                  pattern="[0-9]{6}"
+                  maxLength={6}
+                  required
+                  value={oldPin}
+                  onChange={(event) => setOldPin(event.target.value)}
+                />
+              </label>
+            )}
             <label>
-              PIN cũ{" "}
+              {mode === "unlock" ? "PIN kho chat" : "PIN mới"}
               <input
                 type="password"
                 autoComplete="off"
@@ -191,31 +220,19 @@ export function HiddenChats({
                 pattern="[0-9]{6}"
                 maxLength={6}
                 required
-                value={oldPin}
-                onChange={(event) => setOldPin(event.target.value)}
+                value={pin}
+                onChange={(event) => setPin(event.target.value)}
               />
             </label>
-          )}
-          <label>
-            {mode === "unlock" ? "PIN kho chat" : "PIN mới"}
-            <input
-              type="password"
-              autoComplete="off"
-              inputMode="numeric"
-              pattern="[0-9]{6}"
-              maxLength={6}
-              required
-              value={pin}
-              onChange={(event) => setPin(event.target.value)}
-            />
-          </label>
-          <button className="button button-primary" disabled={pending}>
-            {mode === "unlock" ? "Mở khóa" : "Lưu PIN"}
-          </button>
-        </form>
-      )}
-      {message && <p role="status">{message}</p>}
-      {error && <ErrorNotice message={error} />}
+            <button className="button button-primary" disabled={pending}>
+              {mode === "unlock" ? "Mở khóa" : "Lưu PIN"}
+            </button>
+          </form>
+        )}
+
+        {message && <p role="status" className="x-post-meta">{message}</p>}
+        {error && <ErrorNotice message={error} />}
+      </div>
     </Modal>
   );
 }

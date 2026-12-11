@@ -5,8 +5,9 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { Modal } from "../../components/Modal";
+import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { ErrorNotice, Loading } from "../../components/Feedback";
+import { Modal } from "../../components/Modal";
 import { LoadMore, QueryError } from "../../components/SocialFeedback";
 import { api, type ApiEnvelope, errorMessage, unwrap } from "../../lib/api";
 import { nextCursor, validId, type CursorPage } from "../../lib/cursor";
@@ -60,8 +61,9 @@ function CandidatePicker({
   });
   const candidates =
     results.data?.pages.flatMap((page) => page.items || []) || [];
+
   return (
-    <div className="rewards-form">
+    <div className="x-modal-stack">
       <label>
         Tìm người để mời
         <input
@@ -70,25 +72,23 @@ function CandidatePicker({
         />
       </label>
       {!!selected.length && (
-        <ul>
+        <div className="x-chip-wrap">
           {selected.map((item) => (
-            <li key={item.user_id}>
-              <button
-                type="button"
-                className="text-button"
-                onClick={() =>
-                  onChange(
-                    selected.filter(
-                      (person) => person.user_id !== item.user_id,
-                    ),
-                  )
-                }
-              >
-                Bỏ chọn {item.full_name || `#${item.user_id}`}
-              </button>
-            </li>
+            <button
+              type="button"
+              key={item.user_id}
+              className="x-chip"
+              onClick={() =>
+                onChange(
+                  selected.filter((person) => person.user_id !== item.user_id),
+                )
+              }
+            >
+              <span>Bỏ chọn {item.full_name || `#${item.user_id}`}</span>
+              <span>×</span>
+            </button>
           ))}
-        </ul>
+        </div>
       )}
       {results.isPending && <Loading label="Đang tìm người dùng…" />}
       {results.isError && (
@@ -102,7 +102,7 @@ function CandidatePicker({
         />
       )}
       {results.isSuccess && !candidates.length && (
-        <p>Chưa tìm thấy người phù hợp.</p>
+        <p className="x-post-meta">Chưa tìm thấy người phù hợp.</p>
       )}
       {candidates
         .filter((item) => validId(item.user_id))
@@ -156,6 +156,7 @@ export function CreateChatGroup({
       else onClose();
     },
   });
+
   return (
     <Modal
       title="Tạo nhóm trò chuyện"
@@ -163,16 +164,16 @@ export function CreateChatGroup({
       onClose={onClose}
     >
       <form
-        className="rewards-form"
+        className="x-modal-stack"
         onSubmit={(event) => {
           event.preventDefault();
           if (name.trim() && selected.length >= 2 && !create.isPending)
             create.mutate();
         }}
       >
-        <fieldset disabled={create.isPending} className="rewards-form">
+        <fieldset disabled={create.isPending} className="x-modal-stack" style={{ border: "none", padding: 0, margin: 0 }}>
           <label>
-            Tên nhóm{" "}
+            Tên nhóm
             <input
               value={name}
               required
@@ -180,7 +181,7 @@ export function CreateChatGroup({
               onChange={(event) => setName(event.target.value)}
             />
           </label>
-          <p>Chọn ít nhất hai người để tạo nhóm.</p>
+          <p className="x-post-meta">Chọn ít nhất hai người để tạo nhóm.</p>
           <CandidatePicker selected={selected} onChange={setSelected} />
           <button
             className="button button-primary"
@@ -215,6 +216,7 @@ export function ManageChatGroup({
   const [adding, setAdding] = useState(false);
   const [successor, setSuccessor] = useState("");
   const [confirming, setConfirming] = useState<GroupAction>();
+
   const roster = useQuery({
     queryKey: key,
     queryFn: async ({ signal }) =>
@@ -225,6 +227,7 @@ export function ManageChatGroup({
   const members = roster.data || [];
   const myRole = members.find((item) => item.user_id === userId)?.role;
   const mayManage = myRole === "CHIEF" || myRole === "VILLAGE_ELDER";
+
   const change = useMutation({
     mutationFn: async (action: GroupAction) => {
       switch (action.type) {
@@ -286,6 +289,7 @@ export function ManageChatGroup({
       ]);
     },
   });
+
   return (
     <Modal title="Quản lý nhóm" onClose={onClose} pending={change.isPending}>
       {roster.isPending && <Loading label="Đang tải thành viên…" />}
@@ -294,11 +298,12 @@ export function ManageChatGroup({
       )}
       <fieldset
         disabled={change.isPending || !!confirming}
-        className="rewards-form"
+        className="x-modal-stack"
+        style={{ border: "none", padding: 0, margin: 0 }}
       >
         {mayManage && (
           <form
-            className="rewards-form"
+            className="x-modal-stack"
             onSubmit={(event) => {
               event.preventDefault();
               if (name.trim())
@@ -306,7 +311,7 @@ export function ManageChatGroup({
             }}
           >
             <label>
-              Tên nhóm{" "}
+              Tên nhóm
               <input
                 required
                 maxLength={100}
@@ -322,24 +327,26 @@ export function ManageChatGroup({
             </button>
           </form>
         )}
-        <ul className="rewards-list">
+
+        <ul className="x-modal-list">
           {members.map((member) => (
-            <li className="invite-row" key={member.user_id}>
-              <div>
+            <li className="x-modal-row" key={member.user_id}>
+              <div className="x-modal-stack" style={{ gap: 6, flex: 1 }}>
                 <strong>{member.full_name || `#${member.user_id}`}</strong>
-                <p>{roleLabels[member.role]}</p>
+                <span className="x-post-meta">{roleLabels[member.role]}</span>
                 {member.user_id !== userId && myRole === "CHIEF" && (
                   <label>
                     Vai trò của {member.full_name || member.user_id}
                     <select
                       value={member.role}
-                      onChange={(event) =>
+                      onChange={(event) => {
+                        change.reset();
                         setConfirming({
                           type: "role",
                           id: member.user_id,
                           role: event.target.value as Role,
-                        })
-                      }
+                        });
+                      }}
                     >
                       {Object.entries(roleLabels).map(([role, label]) => (
                         <option key={role} value={role}>
@@ -349,31 +356,36 @@ export function ManageChatGroup({
                     </select>
                   </label>
                 )}
-                {member.user_id !== userId &&
-                  (myRole === "CHIEF" ||
-                    (myRole === "VILLAGE_ELDER" &&
-                      member.role === "VILLAGER")) && (
-                    <button
-                      className="text-button"
-                      onClick={() =>
-                        setConfirming({ type: "remove", id: member.user_id })
-                      }
-                    >
-                      Xóa khỏi nhóm
-                    </button>
-                  )}
               </div>
+              {member.user_id !== userId &&
+                (myRole === "CHIEF" ||
+                  (myRole === "VILLAGE_ELDER" &&
+                    member.role === "VILLAGER")) && (
+                  <button
+                    type="button"
+                    className="button button-secondary"
+                    onClick={() => {
+                      change.reset();
+                      setConfirming({ type: "remove", id: member.user_id });
+                    }}
+                  >
+                    Xóa khỏi nhóm
+                  </button>
+                )}
             </li>
           ))}
         </ul>
+
         {mayManage && (
           <button
+            type="button"
             className="button button-secondary"
             onClick={() => setAdding(!adding)}
           >
             {adding ? "Đóng danh sách mời" : "Mời thành viên"}
           </button>
         )}
+
         {mayManage && adding && (
           <>
             <CandidatePicker
@@ -382,6 +394,7 @@ export function ManageChatGroup({
               onChange={setSelected}
             />
             <button
+              type="button"
               className="button button-primary"
               disabled={!selected.length}
               onClick={() =>
@@ -395,6 +408,7 @@ export function ManageChatGroup({
             </button>
           </>
         )}
+
         {myRole === "CHIEF" && members.length > 1 && (
           <label>
             Người thay thế khi bạn rời nhóm
@@ -413,61 +427,64 @@ export function ManageChatGroup({
             </select>
           </label>
         )}
+
         {myRole && (
           <button
-            className="button button-secondary"
-            onClick={() =>
+            type="button"
+            className="button button-danger"
+            onClick={() => {
+              change.reset();
               setConfirming({
                 type: "leave",
                 successor: Number(successor) || undefined,
-              })
-            }
+              });
+            }}
           >
             Rời nhóm
           </button>
         )}
       </fieldset>
+
       {confirming && (
-        <div className="notice">
-          <p>
-            {confirming.type === "role"
-              ? "Xác nhận đổi vai trò thành viên?"
+        <ConfirmDialog
+          title={
+            confirming.type === "role"
+              ? "Đổi vai trò thành viên?"
               : confirming.type === "remove"
-                ? "Xác nhận xóa thành viên khỏi nhóm?"
-                : "Xác nhận rời nhóm?"}
-          </p>
-          <div className="invite-actions">
-            <button
-              className="button button-secondary"
-              disabled={change.isPending}
-              onClick={() => setConfirming(undefined)}
-            >
-              Hủy
-            </button>
-            <button
-              className="button button-primary"
-              disabled={change.isPending}
-              onClick={() => change.mutate(confirming)}
-            >
-              Xác nhận
-            </button>
-          </div>
-        </div>
+                ? "Xóa thành viên khỏi nhóm?"
+                : "Rời nhóm trò chuyện?"
+          }
+          description={
+            confirming.type === "role"
+              ? "Vai trò mới sẽ được áp dụng ngay trong nhóm."
+              : confirming.type === "remove"
+                ? "Thành viên này sẽ không còn truy cập được hội thoại nhóm."
+                : "Bạn sẽ rời khỏi nhóm trò chuyện này."
+          }
+          confirmLabel="Xác nhận"
+          pending={change.isPending}
+          error={change.isError ? errorMessage(change.error) : undefined}
+          onClose={() => setConfirming(undefined)}
+          onConfirm={() => change.mutate(confirming)}
+        />
       )}
-      {change.isError && <ErrorNotice message={errorMessage(change.error)} />}
+
+      {change.isError && !confirming && (
+        <ErrorNotice message={errorMessage(change.error)} />
+      )}
       {change.data && (
-        <>
-          <p role="status">
+        <div className="x-modal-stack">
+          <p role="status" className="x-post-meta">
             Đã thêm {change.data.added_members?.length || 0} · Đã mời{" "}
             {change.data.invited_member_count || 0} · Không thêm được{" "}
             {change.data.failed_members?.length || 0}
           </p>
           {change.data.failed_members?.map((item, index) => (
-            <p key={item.user_id ?? index}>
+            <p key={item.user_id ?? index} className="x-post-meta">
               #{item.user_id} · {item.reason || "Không thể thêm vào nhóm"}
             </p>
           ))}
-        </>
+        </div>
       )}
     </Modal>
   );

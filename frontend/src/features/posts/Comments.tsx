@@ -15,17 +15,17 @@ import { ErrorNotice, Loading } from "../../components/Feedback";
 import { LoadMore, QueryError } from "../../components/SocialFeedback";
 import { ApiError, errorMessage } from "../../lib/api";
 import { formatTime, validId } from "../../lib/cursor";
-import { useProfile } from "../profile/api";
 import { uploadMedia } from "../media/api";
+import { useProfile } from "../profile/api";
+import { ReportButton } from "../reports/ReportButton";
 import type { CommentResponseDto } from "../social/types";
 import {
   addComment,
-  editComment,
-  deleteComment,
-  useComments,
   commentKey,
+  deleteComment,
+  editComment,
+  useComments,
 } from "./api";
-import { ReportButton } from "../reports/ReportButton";
 
 type DiscussionTarget = "POST" | "QUESTION" | "SESSION";
 const TargetContext = createContext<DiscussionTarget>("POST");
@@ -83,6 +83,7 @@ function CommentEditor({
     },
   });
   const pending = upload.isPending || mutation.isPending;
+
   function submit(event: FormEvent) {
     event.preventDefault();
     if (pending) return;
@@ -93,9 +94,10 @@ function CommentEditor({
     }
     mutation.mutate();
   }
+
   return (
     <form
-      className="comment-editor"
+      className="x-comment-editor"
       onSubmit={submit}
       aria-label={
         initial
@@ -116,18 +118,19 @@ function CommentEditor({
         id={id}
         rows={2}
         placeholder={
-          parentId ? "Viết phản hồi của bạn…" : "Cùng trao đổi, cùng hiểu bài…"
+          parentId ? "Viết phản hồi của bạn…" : "Đăng câu trả lời của bạn…"
         }
         value={content}
         disabled={pending}
         onChange={(event) => setContent(event.target.value)}
       />
       {media && (
-        <div className="comment-attachment">
+        <div className="x-attachment-item">
           {imageUrl(media) && <img src={imageUrl(media)} alt="Ảnh bình luận" />}
+          <span className="x-attachment-name">Ảnh đính kèm</span>
           <button
             type="button"
-            className="icon-button"
+            className="x-icon-btn"
             aria-label="Gỡ ảnh bình luận"
             disabled={pending}
             onClick={() => setMedia("")}
@@ -136,7 +139,7 @@ function CommentEditor({
           </button>
         </div>
       )}
-      <div className="comment-editor-actions">
+      <div className="x-comment-editor-actions">
         <input
           ref={fileInput}
           type="file"
@@ -152,7 +155,7 @@ function CommentEditor({
         />
         <button
           type="button"
-          className="icon-button"
+          className="x-tool-btn"
           disabled={pending}
           aria-label="Đính kèm ảnh bình luận"
           onClick={() => fileInput.current?.click()}
@@ -181,8 +184,8 @@ function CommentEditor({
               : initial
                 ? "Lưu bình luận"
                 : parentId
-                  ? "Gửi phản hồi"
-                  : "Gửi bình luận"}
+                  ? "Phản hồi"
+                  : "Trả lời"}
           </button>
         </div>
       </div>
@@ -232,137 +235,147 @@ function CommentThread({
       ]);
     },
   });
+
   return (
-    <div className={`comment-thread ${depth > 0 ? "comment-reply" : ""}`}>
-      <div className="comment-row">
+    <div className={`x-comment-item ${depth > 0 ? "x-comment-reply" : ""}`}>
+      <div className="x-comment-avatar-col">
         <Avatar
           name={comment.author?.full_name}
           url={comment.author?.avatar_url}
         />
-        <div className="comment-body">
-          <div className="comment-bubble">
-            <Link
-              to={
-                validId(comment.author?.user_id)
-                  ? `/users/${comment.author.user_id}`
-                  : "#"
-              }
-              className="comment-author"
-            >
-              {comment.author?.full_name || "Thành viên"}
-            </Link>
-            <p>
-              {comment.deleted ? "Bình luận đã được xóa." : comment.content}
-            </p>
-            {!comment.deleted && imageUrl(comment.media_url) && (
-              <a
-                href={imageUrl(comment.media_url)}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                <img
-                  className="comment-image"
-                  src={imageUrl(comment.media_url)}
-                  alt="Ảnh đính kèm bình luận"
-                  loading="lazy"
-                />
-              </a>
+        {showReplies && <span className="x-thread-line" aria-hidden="true" />}
+      </div>
+      <div className="x-comment-body">
+        <div className="x-comment-meta">
+          <Link
+            to={
+              validId(comment.author?.user_id)
+                ? `/users/${comment.author.user_id}`
+                : "#"
+            }
+          >
+            {comment.author?.full_name || "Thành viên"}
+          </Link>
+          <span>·</span>
+          <time dateTime={comment.created_at}>
+            {formatTime(comment.created_at)}
+          </time>
+        </div>
+
+        <p className="x-comment-text">
+          {comment.deleted ? "Bình luận đã được xóa." : comment.content}
+        </p>
+
+        {!comment.deleted && imageUrl(comment.media_url) && (
+          <a
+            href={imageUrl(comment.media_url)}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <img
+              className="x-comment-image"
+              src={imageUrl(comment.media_url)}
+              alt="Ảnh đính kèm bình luận"
+              loading="lazy"
+            />
+          </a>
+        )}
+
+        {!comment.deleted && validId(comment.comment_id) && (
+          <div className="x-comment-tools">
+            <button type="button" onClick={() => setReplying(!replying)}>
+              Trả lời
+            </button>
+            {!owner && (
+              <ReportButton
+                targetType="COMMENT"
+                targetId={comment.comment_id!}
+              />
             )}
-          </div>
-          <div className="comment-tools">
-            <time dateTime={comment.created_at}>
-              {formatTime(comment.created_at)}
-            </time>
-            {!comment.deleted && validId(comment.comment_id) && (
+            {owner && (
               <>
-                <button onClick={() => setReplying(!replying)}>Trả lời</button>
-                {!owner && (
-                  <ReportButton
-                    targetType="COMMENT"
-                    targetId={comment.comment_id!}
-                  />
-                )}
-                {owner && (
-                  <>
-                    <button onClick={() => setEditing(!editing)}>
-                      Sửa bình luận
-                    </button>
-                    <button
-                      onClick={() => {
-                        remove.reset();
-                        setConfirm(true);
-                      }}
-                    >
-                      Xóa bình luận
-                    </button>
-                  </>
-                )}
+                <button type="button" onClick={() => setEditing(!editing)}>
+                  Sửa bình luận
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    remove.reset();
+                    setConfirm(true);
+                  }}
+                >
+                  Xóa bình luận
+                </button>
               </>
             )}
           </div>
-          {editing && (
-            <CommentEditor
-              postId={postId}
-              initial={comment}
-              onDone={() => setEditing(false)}
-              onCancel={() => setEditing(false)}
-            />
-          )}
-          {replying && (
-            <CommentEditor
-              postId={postId}
-              parentId={comment.comment_id}
-              onDone={() => {
-                setReplying(false);
-                setShowReplies(true);
-              }}
-              onCancel={() => setReplying(false)}
-            />
-          )}
-          {validId(comment.comment_id) && (
-            <button
-              className="text-button reply-toggle"
-              onClick={() => setShowReplies(!showReplies)}
-            >
-              {showReplies
-                ? "Ẩn phản hồi"
-                : `Xem phản hồi${comment.reply_count !== undefined ? ` (${comment.reply_count})` : ""}`}
-            </button>
-          )}
-          {showReplies && (
-            <div className="reply-list">
-              {replies.isPending ? (
-                <Loading label="Đang tải phản hồi…" />
-              ) : (
-                <>
-                  {replies.data?.pages
-                    .flatMap((page) => page.items || [])
-                    .filter((item) => item.comment_id !== comment.comment_id)
-                    .map((reply, index) => (
-                      <CommentThread
-                        key={reply.comment_id || index}
-                        comment={reply}
-                        postId={postId}
-                        depth={depth + 1}
-                      />
-                    ))}
-                  {replies.isError && (
-                    <QueryError
-                      error={replies.error}
-                      retry={() => void replies.refetch()}
+        )}
+
+        {editing && (
+          <CommentEditor
+            postId={postId}
+            initial={comment}
+            onDone={() => setEditing(false)}
+            onCancel={() => setEditing(false)}
+          />
+        )}
+        {replying && (
+          <CommentEditor
+            postId={postId}
+            parentId={comment.comment_id}
+            onDone={() => {
+              setReplying(false);
+              setShowReplies(true);
+            }}
+            onCancel={() => setReplying(false)}
+          />
+        )}
+        {validId(comment.comment_id) && (
+          <button
+            type="button"
+            className="x-reply-toggle"
+            onClick={() => setShowReplies(!showReplies)}
+          >
+            {showReplies
+              ? "Ẩn phản hồi"
+              : `Xem phản hồi${comment.reply_count !== undefined ? ` (${comment.reply_count})` : ""}`}
+          </button>
+        )}
+
+        {showReplies && (
+          <div className="x-reply-list">
+            {replies.isPending ? (
+              <Loading label="Đang tải phản hồi…" />
+            ) : (
+              <>
+                {replies.data?.pages
+                  .flatMap((page) => page.items || [])
+                  .filter((item) => item.comment_id !== comment.comment_id)
+                  .map((reply, index) => (
+                    <CommentThread
+                      key={reply.comment_id || index}
+                      comment={reply}
+                      postId={postId}
+                      depth={depth + 1}
                     />
-                  )}
-                  <LoadMore
-                    hasNext={!!replies.hasNextPage}
-                    pending={replies.isFetchingNextPage}
-                    load={() => void replies.fetchNextPage()}
+                  ))}
+                {replies.isError && (
+                  <QueryError
+                    error={replies.error}
+                    retry={() => void replies.refetch()}
                   />
-                </>
-              )}
-            </div>
-          )}
-        </div>
+                )}
+                <LoadMore
+                  hasNext={!!replies.hasNextPage}
+                  pending={replies.isFetchingNextPage}
+                  load={() => void replies.fetchNextPage()}
+                />
+              </>
+            )}
+          </div>
+        )}
       </div>
+
       {confirm && (
         <ConfirmDialog
           title="Xóa bình luận?"
@@ -396,11 +409,12 @@ function DiscussionContent({ postId }: { postId: number }) {
   const targetType = useContext(TargetContext);
   const [sort, setSort] = useState("newest");
   const query = useComments(postId, undefined, sort, true, targetType);
+
   return (
-    <section className="surface comments-section" aria-label="Bình luận">
-      <div className="section-title">
-        <h2>Cùng thảo luận</h2>
-        <label className="comment-sort">
+    <section className="x-comments-section" aria-label="Bình luận">
+      <div className="x-comments-bar">
+        <h2>Thảo luận</h2>
+        <label>
           <span className="sr-only">Sắp xếp bình luận</span>
           <select
             value={sort}
@@ -418,7 +432,7 @@ function DiscussionContent({ postId }: { postId: number }) {
         <>
           {!query.isError &&
             !query.data?.pages.some((page) => page.items?.length) && (
-              <p className="empty-comments">
+              <p className="x-post-meta" style={{ padding: "24px 16px" }}>
                 Chưa có bình luận. Hãy bắt đầu cuộc thảo luận!
               </p>
             )}

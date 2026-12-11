@@ -1,9 +1,10 @@
 import { useState, type FormEvent } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { Link } from "react-router";
-import { api, errorMessage, type ApiEnvelope, unwrap } from "../../lib/api";
 import { ErrorNotice } from "../../components/Feedback";
 import { FieldFeedback } from "../../components/FieldFeedback";
+import { SettingsShell } from "../../components/ui/SettingsShell";
+import { api, errorMessage, type ApiEnvelope, unwrap } from "../../lib/api";
+
 async function changePassword(payload: {
   old_password: string;
   new_password: string;
@@ -12,11 +13,13 @@ async function changePassword(payload: {
     await api.post<ApiEnvelope<unknown>>("/auth/change-password", payload),
   );
 }
+
 export function ChangePasswordPage() {
   const [oldPassword, setOldPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [validation, setValidation] = useState("");
+
   const change = useMutation({
     mutationFn: changePassword,
     onSuccess: () => {
@@ -25,6 +28,7 @@ export function ChangePasswordPage() {
       setConfirm("");
     },
   });
+
   function submit(event: FormEvent) {
     event.preventDefault();
     if (change.isPending) return;
@@ -43,41 +47,41 @@ export function ChangePasswordPage() {
     }
     change.mutate({ old_password: oldPassword, new_password: newPassword });
   }
+
   return (
-    <div className="social-page settings-page">
-      <Link to="/me" className="back-link">
-        ← Hồ sơ
-      </Link>
-      <div className="page-heading">
-        <div>
-          <h1>Đổi mật khẩu</h1>
-        </div>
-      </div>
-      <form className="surface settings-form" onSubmit={submit}>
-        <fieldset disabled={change.isPending} className="settings-fields">
-          <label>
-            Mật khẩu hiện tại
+    <SettingsShell title="Đổi mật khẩu">
+      <form className="x-settings-panel" onSubmit={submit}>
+        <fieldset
+          disabled={change.isPending}
+          className="x-modal-stack"
+          style={{ border: "none", padding: 0, margin: 0 }}
+        >
+          <div className="x-form-field">
+            <label htmlFor="old-password">Mật khẩu hiện tại</label>
             <input
+              id="old-password"
               type="password"
               required
               autoComplete="current-password"
               value={oldPassword}
               onChange={(e) => setOldPassword(e.target.value)}
             />
-          </label>
-          <label>
-            Mật khẩu mới
+          </div>
+          <div className="x-form-field">
+            <label htmlFor="new-password">Mật khẩu mới</label>
             <input
+              id="new-password"
               type="password"
               required
               autoComplete="new-password"
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
             />
-          </label>
-          <label>
-            Xác nhận mật khẩu mới
+          </div>
+          <div className="x-form-field">
+            <label htmlFor="confirm-password">Xác nhận mật khẩu mới</label>
             <input
+              id="confirm-password"
               type="password"
               required
               aria-invalid={!!confirm && confirm !== newPassword}
@@ -86,7 +90,7 @@ export function ChangePasswordPage() {
               value={confirm}
               onChange={(e) => setConfirm(e.target.value)}
             />
-          </label>
+          </div>
           <FieldFeedback
             id="password-confirm-feedback"
             message={
@@ -95,20 +99,24 @@ export function ChangePasswordPage() {
                 : undefined
             }
           />
-          {validation && <ErrorNotice message={validation} />}{" "}
+          {validation && <ErrorNotice message={validation} />}
           {change.isError && (
             <ErrorNotice message={errorMessage(change.error)} />
-          )}{" "}
+          )}
           {change.isSuccess && (
             <p role="status" className="notice notice-success">
               Đã đổi mật khẩu thành công.
             </p>
           )}
-          <button className="button button-primary" disabled={change.isPending}>
+          <button
+            className="button button-primary"
+            style={{ alignSelf: "flex-start" }}
+            disabled={change.isPending}
+          >
             {change.isPending ? "Đang cập nhật…" : "Đổi mật khẩu"}
           </button>
         </fieldset>
       </form>
-    </div>
+    </SettingsShell>
   );
 }

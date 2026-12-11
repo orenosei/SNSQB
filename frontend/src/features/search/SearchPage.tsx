@@ -1,31 +1,32 @@
 import { lazy, Suspense, useEffect, useState, type FormEvent } from "react";
-import { Link, useSearchParams } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowRight } from "lucide-react";
+import { useSearchParams } from "react-router";
+import { ErrorNotice, Loading } from "../../components/Feedback";
 import { SearchForm } from "../../components/SearchForm";
-import { Avatar } from "../../components/Avatar";
-import { Loading } from "../../components/Feedback";
 import {
   EmptyState,
   LoadMore,
   QueryError,
 } from "../../components/SocialFeedback";
-import { formatTime, validId } from "../../lib/cursor";
+import { StickyHeader } from "../../components/ui/StickyHeader";
+import { TabBar } from "../../components/ui/TabBar";
+import { errorMessage } from "../../lib/api";
 import { UserCard } from "../people/UserCard";
+import { PostCard } from "../posts/PostCard";
 import {
   deleteSavedSearch,
   getSavedSearches,
-  useSearch,
   saveSearch,
   searchTypes,
+  useSearch,
 } from "./api";
-import { errorMessage } from "../../lib/api";
-import { ErrorNotice } from "../../components/Feedback";
+
 const AcademicSearchResult = lazy(() =>
   import("./AcademicSearchResult").then((module) => ({
     default: module.AcademicSearchResult,
   })),
 );
+
 const typeLabels = {
   ALL: "Tất cả",
   USER: "Người dùng",
@@ -41,9 +42,11 @@ export function SearchPage() {
   const type =
     searchTypes.find((value) => value === params.get("type")) || "USER";
   const [draft, setDraft] = useState(term);
+
   useEffect(() => {
     setDraft(term);
   }, [term]);
+
   const query = useSearch(term, type);
   const saved = useQuery({
     queryKey: ["saved-searches"],
@@ -52,14 +55,17 @@ export function SearchPage() {
   const client = useQueryClient();
   const recordSearch = useMutation({
     mutationFn: saveSearch,
-    onSuccess: () => void client.invalidateQueries({ queryKey: ["saved-searches"] }),
+    onSuccess: () =>
+      void client.invalidateQueries({ queryKey: ["saved-searches"] }),
   });
   const removeSaved = useMutation({
     mutationFn: deleteSavedSearch,
     onSuccess: () =>
       void client.invalidateQueries({ queryKey: ["saved-searches"] }),
   });
+
   const items = query.data?.pages.flatMap((page) => page.items || []) || [];
+
   function submit(event: FormEvent) {
     event.preventDefault();
     const keyword = draft.trim();
@@ -67,32 +73,49 @@ export function SearchPage() {
     setParams({ query: keyword, type });
     recordSearch.mutate(keyword);
   }
+
+  const tabs = searchTypes.map((value) => ({
+    id: value,
+    label: typeLabels[value],
+  }));
+
   return (
-    <div className="social-page search-page">
-      <div className="page-heading">
-        <div>
-          <h1>Tìm kiếm</h1>
-          <p className="muted social-subtitle">
-            Tìm bạn học, bài viết, câu hỏi và môn học trong cùng một không gian.
-          </p>
+    <div className="x-feed-page">
+      <StickyHeader title="Khám phá &amp; Tìm kiếm">
+        <div className="x-search-header-box">
+          <SearchForm
+            label="Từ khóa tìm kiếm"
+            value={draft}
+            onChange={setDraft}
+            onSubmit={submit}
+            placeholder="Nhập tên, chủ đề hoặc nội dung…"
+            required
+          />
         </div>
-      </div>
-      <SearchForm
-        label="Từ khóa tìm kiếm"
-        value={draft}
-        onChange={setDraft}
-        onSubmit={submit}
-        placeholder="Nhập tên, chủ đề hoặc nội dung…"
-        required
-      />
-      {recordSearch.isError && <p role="status" className="muted">Chưa lưu được lượt tìm kiếm này.</p>}
+        <TabBar
+          tabs={tabs}
+          activeId={type}
+          onChange={(nextType) =>
+            setParams({ ...(term ? { query: term } : {}), type: nextType })
+          }
+          ariaLabel="Loại kết quả tìm kiếm"
+        />
+      </StickyHeader>
+
+      {recordSearch.isError && (
+        <p role="status" className="x-filter-hint">
+          Chưa lưu được lượt tìm kiếm này.
+        </p>
+      )}
+
       {!!saved.data?.saved_searches?.length && (
-        <section className="surface search-saved">
+        <section className="x-search-section">
           <h2>Tìm kiếm gần đây</h2>
-          <div className="search-chip-list">
+          <div className="x-chip-wrap">
             {saved.data.saved_searches.map((item) => (
-              <span key={item.saved_search_id} className="search-chip">
+              <span key={item.saved_search_id} className="x-chip">
                 <button
+                  type="button"
                   onClick={() =>
                     item.query_text &&
                     setParams({ query: item.query_text, type })
@@ -101,6 +124,7 @@ export function SearchPage() {
                   {item.query_text}
                 </button>
                 <button
+                  type="button"
                   aria-label={`Xóa ${item.query_text} khỏi lịch sử`}
                   disabled={removeSaved.isPending}
                   onClick={() =>
@@ -115,14 +139,16 @@ export function SearchPage() {
           </div>
         </section>
       )}
+
       {!!saved.data?.trending_searches?.length && (
-        <section className="surface search-saved">
+        <section className="x-search-section">
           <h2>Đang được tìm kiếm</h2>
-          <div className="search-chip-list">
+          <div className="x-chip-wrap">
             {saved.data.trending_searches.map((item) => (
               <button
+                type="button"
                 key={item}
-                className="search-chip"
+                className="x-chip"
                 onClick={() => setParams({ query: item, type })}
               >
                 {item}
@@ -131,36 +157,24 @@ export function SearchPage() {
           </div>
         </section>
       )}
+
       {removeSaved.isError && (
         <ErrorNotice message={errorMessage(removeSaved.error)} />
       )}
       {saved.isError && (
         <QueryError error={saved.error} retry={() => void saved.refetch()} />
       )}
-      <nav className="social-tabs" aria-label="Loại kết quả tìm kiếm">
-        {searchTypes.map((value) => (
-          <button
-            key={value}
-            className={type === value ? "tab-active" : ""}
-            aria-pressed={type === value}
-            onClick={() =>
-              setParams({ ...(term ? { query: term } : {}), type: value })
-            }
-          >
-            {typeLabels[value]}
-          </button>
-        ))}
-      </nav>
+
       {!term.trim() ? (
         <EmptyState
           title="Một kết nối mới bắt đầu từ tìm kiếm"
-          description="Nhập từ khóa để tìm người dùng hoặc bài viết trong cộng đồng SNSQB."
+          description="Nhập từ khóa để tìm người dùng, bài viết hoặc bộ câu hỏi trong cộng đồng SNSQB."
         />
       ) : query.isPending ? (
         <Loading label="Đang tìm kiếm…" />
       ) : (
         <>
-          <p className="search-summary">
+          <p className="x-search-summary">
             Kết quả cho “{term}”
             {query.data?.pages[0]?.total_hits !== undefined
               ? ` · ${query.data.pages[0].total_hits} kết quả`
@@ -172,7 +186,7 @@ export function SearchPage() {
               description="Thử một từ khóa khác hoặc chuyển loại kết quả tìm kiếm."
             />
           )}
-          <div className={type === "USER" ? "people-grid" : "post-list"}>
+          <div className={type === "USER" ? "people-grid" : "x-post-list"}>
             {items.map((item, index) =>
               item.type === "USER" && item.user ? (
                 <UserCard
@@ -181,38 +195,20 @@ export function SearchPage() {
                   subtitle={item.user.school_faculty || item.user.bio}
                 />
               ) : item.type === "POST" && item.post ? (
-                <article
-                  className="surface search-post"
+                <PostCard
                   key={`POST-${item.post.post_id || index}`}
-                >
-                  <div className="author-link">
-                    <Avatar
-                      name={item.post.author_name}
-                      url={item.post.author_avatar_url}
-                    />
-                    <div>
-                      <strong>{item.post.author_name || "Thành viên"}</strong>
-                      <time className="post-meta">
-                        {formatTime(item.post.created_at)}
-                      </time>
-                    </div>
-                  </div>
-                  <p className="post-content">{item.post.content}</p>
-                  <div className="search-post-footer">
-                    <span>
-                      {item.post.react_count ?? "—"} cảm xúc ·{" "}
-                      {item.post.comment_count ?? "—"} bình luận
-                    </span>
-                    {validId(item.post.post_id) && (
-                      <Link
-                        className="text-button"
-                        to={`/posts/${item.post.post_id}`}
-                      >
-                        Xem bài viết <ArrowRight size={16} />
-                      </Link>
-                    )}
-                  </div>
-                </article>
+                  post={{
+                    post_id: item.post.post_id,
+                    content: item.post.content,
+                    created_at: item.post.created_at,
+                    react_count: item.post.react_count,
+                    comment_count: item.post.comment_count,
+                    author: {
+                      full_name: item.post.author_name,
+                      avatar_url: item.post.author_avatar_url,
+                    },
+                  }}
+                />
               ) : (
                 <Suspense
                   key={`${item.type}-${item.question?.question_id || item.session?.session_id || item.subject?.subject_id || index}`}

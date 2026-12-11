@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ErrorNotice, Loading } from "../../components/Feedback";
-import { QueryError } from "../../components/SocialFeedback";
+import { EmptyState, QueryError } from "../../components/SocialFeedback";
 import { api, type ApiEnvelope, errorMessage, unwrap } from "../../lib/api";
 import { routeId } from "../../lib/cursor";
 import { AcademicPage, SubjectSelect } from "./components";
@@ -115,16 +115,23 @@ function ManageTopics({ subjectId }: { subjectId: number }) {
       />
       {save.isError && <ErrorNotice message={errorMessage(save.error)} />}
       {save.isSuccess && <p role="status">Đã lưu chủ đề.</p>}
-      <div className="rewards-grid">
-        {topics.data?.map((topic) => (
-          <TopicForm
-            key={`${topic.id}:${topic.version}`}
-            topic={topic}
-            pending={save.isPending}
-            onSave={(changes) => save.mutate({ changes, topic })}
-          />
-        ))}
-      </div>
+      {!topics.data?.length ? (
+        <EmptyState
+          title="Chưa có chủ đề"
+          description="Tạo chủ đề đầu tiên cho môn học này ở biểu mẫu phía trên."
+        />
+      ) : (
+        <div className="rewards-grid">
+          {topics.data.map((topic) => (
+            <TopicForm
+              key={`${topic.id}:${topic.version}`}
+              topic={topic}
+              pending={save.isPending}
+              onSave={(changes) => save.mutate({ changes, topic })}
+            />
+          ))}
+        </div>
+      )}
     </>
   );
 }

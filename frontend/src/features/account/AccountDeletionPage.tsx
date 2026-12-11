@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link } from "react-router";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { ErrorNotice, Loading } from "../../components/Feedback";
 import { QueryError } from "../../components/SocialFeedback";
+import { SettingsShell } from "../../components/ui/SettingsShell";
 import { api, type ApiEnvelope, errorMessage, unwrap } from "../../lib/api";
 import { formatTime } from "../../lib/cursor";
 
@@ -34,64 +34,72 @@ export function AccountDeletionPage() {
     },
     onSettled: () => client.invalidateQueries({ queryKey: key }),
   });
+
   return (
-    <div className="social-page rewards-page">
-      <Link to="/me" className="back-link">
-        ← Hồ sơ cá nhân
-      </Link>
-      <h1>Xóa tài khoản</h1>
-      {schedule.isPending ? (
-        <Loading label="Đang kiểm tra lịch xóa…" />
-      ) : schedule.isError ? (
-        <QueryError
-          error={schedule.error}
-          retry={() => void schedule.refetch()}
-        />
-      ) : (
-        <section className="surface rewards-panel">
-          {schedule.data?.scheduled_for ? (
-            <>
-              <h2>Đã lên lịch xóa</h2>
-              <p>
-                Thời điểm dự kiến:{" "}
-                <strong>{formatTime(schedule.data.scheduled_for)}</strong>
-              </p>
-              {schedule.data.can_cancel && (
+    <SettingsShell title="Xóa tài khoản">
+      <div className="x-settings-panel">
+        {schedule.isPending ? (
+          <Loading label="Đang kiểm tra lịch xóa…" />
+        ) : schedule.isError ? (
+          <QueryError
+            error={schedule.error}
+            retry={() => void schedule.refetch()}
+          />
+        ) : (
+          <section className="x-rewards-card">
+            {schedule.data?.scheduled_for ? (
+              <>
+                <h2 style={{ margin: 0, fontSize: 18, fontWeight: 800 }}>
+                  Đã lên lịch xóa
+                </h2>
+                <p>
+                  Thời điểm dự kiến:{" "}
+                  <strong>{formatTime(schedule.data.scheduled_for)}</strong>
+                </p>
+                {schedule.data.can_cancel && (
+                  <button
+                    type="button"
+                    className="button button-secondary"
+                    style={{ alignSelf: "flex-start" }}
+                    disabled={change.isPending}
+                    onClick={() => change.mutate(true)}
+                  >
+                    Hủy yêu cầu xóa
+                  </button>
+                )}
+              </>
+            ) : (
+              <>
+                <p style={{ margin: 0 }}>
+                  Tài khoản chưa có lịch xóa. Sau khi gửi yêu cầu, bạn vẫn có
+                  thể sử dụng tài khoản và hủy yêu cầu trước hạn.
+                </p>
                 <button
-                  className="button button-secondary"
+                  type="button"
+                  className="button button-danger"
+                  style={{ alignSelf: "flex-start" }}
                   disabled={change.isPending}
-                  onClick={() => change.mutate(true)}
+                  onClick={() => {
+                    change.reset();
+                    setConfirming(true);
+                  }}
                 >
-                  Hủy yêu cầu xóa
+                  Yêu cầu xóa tài khoản
                 </button>
-              )}
-            </>
-          ) : (
-            <>
-              <p>
-                Tài khoản chưa có lịch xóa. Sau khi gửi yêu cầu, bạn vẫn có thể
-                sử dụng tài khoản và hủy yêu cầu trước hạn.
+              </>
+            )}
+            {change.isError && !confirming && (
+              <ErrorNotice message={errorMessage(change.error)} />
+            )}
+            {change.isSuccess && change.variables && (
+              <p role="status" className="x-post-meta">
+                Đã hủy yêu cầu xóa tài khoản.
               </p>
-              <button
-                className="button button-secondary"
-                disabled={change.isPending}
-                onClick={() => {
-                  change.reset();
-                  setConfirming(true);
-                }}
-              >
-                Yêu cầu xóa tài khoản
-              </button>
-            </>
-          )}
-          {change.isError && !confirming && (
-            <ErrorNotice message={errorMessage(change.error)} />
-          )}
-          {change.isSuccess && change.variables && (
-            <p role="status">Đã hủy yêu cầu xóa tài khoản.</p>
-          )}
-        </section>
-      )}
+            )}
+          </section>
+        )}
+      </div>
+
       {confirming && (
         <ConfirmDialog
           title="Lên lịch xóa tài khoản"
@@ -103,6 +111,6 @@ export function AccountDeletionPage() {
           onClose={() => setConfirming(false)}
         />
       )}
-    </div>
+    </SettingsShell>
   );
 }

@@ -199,14 +199,14 @@ export function App() {
           <Route
             path="*"
             element={
-              <div className="not-found">
+              <div className="x-not-found">
                 <p className="eyebrow text-brand">404</p>
                 <h1>Chưa tìm thấy trang này</h1>
                 <p>
                   Đường dẫn không tồn tại hoặc tính năng chưa được triển khai.
                 </p>
-                <Link to="/me" className="button button-primary">
-                  Về hồ sơ của bạn
+                <Link to="/" className="button button-primary">
+                  Về trang chủ
                 </Link>
               </div>
             }

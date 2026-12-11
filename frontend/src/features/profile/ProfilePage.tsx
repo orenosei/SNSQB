@@ -1,25 +1,25 @@
+import { isAxiosError } from "axios";
 import {
-  Award,
-  BookOpen,
   CalendarDays,
   Check,
   ChevronRight,
-  GraduationCap,
   Mail,
   MapPin,
   Pencil,
-  School,
   ShieldCheck,
-  Sparkles,
   Users,
-  UserRound,
 } from "lucide-react";
+import { useState } from "react";
 import { Link, useLocation } from "react-router";
-import { isAxiosError } from "axios";
-import { VerifyEmailButton } from "../account/EmailVerification";
 import { Avatar, imageUrl } from "../../components/Avatar";
 import { ErrorNotice, Loading } from "../../components/Feedback";
+import { EmptyState, LoadMore, QueryError } from "../../components/SocialFeedback";
+import { StickyHeader } from "../../components/ui/StickyHeader";
+import { TabBar } from "../../components/ui/TabBar";
 import { errorMessage } from "../../lib/api";
+import { VerifyEmailButton } from "../account/EmailVerification";
+import { useUserPosts } from "../posts/api";
+import { PostCard } from "../posts/PostCard";
 import { useProfile } from "./api";
 
 const roleNames = {
@@ -27,10 +27,12 @@ const roleNames = {
   LECTURER: "Giảng viên",
   ADMIN: "Quản trị viên",
 };
+
 const valueOrEmpty = (value?: number) =>
   value === undefined || value === null
     ? "—"
     : new Intl.NumberFormat("vi-VN").format(value);
+
 function dateLabel(value?: string) {
   if (!value) return "Chưa cập nhật";
   const date = new Date(`${value}T00:00:00`);
@@ -39,140 +41,215 @@ function dateLabel(value?: string) {
     : new Intl.DateTimeFormat("vi-VN").format(date);
 }
 
+function MyProfilePosts() {
+  const query = useUserPosts(undefined, true);
+  const posts = query.data?.pages.flatMap((page) => page.items || []) || [];
+  if (query.isPending) return <Loading label="Đang tải bài viết…" />;
+  return (
+    <>
+      {posts.length === 0 && !query.isError && (
+        <EmptyState
+          title="Chưa có bài viết"
+          description="Chia sẻ điều vừa học cùng mọi người trên bảng tin."
+          action={
+            <Link to="/posts/new" className="button button-primary">
+              Viết bài đầu tiên
+            </Link>
+          }
+        />
+      )}
+      <div className="x-post-list">
+        {posts.map((post, index) => (
+          <PostCard key={post.post_id || index} post={post} />
+        ))}
+      </div>
+      {query.isError && (
+        <QueryError
+          error={query.error}
+          retry={() =>
+            void (query.isFetchNextPageError
+              ? query.fetchNextPage()
+              : query.refetch())
+          }
+        />
+      )}
+      <LoadMore
+        hasNext={!!query.hasNextPage}
+        pending={query.isFetchingNextPage}
+        load={() => void query.fetchNextPage()}
+      />
+    </>
+  );
+}
+
 export function ProfilePage() {
   const { data: profile, isPending, error, refetch, isFetching } = useProfile();
   const location = useLocation();
+  const [tab, setTab] = useState<"about" | "posts">("about");
+
   if (isPending) return <Loading />;
-  if (error || !profile)
+  if (error || !profile) {
     return (
-      <div className="page-error">
-        <ErrorNotice message={errorMessage(error)} />
-        <button
-          className="button button-secondary"
-          disabled={isFetching}
-          onClick={() => void refetch()}
-        >
-          Thử lại
-        </button>
-        {isAxiosError(error) && error.response?.status === 403 && <VerifyEmailButton />}
+      <div className="x-feed-page">
+        <StickyHeader title="Hồ sơ cá nhân" backTo="/" />
+        <div style={{ padding: 16, display: "flex", flexDirection: "column", gap: 12 }}>
+          <ErrorNotice message={errorMessage(error)} />
+          <div className="inline-actions">
+            <button
+              type="button"
+              className="button button-secondary"
+              disabled={isFetching}
+              onClick={() => void refetch()}
+            >
+              Thử lại
+            </button>
+            {isAxiosError(error) && error.response?.status === 403 && (
+              <VerifyEmailButton />
+            )}
+          </div>
+        </div>
       </div>
     );
+  }
+
   const cover = imageUrl(profile.cover_url);
 
   return (
-    <div className="page-container">
-      <div className="page-heading">
-        <div>
-          <h1>Hồ sơ của bạn</h1>
-        </div>
-        <span className="heading-tag">
-          <span className="status-dot" /> Cùng nhau học tốt hơn
-        </span>
-      </div>
+    <div className="x-feed-page">
+      <StickyHeader
+        title={profile.full_name || "Hồ sơ của bạn"}
+        subtitle={`${valueOrEmpty(profile.total_proposed_questions)} câu hỏi đề xuất · ${valueOrEmpty(profile.gamification_points)} điểm`}
+        backTo="/"
+      />
+
       {location.state?.saved && (
-        <div className="notice notice-success" role="status">
-          <Check size={19} /> Đã cập nhật hồ sơ của bạn.
+        <div className="x-feed-banner-notice" role="status" style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <Check size={17} />
+          <span>Đã cập nhật hồ sơ của bạn.</span>
         </div>
       )}
-      <section className="profile-hero surface" aria-label="Hồ sơ cá nhân">
+
+      <section aria-label="Hồ sơ cá nhân">
         <div
-          className="profile-cover"
+          className="x-profile-cover"
           style={
             cover
-              ? {
-                  backgroundImage: `linear-gradient(90deg, rgba(77,15,30,.3), transparent), url(${JSON.stringify(cover)})`,
-                }
+              ? { backgroundImage: `url(${JSON.stringify(cover)})` }
               : undefined
           }
-        >
-          <div className="cover-copy">
-            <BookOpen size={26} />
-            <span>
-              Chia sẻ điều bạn biết.
-              <br />
-              <strong>Khám phá điều bạn chưa biết.</strong>
-            </span>
-          </div>
-          <span className="cover-wordmark" aria-hidden="true">
-            snsqb.
-          </span>
-        </div>
-        <div className="profile-identity">
-          <Avatar large name={profile.full_name} url={profile.avatar_url} frame={profile.frame_url} />
-          <div className="identity-info">
-            <div className="profile-name">
-              <h2>{profile.full_name || "Bạn chưa cập nhật họ tên"}</h2>
-              {profile.verified && (
-                <ShieldCheck
-                  size={23}
-                  className="verified-icon"
-                  aria-label="Đã xác minh"
-                />
-              )}
+        />
+
+        <div className="x-profile-identity">
+          <div className="x-profile-avatar-row">
+            <div className="x-profile-avatar-ring">
+              <Avatar
+                large
+                name={profile.full_name}
+                url={profile.avatar_url}
+                frame={profile.frame_url}
+              />
             </div>
-            <p>
-              {profile.role ? roleNames[profile.role] : "Thành viên SNSQB"}
-              {profile.class_name && (
-                <>
-                  <span className="identity-dot">·</span>
-                  {profile.class_name}
-                </>
-              )}
-            </p>
+            <div className="x-profile-actions">
+              <Link className="button button-secondary" to="/settings/profile">
+                <Pencil size={15} /> Chỉnh sửa hồ sơ
+              </Link>
+              {profile.verified === false && <VerifyEmailButton />}
+              <Link className="button button-secondary" to="/settings/password">
+                Đổi mật khẩu
+              </Link>
+            </div>
           </div>
-          <Link
-            className="button button-secondary edit-profile"
-            to="/settings/profile"
-          >
-            <Pencil size={16} /> Chỉnh sửa hồ sơ
-          </Link>
-          {profile.verified === false && <VerifyEmailButton />}
-          <Link className="button button-secondary" to="/settings/password">
-            Đổi mật khẩu
-          </Link>
-        </div>
-        <div className="profile-tabs">
-          <span aria-current="page">Giới thiệu</span>
-          <Link to="/my-posts">Bài viết</Link>
-          <Link to="/submissions">Bộ câu hỏi</Link>
-          <span className="private-label">
-            <ShieldCheck size={15} /> Thông tin tài khoản của bạn
-          </span>
+
+          <div className="x-profile-name-row">
+            <h2>{profile.full_name || "Bạn chưa cập nhật họ tên"}</h2>
+            {profile.verified && (
+              <ShieldCheck
+                size={20}
+                className="x-verified-badge"
+                aria-label="Đã xác minh"
+              />
+            )}
+          </div>
+          <p className="x-profile-handle">
+            {profile.role ? roleNames[profile.role] : "Thành viên SNSQB"}
+            {profile.class_name ? ` · ${profile.class_name}` : ""}
+          </p>
+
+          <p className="x-profile-bio">
+            {profile.bio ||
+              "Một vài dòng giới thiệu sẽ giúp mọi người hiểu bạn hơn. Bắt đầu bằng điều bạn yêu thích nhé!"}
+          </p>
+
+          <div className="x-profile-meta-inline">
+            {profile.email && (
+              <span>
+                <Mail size={15} /> {profile.email}
+              </span>
+            )}
+            <span>
+              <CalendarDays size={15} /> {dateLabel(profile.date_of_birth)}
+            </span>
+            {profile.timezone && (
+              <span>
+                <MapPin size={15} /> {profile.timezone}
+              </span>
+            )}
+          </div>
+
+          <div className="x-profile-counts">
+            <Link to="/friends">
+              <strong>{valueOrEmpty(profile.friends_count)}</strong> bạn bè
+            </Link>
+            <Link to="/friends?tab=followers">
+              <strong>{valueOrEmpty(profile.followers_count)}</strong> người theo
+              dõi
+            </Link>
+            <Link to="/friends?tab=following">
+              <strong>{valueOrEmpty(profile.following_count)}</strong> đang theo
+              dõi
+            </Link>
+            <Link to="/badges?tab=mine">
+              <strong>{valueOrEmpty(profile.badges_count)}</strong> huy hiệu
+            </Link>
+          </div>
         </div>
       </section>
-      <div className="profile-columns">
-        <div className="profile-primary">
-          <section className="surface about-card">
-            <div className="section-title">
-              <span className="section-icon">
-                <UserRound size={20} />
-              </span>
-              <h2>Một chút về mình</h2>
-            </div>
-            <p className={profile.bio ? "profile-bio" : "muted profile-bio"}>
-              {profile.bio ||
-                "Một vài dòng giới thiệu sẽ giúp mọi người hiểu bạn hơn. Bắt đầu bằng điều bạn yêu thích nhé!"}
-            </p>
-            <div className="about-divider" />
-            <dl className="profile-details">
+
+      <TabBar
+        tabs={[
+          { id: "about", label: "Giới thiệu" },
+          { id: "posts", label: "Bài viết" },
+          { id: "submissions", label: "Bộ câu hỏi", to: "/submissions" },
+        ]}
+        activeId={tab}
+        onChange={(next) => {
+          if (next === "about" || next === "posts") setTab(next);
+        }}
+        ariaLabel="Mục hồ sơ"
+      />
+
+      {tab === "posts" ? (
+        <MyProfilePosts />
+      ) : (
+        <>
+          <section className="x-profile-section">
+            <h3>Thông tin cá nhân</h3>
+            <dl className="x-dl-grid">
               <div>
                 <dt>
-                  <Mail size={18} />
-                  Email
+                  <Mail size={15} /> Email
                 </dt>
                 <dd>{profile.email || "Chưa cập nhật"}</dd>
               </div>
               <div>
                 <dt>
-                  <CalendarDays size={18} />
-                  Ngày sinh
+                  <CalendarDays size={15} /> Ngày sinh
                 </dt>
                 <dd>{dateLabel(profile.date_of_birth)}</dd>
               </div>
               <div>
                 <dt>
-                  <Users size={18} />
-                  Giới tính
+                  <Users size={15} /> Giới tính
                 </dt>
                 <dd>
                   {profile.gender === "MALE"
@@ -184,21 +261,16 @@ export function ProfilePage() {
               </div>
               <div>
                 <dt>
-                  <MapPin size={18} />
-                  Múi giờ
+                  <MapPin size={15} /> Múi giờ
                 </dt>
                 <dd>{profile.timezone || "Chưa cập nhật"}</dd>
               </div>
             </dl>
           </section>
-          <section className="surface academic-card">
-            <div className="section-title">
-              <span className="section-icon">
-                <GraduationCap size={21} />
-              </span>
-              <h2>Thông tin học tập</h2>
-            </div>
-            <dl className="academic-details">
+
+          <section className="x-profile-section">
+            <h3>Thông tin học tập</h3>
+            <dl className="x-dl-grid">
               <div>
                 <dt>Trường / Khoa / Viện</dt>
                 <dd>{profile.school_faculty || "Chưa cập nhật"}</dd>
@@ -216,84 +288,34 @@ export function ProfilePage() {
                 <dd>{profile.student_lecturer_code || "Chưa cập nhật"}</dd>
               </div>
             </dl>
-            <p className="academic-note">
-              <School size={15} /> Thông tin học tập được quản lý bởi nhà
-              trường.
-            </p>
           </section>
-        </div>
-        <div className="profile-secondary">
-          <section className="surface stats-card">
-            <div className="section-title">
-              <span className="section-icon">
-                <Sparkles size={20} />
+
+          <section className="x-profile-section">
+            <h3>Dấu ấn &amp; Cài đặt nhanh</h3>
+            <div className="x-profile-counts" style={{ marginTop: 0, marginBottom: 12 }}>
+              <span>
+                <strong>{valueOrEmpty(profile.total_proposed_questions)}</strong>{" "}
+                câu hỏi đề xuất
               </span>
-              <h2>Dấu ấn của bạn</h2>
-            </div>
-            <div className="stat-grid">
-              <div>
-                <BookOpen size={20} />
-                <strong>
-                  {valueOrEmpty(profile.total_proposed_questions)}
-                </strong>
-                <span>Câu hỏi đề xuất</span>
-              </div>
-              <div>
-                <Award size={20} />
-                <strong>{valueOrEmpty(profile.badges_count)}</strong>
-                <Link to="/badges?tab=mine">Huy hiệu</Link>
-              </div>
-            </div>
-            <div className="points-row">
-              <span>Điểm tích lũy</span>
-              <strong>{valueOrEmpty(profile.gamification_points)}</strong>
-            </div>
-          </section>
-          <Link to="/settings/account-deletion" className="text-button">Xóa tài khoản <ChevronRight size={15} /></Link>
-          <section className="surface connections-card">
-            <div className="section-title">
-              <span className="section-icon">
-                <Users size={20} />
+              <span>
+                <strong>{valueOrEmpty(profile.gamification_points)}</strong> điểm
+                tích lũy
               </span>
-              <h2>Kết nối</h2>
             </div>
-            <div className="connection-stats">
-              <div>
-                <strong>{valueOrEmpty(profile.friends_count)}</strong>
-                <span>Bạn bè</span>
-              </div>
-              <div>
-                <strong>{valueOrEmpty(profile.followers_count)}</strong>
-                <span>Theo dõi bạn</span>
-              </div>
-              <div>
-                <strong>{valueOrEmpty(profile.following_count)}</strong>
-                <span>Đang theo dõi</span>
-              </div>
+            <div className="inline-actions">
+              <Link to="/my-posts" className="button button-secondary">
+                Tất cả bài viết <ChevronRight size={15} />
+              </Link>
+              <Link
+                to="/settings/account-deletion"
+                className="text-button"
+              >
+                Xóa tài khoản
+              </Link>
             </div>
-            <Link to="/friends" className="text-button">
-              Xem các kết nối của bạn <ChevronRight size={15} />
-            </Link>
           </section>
-          <div className="next-card">
-            <span className="eyebrow">HÀNH TRÌNH PHÍA TRƯỚC</span>
-            <h2>
-              Tri thức lớn lên
-              <br />
-              từ những sẻ chia nhỏ.
-            </h2>
-            <p>
-              Khám phá những chia sẻ mới và kết nối với bạn học trên bảng tin.
-            </p>
-            <Link className="coming-text" to="/">
-              Khám phá bảng tin <ChevronRight size={16} />
-            </Link>
-          </div>
-        </div>
-      </div>
-      <footer className="app-footer">
-        SNSQB <span>·</span> Kết nối tri thức, cùng nhau tiến bộ.
-      </footer>
+        </>
+      )}
     </div>
   );
 }

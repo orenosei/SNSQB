@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Search } from "lucide-react";
 import { Link, useSearchParams } from "react-router";
-import { Search, Users } from "lucide-react";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { ErrorNotice, Loading } from "../../components/Feedback";
 import {
@@ -9,16 +9,18 @@ import {
   LoadMore,
   QueryError,
 } from "../../components/SocialFeedback";
+import { StickyHeader } from "../../components/ui/StickyHeader";
+import { TabBar } from "../../components/ui/TabBar";
 import { errorMessage } from "../../lib/api";
 import { validId } from "../../lib/cursor";
 import {
-  usePeople,
   acceptFriendRequest,
   declineFriendRequest,
-  withdrawFriendRequest,
-  unfriend,
-  unblock,
   refreshPeople,
+  unblock,
+  unfriend,
+  usePeople,
+  withdrawFriendRequest,
   type PeopleKind,
   type PersonEntry,
 } from "./api";
@@ -62,11 +64,13 @@ function FriendRequestCard({
     },
   });
   const disabled = mutation.isPending || !validId(entry.person.user_id);
+
   return (
     <UserCard person={entry.person} subtitle={entry.subtitle}>
       {kind === "received" && entry.status === "PENDING" && (
         <>
           <button
+            type="button"
             className="button button-primary"
             disabled={disabled}
             onClick={() => mutation.mutate("accept")}
@@ -74,6 +78,7 @@ function FriendRequestCard({
             Chấp nhận
           </button>
           <button
+            type="button"
             className="button button-secondary"
             disabled={disabled}
             onClick={() => {
@@ -86,23 +91,29 @@ function FriendRequestCard({
         </>
       )}
       {kind === "sent" && (
-        <span className="relationship-status">
+        <span className="x-post-meta">
           {entry.status === "PENDING"
             ? "Đang chờ phản hồi"
             : entry.status === "ACCEPTED"
               ? "Đã kết bạn"
               : entry.status === "DECLINED"
-                ? "Lời mời đã bị từ chối"
+                ? "Đã bị từ chối"
                 : "Chưa rõ trạng thái"}
         </span>
       )}
       {kind === "sent" && entry.status === "PENDING" && (
-        <button className="button button-secondary" disabled={disabled} onClick={() => mutation.mutate("withdraw")}>
+        <button
+          type="button"
+          className="button button-secondary"
+          disabled={disabled}
+          onClick={() => mutation.mutate("withdraw")}
+        >
           Rút lời mời
         </button>
       )}
       {kind === "friends" && (
         <button
+          type="button"
           className="button button-secondary"
           disabled={disabled}
           onClick={() => {
@@ -115,6 +126,7 @@ function FriendRequestCard({
       )}
       {kind === "blocked" && (
         <button
+          type="button"
           className="button button-secondary"
           disabled={disabled}
           onClick={() => {
@@ -166,39 +178,34 @@ function FriendRequestCard({
     </UserCard>
   );
 }
+
 export function PeoplePage() {
   const [params, setParams] = useSearchParams();
   const kind =
     tabs.find((tab) => tab.key === params.get("tab"))?.key || "friends";
   const query = usePeople(kind);
   const entries = query.data?.pages.flatMap((page) => page.items || []) || [];
+
   return (
-    <div className="social-page people-page">
-      <div className="page-heading">
-        <div>
-          <h1>Kết nối của bạn</h1>
-        </div>
-        <Link className="button button-secondary" to="/search">
-          <Search size={17} />
-          Tìm bạn
-        </Link>
-      </div>
-      <div className="people-intro">
-        <Users size={22} />
-        <p>Học cùng bạn bè, mở rộng những góc nhìn mới.</p>
-      </div>
-      <nav className="social-tabs" aria-label="Danh sách quan hệ">
-        {tabs.map((tab) => (
-          <button
-            key={tab.key}
-            className={kind === tab.key ? "tab-active" : ""}
-            aria-pressed={kind === tab.key}
-            onClick={() => setParams({ tab: tab.key })}
-          >
-            {tab.label}
-          </button>
-        ))}
-      </nav>
+    <div className="x-feed-page">
+      <StickyHeader
+        title="Kết nối của bạn"
+        subtitle="Học cùng bạn bè, mở rộng những góc nhìn mới"
+        rightAction={
+          <Link className="button button-secondary" to="/search">
+            <Search size={16} />
+            <span>Tìm bạn</span>
+          </Link>
+        }
+      >
+        <TabBar
+          tabs={tabs.map((t) => ({ id: t.key, label: t.label }))}
+          activeId={kind}
+          onChange={(next) => setParams({ tab: next })}
+          ariaLabel="Danh sách quan hệ"
+        />
+      </StickyHeader>
+
       {query.isPending ? (
         <Loading label="Đang tải danh sách…" />
       ) : (
@@ -209,7 +216,7 @@ export function PeoplePage() {
               description="Các kết nối và lời mời của bạn sẽ xuất hiện tại đây."
             />
           )}
-          <div className="people-grid">
+          <div className="x-user-list">
             {entries.map((entry, index) => (
               <FriendRequestCard
                 key={entry.person.user_id || index}
@@ -221,7 +228,11 @@ export function PeoplePage() {
           {query.isError && (
             <QueryError
               error={query.error}
-              retry={() => void query.refetch()}
+              retry={() =>
+                void (query.isFetchNextPageError
+                  ? query.fetchNextPage()
+                  : query.refetch())
+              }
             />
           )}
           <LoadMore

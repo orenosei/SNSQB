@@ -5,30 +5,41 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
+import {
+  ArrowLeft,
+  ImagePlus,
+  Lock,
+  Mail,
+  MessageCircle,
+  PenSquare,
+  Send,
+  Trash2,
+  Users,
+  X,
+} from "lucide-react";
 import { useSearchParams } from "react-router";
-import { ArrowLeft, MessageCircle, Send, Trash2 } from "lucide-react";
-import { Loading, ErrorNotice } from "../../components/Feedback";
 import { Avatar, imageUrl } from "../../components/Avatar";
+import { ConfirmDialog } from "../../components/ConfirmDialog";
+import { ErrorNotice, Loading } from "../../components/Feedback";
+import { LoadMore, QueryError } from "../../components/SocialFeedback";
 import { api, type ApiEnvelope, errorMessage, unwrap } from "../../lib/api";
-import { nextCursor, validId, formatTime } from "../../lib/cursor";
+import { formatTime, nextCursor, validId } from "../../lib/cursor";
+import { getSession } from "../auth/session";
+import { uploadMedia } from "../media/api";
 import { useProfile } from "../profile/api";
 import { useSearch } from "../search/api";
 import {
   createDirectConversation,
   deleteMessage,
-  getConversations,
   getChatPresence,
+  getConversations,
   getMessages,
   type Conversation,
 } from "./api";
 import { useChatConnection } from "./ChatConnection";
-import { QueryError, LoadMore } from "../../components/SocialFeedback";
-import { ConfirmDialog } from "../../components/ConfirmDialog";
-import { uploadMedia } from "../media/api";
 import { CreateChatGroup, ManageChatGroup } from "./GroupEditor";
-import { HiddenChats, hiddenKey } from "./HiddenChats";
 import { GroupInvitations } from "./GroupInvitations";
-import { getSession } from "../auth/session";
+import { HiddenChats, hiddenKey } from "./HiddenChats";
 
 type PendingSends = Record<number, { content: string; knownIds: number[] }>;
 
@@ -43,11 +54,14 @@ export function ChatPage() {
   const [attachment, setAttachment] = useState<{ id: number; file: File }>();
   const [uploadingChat, setUploadingChat] = useState(false);
   const [activeError, setActiveError] = useState("");
+  const fileInput = useRef<HTMLInputElement>(null);
+
   const hiddenId = hiddenThread?.conversation_id;
   const showingHidden = hiddenExpiry > Date.now() && validId(hiddenId);
   const activeId = showingHidden ? hiddenId : Number(params.get("id"));
   const activeConversation = useRef(activeId);
   const privateIds = useRef(new Set<number>());
+
   useEffect(() => {
     activeConversation.current = activeId;
     if (showingHidden) privateIds.current.add(activeId);
@@ -55,6 +69,7 @@ export function ChatPage() {
       activeConversation.current = 0;
     };
   }, [activeId, showingHidden]);
+
   useEffect(() => {
     if (!hiddenExpiry) return;
     const timer = setTimeout(
@@ -71,6 +86,7 @@ export function ChatPage() {
     );
     return () => clearTimeout(timer);
   }, [client, hiddenExpiry, hiddenId]);
+
   const visibility = useMutation({
     mutationFn: async ({ id, hide }: { id: number; hide: boolean }) =>
       unwrap(
@@ -89,6 +105,7 @@ export function ChatPage() {
       ]);
     },
   });
+
   const [invitationsOpen, setInvitationsOpen] = useState(false);
   const [finding, setFinding] = useState(false);
   const [search, setSearch] = useState("");
@@ -98,6 +115,7 @@ export function ChatPage() {
   const draft = drafts[activeId] || "";
   const setDraft = (value: string) =>
     setDrafts((current) => ({ ...current, [activeId]: value }));
+
   const { connection, connected } = useChatConnection();
   const [typing, setTyping] = useState(false);
   const [sendErrors, setSendErrors] = useState<Record<number, string>>({});
@@ -113,12 +131,14 @@ export function ChatPage() {
   );
   const profile = useProfile();
   const searchResults = useSearch(finding ? search : "", "USER");
+
   const conversations = useInfiniteQuery({
     queryKey: ["conversations"],
     initialPageParam: undefined as number | undefined,
     queryFn: ({ pageParam }) => getConversations(pageParam),
     getNextPageParam: (last, _pages, cursor) => nextCursor(last, cursor),
   });
+
   const messages = useInfiniteQuery({
     queryKey: ["chat-messages", activeId, ...(showingHidden ? ["hidden"] : [])],
     gcTime: showingHidden ? 0 : undefined,
@@ -128,7 +148,7 @@ export function ChatPage() {
     queryFn: ({ pageParam }) => getMessages(activeId, pageParam),
     getNextPageParam: (last, _pages, cursor) => nextCursor(last, cursor),
   });
-  // Drafts and unconfirmed sends are ephemeral and cleared with the authenticated cache.
+
   useEffect(() => {
     if (getSession().revision !== sessionRevision.current) return;
     client.setQueryData(
@@ -148,6 +168,7 @@ export function ChatPage() {
       ),
     );
   }, [client, drafts, sent]);
+
   const current =
     (showingHidden ? hiddenThread : undefined) ||
     conversations.data?.pages
@@ -162,6 +183,7 @@ export function ChatPage() {
         .filter(validId),
     ),
   ].sort((a, b) => a - b);
+
   const presence = useQuery({
     queryKey: ["chat-presence", directIds],
     enabled: directIds.length > 0,
@@ -169,6 +191,7 @@ export function ChatPage() {
     retry: false,
     queryFn: ({ signal }) => getChatPresence(directIds, signal),
   });
+
   const sorted = [
     ...(messages.data?.pages.flatMap((p) => p.messages || []) || []),
   ].filter((m) => validId(m.message_id));
@@ -177,12 +200,14 @@ export function ChatPage() {
   ].sort(
     (a, b) => Date.parse(a.created_at || "") - Date.parse(b.created_at || ""),
   );
+
   useEffect(() => {
     return () => {
       timers.current.forEach(clearTimeout);
       clearTimeout(typingTimer.current);
     };
   }, []);
+
   useEffect(() => {
     setTyping(false);
     clearTimeout(typingTimer.current);
@@ -204,6 +229,7 @@ export function ChatPage() {
       });
     };
   }, [activeId, connected, connection, profile.data?.user_id]);
+
   useEffect(() => {
     const pending = sent[activeId];
     if (!pending) return;
@@ -231,6 +257,7 @@ export function ChatPage() {
       setSendErrors((current) => ({ ...current, [activeId]: "" }));
     }
   }, [messages.data, activeId, profile.data?.user_id, sent]);
+
   const create = useMutation({
     mutationFn: createDirectConversation,
     onSuccess: async (result) => {
@@ -242,11 +269,13 @@ export function ChatPage() {
       setSearch("");
     },
   });
+
   const remove = useMutation({
     mutationFn: deleteMessage,
     onSuccess: () =>
       void client.invalidateQueries({ queryKey: ["chat-messages", activeId] }),
   });
+
   async function send(event: FormEvent) {
     event.preventDefault();
     const file = attachment?.id === activeId ? attachment.file : undefined;
@@ -331,6 +360,7 @@ export function ChatPage() {
     }, 700);
     timers.current.add(timer);
   }
+
   useEffect(() => {
     const last = unique.at(-1);
     if (
@@ -348,43 +378,61 @@ export function ChatPage() {
     activeId,
     connected,
     unique.at(-1)?.message_id,
+    unique.at(-1)?.sender_id,
     profile.data?.user_id,
     connection,
   ]);
+
   return (
     <div
-      className={`chat-page surface ${validId(activeId) ? "chat-has-active" : ""}`}
+      className={`x-chat-page ${validId(activeId) ? "x-chat-has-active" : ""}`}
     >
-      <aside className="chat-list">
-        <div className="chat-list-heading">
+      {/* Left Pane: Conversation List */}
+      <aside className="x-chat-list" aria-label="Danh sách hội thoại">
+        <div className="x-chat-list-header">
           <h1>Tin nhắn</h1>
+          <div className="x-chat-list-actions">
+            <button
+              type="button"
+              className="x-icon-btn"
+              aria-label="Soạn mới"
+              title="Soạn mới"
+              onClick={() => setFinding(!finding)}
+            >
+              <PenSquare size={19} />
+            </button>
+          </div>
+        </div>
+
+        <div className="x-chat-quick-bar">
           <button
-            className="button button-secondary"
-            onClick={() => setFinding(!finding)}
+            type="button"
+            className="x-chat-quick-btn"
+            onClick={() => setInvitationsOpen(true)}
           >
-            Soạn mới
+            <Mail size={14} />
+            <span>Lời mời vào nhóm</span>
+          </button>
+          <button
+            type="button"
+            className="x-chat-quick-btn"
+            onClick={() => setGroupDialog("create")}
+          >
+            <Users size={14} />
+            <span>Tạo nhóm</span>
+          </button>
+          <button
+            type="button"
+            className="x-chat-quick-btn"
+            onClick={() => setHiddenOpen(true)}
+          >
+            <Lock size={14} />
+            <span>Kho chat ẩn</span>
           </button>
         </div>
-        <button
-          className="text-button chat-invitations"
-          onClick={() => setInvitationsOpen(true)}
-        >
-          Lời mời vào nhóm
-        </button>
-        <button
-          className="text-button chat-invitations"
-          onClick={() => setGroupDialog("create")}
-        >
-          Tạo nhóm
-        </button>
-        <button
-          className="text-button chat-invitations"
-          onClick={() => setHiddenOpen(true)}
-        >
-          Kho chat ẩn
-        </button>
+
         {finding && (
-          <div className="chat-find">
+          <div className="x-chat-find">
             <input
               aria-label="Tìm người để nhắn tin"
               placeholder="Tìm người dùng…"
@@ -401,7 +449,9 @@ export function ChatPage() {
               )
               .map((item) => (
                 <button
+                  type="button"
                   key={item.user!.user_id}
+                  className="x-chat-find-item"
                   disabled={create.isPending}
                   onClick={() =>
                     validId(item.user?.user_id) &&
@@ -415,7 +465,7 @@ export function ChatPage() {
               <ErrorNotice message={errorMessage(create.error)} />
             )}
             {searchResults.isFetching && (
-              <p role="status" className="muted">
+              <p role="status" className="x-post-meta">
                 Đang tìm người dùng…
               </p>
             )}
@@ -427,17 +477,19 @@ export function ChatPage() {
             )}
           </div>
         )}
+
         {conversations.isPending ? (
           <Loading label="Đang tải hội thoại…" />
         ) : !entries.length && !conversations.isError ? (
-          <p className="muted">
+          <p className="x-post-meta" style={{ padding: "24px 16px" }}>
             Chưa có hội thoại. Chọn “Soạn mới” để bắt đầu.
           </p>
         ) : (
           entries.map((c) => (
             <button
+              type="button"
               key={c.conversation_id}
-              className={`chat-conversation ${c.conversation_id === activeId ? "selected" : ""}`}
+              className={`x-chat-row ${c.conversation_id === activeId ? "x-chat-row-active" : ""}`}
               onClick={() => {
                 if (validId(c.conversation_id)) {
                   setHiddenThread(undefined);
@@ -446,7 +498,7 @@ export function ChatPage() {
               }}
             >
               <Avatar name={c.display_name} url={c.display_avatar_url} />
-              <span>
+              <span className="x-chat-row-body">
                 <strong>{c.display_name || "Hội thoại"}</strong>
                 <small>{c.last_message?.content || "Chưa có tin nhắn"}</small>
                 {c.type === "DIRECT" &&
@@ -456,7 +508,7 @@ export function ChatPage() {
                     <small
                       className={
                         presence.data[c.conversation_id]
-                          ? "presence-active"
+                          ? "x-presence-active"
                           : undefined
                       }
                     >
@@ -467,11 +519,12 @@ export function ChatPage() {
                   )}
               </span>
               {!!c.unread_count && (
-                <b className="chat-count">{c.unread_count}</b>
+                <b className="x-chat-unread">{c.unread_count}</b>
               )}
             </button>
           ))
         )}
+
         {conversations.isError && (
           <QueryError
             error={conversations.error}
@@ -488,6 +541,8 @@ export function ChatPage() {
           load={() => void conversations.fetchNextPage()}
         />
       </aside>
+
+      {/* Modals */}
       {hiddenOpen && (
         <HiddenChats
           expiresAt={hiddenExpiry}
@@ -543,82 +598,96 @@ export function ChatPage() {
           }}
         />
       )}
-      <section className="chat-main" aria-label="Nội dung hội thoại">
+
+      {/* Right Pane: Active Conversation */}
+      <section className="x-chat-main" aria-label="Nội dung hội thoại">
         {!validId(activeId) ? (
-          <div className="chat-empty">
+          <div className="x-chat-empty">
             <MessageCircle size={40} />
             <h2>Chọn một hội thoại</h2>
-            <p>Nhắn tin và trao đổi cùng bạn học.</p>
+            <p>Nhắn tin và trao đổi cùng bạn học trong thời gian thực.</p>
           </div>
         ) : (
           <>
-            <header className="chat-main-heading">
-              <button
-                type="button"
-                className="icon-button chat-back"
-                aria-label="Trở về danh sách hội thoại"
-                onClick={() => {
-                  setHiddenThread(undefined);
-                  setParams({});
-                }}
-              >
-                <ArrowLeft size={20} />
-              </button>
-              <Avatar
-                name={current?.display_name}
-                url={current?.display_avatar_url}
-              />
-              <strong>{current?.display_name || "Hội thoại"}</strong>
-              {current?.type === "GROUP" && (
+            <header className="x-chat-main-header">
+              <div className="x-chat-main-title">
                 <button
-                  className="text-button"
-                  onClick={() => setGroupDialog("manage")}
+                  type="button"
+                  className="x-icon-btn x-chat-back"
+                  aria-label="Trở về danh sách hội thoại"
+                  onClick={() => {
+                    setHiddenThread(undefined);
+                    setParams({});
+                  }}
                 >
-                  Quản lý nhóm
+                  <ArrowLeft size={20} />
                 </button>
-              )}
-              <button
-                className="text-button"
-                disabled={visibility.isPending}
-                onClick={() =>
-                  visibility.mutate({ id: activeId, hide: !hiddenThread })
-                }
-              >
-                {hiddenThread ? "Bỏ ẩn" : "Ẩn hội thoại"}
-              </button>
-              <span className="muted">
-                {connected ? "Đã kết nối" : "Đang kết nối…"}
-              </span>
+                <Avatar
+                  name={current?.display_name}
+                  url={current?.display_avatar_url}
+                />
+                <strong>{current?.display_name || "Hội thoại"}</strong>
+                <span className="x-chat-conn">
+                  {connected ? "· Đã kết nối" : "· Đang kết nối…"}
+                </span>
+              </div>
+              <div className="x-chat-main-actions">
+                {current?.type === "GROUP" && (
+                  <button
+                    type="button"
+                    className="button button-secondary"
+                    onClick={() => setGroupDialog("manage")}
+                  >
+                    Quản lý nhóm
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="button button-secondary"
+                  disabled={visibility.isPending}
+                  onClick={() =>
+                    visibility.mutate({ id: activeId, hide: !hiddenThread })
+                  }
+                >
+                  {hiddenThread ? "Bỏ ẩn" : "Ẩn hội thoại"}
+                </button>
+              </div>
             </header>
-            <div className="chat-messages" aria-live="polite">
+
+            <div className="x-chat-messages" aria-live="polite">
               {messages.isPending ? (
                 <Loading label="Đang tải tin nhắn…" />
               ) : (
                 <>
                   {messages.hasNextPage && (
                     <button
-                      className="text-button"
+                      type="button"
+                      className="button button-secondary"
+                      style={{ alignSelf: "center" }}
                       disabled={messages.isFetchingNextPage}
                       onClick={() => void messages.fetchNextPage()}
                     >
-                      Xem tin nhắn cũ
+                      {messages.isFetchingNextPage
+                        ? "Đang tải…"
+                        : "Xem tin nhắn cũ"}
                     </button>
                   )}
-                  {!unique.length && (
-                    <p className="muted">Chưa có tin nhắn. Hãy gửi lời chào!</p>
+
+                  {!unique.length && !messages.isError && (
+                    <p className="x-post-meta" style={{ alignSelf: "center", padding: "24px 0" }}>
+                      Chưa có tin nhắn. Hãy gửi lời chào!
+                    </p>
                   )}
+
                   {unique.map((m) =>
                     m.message_type === "SYSTEM" ? (
-                      <p
-                        key={m.message_id}
-                        className="chat-system-message muted"
-                      >
+                      <p key={m.message_id} className="x-chat-system">
                         {m.content}
                       </p>
                     ) : (
                       <div
                         key={m.message_id}
-                        className={`chat-bubble ${m.sender_id === profile.data?.user_id ? "mine" : ""}`}
+                        className={`x-chat-bubble ${m.sender_id === profile.data?.user_id ? "x-chat-mine" : ""}`}
                       >
                         <small>
                           {m.sender_name || "Thành viên"} ·{" "}
@@ -654,24 +723,28 @@ export function ChatPage() {
                               </a>
                             );
                           })}
-                        {m.sender_id === profile.data?.user_id &&
-                          !m.revoked && (
-                            <button
-                              title="Thu hồi tin nhắn"
-                              aria-label="Thu hồi tin nhắn"
-                              disabled={remove.isPending}
-                              onClick={() =>
-                                validId(m.message_id) &&
-                                remove.mutate(m.message_id!)
-                              }
-                            >
-                              <Trash2 size={14} />
-                            </button>
-                          )}
+                        {m.sender_id === profile.data?.user_id && !m.revoked && (
+                          <button
+                            type="button"
+                            className="x-chat-revoke"
+                            title="Thu hồi tin nhắn"
+                            aria-label="Thu hồi tin nhắn"
+                            disabled={remove.isPending}
+                            onClick={() =>
+                              validId(m.message_id) &&
+                              remove.mutate(m.message_id!)
+                            }
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        )}
                       </div>
                     ),
                   )}
-                  {typing && <p className="muted">Đang soạn tin…</p>}
+
+                  {typing && (
+                    <p className="x-post-meta">Đang soạn tin…</p>
+                  )}
                   {remove.isError && (
                     <ErrorNotice message={errorMessage(remove.error)} />
                   )}
@@ -688,91 +761,114 @@ export function ChatPage() {
                 </>
               )}
             </div>
-            {visibility.isError && (
-              <ErrorNotice message={errorMessage(visibility.error)} />
-            )}
-            {activeError && <ErrorNotice message={activeError} />}
-            <form
-              className="chat-compose"
-              onSubmit={(event) => void send(event)}
-            >
-              <input
-                aria-label="Nội dung tin nhắn"
-                placeholder="Viết tin nhắn…"
-                value={draft}
-                disabled={!!sent[activeId]}
-                maxLength={2000}
-                onChange={(e) => {
-                  setDraft(e.target.value);
-                  connection?.send("/app/chat.typing", {
-                    conversation_id: activeId,
-                    typing: !!e.target.value.trim(),
-                  });
-                }}
-              />
-              <button
-                className="button button-primary"
-                disabled={
-                  uploadingChat ||
-                  (!draft.trim() && attachment?.id !== activeId) ||
-                  !connected ||
-                  !!sent[activeId] ||
-                  !messages.data
-                }
+
+            <footer className="x-chat-footer">
+              {visibility.isError && (
+                <ErrorNotice message={errorMessage(visibility.error)} />
+              )}
+              {activeError && <ErrorNotice message={activeError} />}
+
+              {attachment?.id === activeId && (
+                <div className="x-chat-attach-chip">
+                  <span>{attachment.file.name}</span>
+                  <button
+                    type="button"
+                    className="x-icon-btn"
+                    style={{ width: 22, height: 22 }}
+                    aria-label={`Bỏ tệp ${attachment.file.name}`}
+                    onClick={() => setAttachment(undefined)}
+                  >
+                    <X size={14} />
+                  </button>
+                </div>
+              )}
+
+              <form
+                className="x-chat-compose"
+                onSubmit={(event) => void send(event)}
               >
-                <Send size={18} /> {uploadingChat ? "Đang tải tệp…" : "Gửi"}
-              </button>
-            </form>
-            <label className="chat-invitations">
-              Đính kèm ảnh hoặc video
-              <input
-                type="file"
-                accept="image/*,video/*"
-                disabled={uploadingChat || !!sent[activeId]}
-                onChange={(event) => {
-                  const file = event.target.files?.[0];
-                  if (file && /^(image|video)\//.test(file.type))
-                    setAttachment({ id: activeId, file });
-                  event.target.value = "";
-                }}
-              />
-            </label>
-            {attachment?.id === activeId && (
-              <button
-                type="button"
-                className="text-button chat-invitations"
-                onClick={() => setAttachment(undefined)}
-              >
-                Bỏ tệp {attachment.file.name}
-              </button>
-            )}
-            {sendError && (
-              <p className="notice" role="status">
-                {sendError}
-              </p>
-            )}
-            {sent[activeId] && (
-              <div className="chat-pending-actions">
+                <input
+                  ref={fileInput}
+                  type="file"
+                  accept="image/*,video/*"
+                  className="sr-only"
+                  aria-label="Đính kèm ảnh hoặc video"
+                  disabled={uploadingChat || !!sent[activeId]}
+                  onChange={(event) => {
+                    const file = event.target.files?.[0];
+                    if (file && /^(image|video)\//.test(file.type))
+                      setAttachment({ id: activeId, file });
+                    event.target.value = "";
+                  }}
+                />
                 <button
                   type="button"
-                  className="text-button"
-                  disabled={messages.isFetching}
-                  onClick={() => void messages.refetch()}
+                  className="x-icon-btn"
+                  aria-label="Đính kèm ảnh hoặc video"
+                  disabled={uploadingChat || !!sent[activeId]}
+                  onClick={() => fileInput.current?.click()}
                 >
-                  Kiểm tra tin nhắn
+                  <ImagePlus size={19} />
                 </button>
+                <input
+                  aria-label="Nội dung tin nhắn"
+                  placeholder="Viết tin nhắn…"
+                  value={draft}
+                  disabled={!!sent[activeId]}
+                  maxLength={2000}
+                  onChange={(e) => {
+                    setDraft(e.target.value);
+                    connection?.send("/app/chat.typing", {
+                      conversation_id: activeId,
+                      typing: !!e.target.value.trim(),
+                    });
+                  }}
+                />
                 <button
-                  type="button"
-                  className="text-button"
-                  onClick={() => setEditPending(activeId)}
+                  type="submit"
+                  className="button button-primary"
+                  disabled={
+                    uploadingChat ||
+                    (!draft.trim() && attachment?.id !== activeId) ||
+                    !connected ||
+                    !!sent[activeId] ||
+                    !messages.data
+                  }
                 >
-                  Giữ bản soạn để chỉnh sửa
+                  <Send size={16} />
+                  <span>{uploadingChat ? "Đang tải…" : "Gửi"}</span>
                 </button>
-              </div>
-            )}
+              </form>
+
+              {sendError && (
+                <p className="x-post-meta" role="status">
+                  {sendError}
+                </p>
+              )}
+              {sent[activeId] && (
+                <div className="x-chat-pending-bar">
+                  <button
+                    type="button"
+                    className="text-button"
+                    disabled={messages.isFetching}
+                    onClick={() => void messages.refetch()}
+                  >
+                    Kiểm tra tin nhắn
+                  </button>
+                  <button
+                    type="button"
+                    className="text-button"
+                    onClick={() => setEditPending(activeId)}
+                  >
+                    Giữ bản soạn để chỉnh sửa
+                  </button>
+                </div>
+              )}
+            </footer>
           </>
         )}
       </section>
+
       {editPending !== undefined && (
         <ConfirmDialog
           title="Tiếp tục chỉnh sửa bản soạn?"

@@ -9,20 +9,22 @@ import {
   LockKeyhole,
   Users,
 } from "lucide-react";
-import { Navigate, useNavigate, useLocation } from "react-router";
-import { supportedDestination } from "../../lib/notificationTarget";
-import { useSurfaceEntrance } from "../../app/useSurfaceEntrance";
+import { Location, Navigate, useLocation, useNavigate } from "react-router";
 import { Brand } from "../../components/Brand";
 import { ErrorNotice } from "../../components/Feedback";
 import { errorMessage, requireTokens } from "../../lib/api";
+import { supportedDestination } from "../../lib/notificationTarget";
 import { login } from "./api";
 import { getDeviceId, setSession, useSession } from "./session";
 
 export function LoginPage() {
   const session = useSession();
   const navigate = useNavigate();
-  const location = useLocation();
-  const destination = supportedDestination(typeof location.state?.from === "string" ? location.state.from : undefined) || "/me";
+  const location: Location = useLocation();
+  const destination =
+    supportedDestination(
+      typeof location.state?.from === "string" ? location.state.from : undefined,
+    ) || "/me";
   const queryClient = useQueryClient();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -30,10 +32,9 @@ export function LoginPage() {
   const [errors, setErrors] = useState<{ email?: string; password?: string }>(
     {},
   );
-  const storyRef = useRef<HTMLDivElement>(null);
-  useSurfaceEntrance(storyRef, location.pathname);
   const emailRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
+
   const mutation = useMutation({
     mutationFn: async () =>
       requireTokens(
@@ -50,6 +51,7 @@ export function LoginPage() {
       navigate(destination, { replace: true });
     },
   });
+
   if (session.tokens) return <Navigate to={destination} replace />;
 
   function submit(event: FormEvent) {
@@ -73,40 +75,54 @@ export function LoginPage() {
   }
 
   return (
-    <div className="login-page">
-      <section className="login-story" aria-label="Giới thiệu SNSQB">
-        <Brand light />
-        <div className="story-content" ref={storyRef}>
-          <h1>Cùng hỏi.<br />Cùng hiểu.</h1>
+    <div className="x-login-page">
+      <section className="x-login-hero" aria-label="Giới thiệu SNSQB">
+        <Brand />
+        <div className="x-login-hero-body">
+          <h1>
+            Cùng hỏi.
+            <br />
+            Cùng hiểu.
+          </h1>
           <p>Không gian học tập của sinh viên và giảng viên.</p>
-          <ul className="study-index">
-            <li><BookOpen size={20} aria-hidden="true" /> Ngân hàng câu hỏi</li>
-            <li><GraduationCap size={20} aria-hidden="true" /> Luyện tập theo môn</li>
-            <li><Users size={20} aria-hidden="true" /> Trao đổi với cộng đồng</li>
+          <ul className="x-login-highlights">
+            <li>
+              <BookOpen size={20} aria-hidden="true" /> Ngân hàng câu hỏi
+            </li>
+            <li>
+              <GraduationCap size={20} aria-hidden="true" /> Luyện tập theo môn
+            </li>
+            <li>
+              <Users size={20} aria-hidden="true" /> Trao đổi với cộng đồng
+            </li>
           </ul>
         </div>
+        <p className="x-post-meta">Mạng xã hội ngân hàng câu hỏi sinh viên</p>
       </section>
-      <main className="login-main" id="main-content">
-        <div className="mobile-brand">
-          <Brand />
-        </div>
-        <div className="login-form-wrap">
+
+      <main className="x-login-main" id="main-content">
+        <div className="x-login-box">
+          <div className="x-login-mobile-brand">
+            <Brand />
+          </div>
           <h2>Hôm nay, mình học gì?</h2>
-          <p className="muted login-description">
+          <p className="x-post-meta">
             Sử dụng tài khoản do trường hoặc quản trị viên cấp.
           </p>
+
           {session.notice && (
             <div className="notice" role="status">
               {session.notice}
             </div>
           )}
+
           <form
             onSubmit={submit}
             noValidate
             aria-label="Đăng nhập"
-            className="login-form"
+            className="x-login-form"
           >
-            <div className="field">
+            <div className="x-form-field">
               <label htmlFor="email">Email</label>
               <input
                 ref={emailRef}
@@ -126,9 +142,10 @@ export function LoginPage() {
                 </p>
               )}
             </div>
-            <div className="field">
+
+            <div className="x-form-field">
               <label htmlFor="password">Mật khẩu</label>
-              <div className="password-input">
+              <div className="x-password-wrap">
                 <input
                   ref={passwordRef}
                   id="password"
@@ -145,12 +162,12 @@ export function LoginPage() {
                 />
                 <button
                   type="button"
-                  className="icon-button"
+                  className="x-icon-btn"
                   onClick={() => setVisible(!visible)}
                   aria-label={visible ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
                   aria-pressed={visible}
                 >
-                  {visible ? <EyeOff size={19} /> : <Eye size={19} />}
+                  {visible ? <EyeOff size={18} /> : <Eye size={18} />}
                 </button>
               </div>
               {errors.password && (
@@ -159,30 +176,36 @@ export function LoginPage() {
                 </p>
               )}
             </div>
+
             {mutation.isError && (
               <ErrorNotice message={errorMessage(mutation.error)} />
             )}
+
             <button
-              className="button button-primary login-submit"
+              className="button button-primary"
+              style={{ minHeight: 44, marginTop: 4 }}
               disabled={mutation.isPending}
               type="submit"
             >
               {mutation.isPending ? (
                 <>
-                  <LoaderCircle size={19} className="animate-spin" /> Đang đăng
+                  <LoaderCircle size={18} className="animate-spin" /> Đang đăng
                   nhập…
                 </>
-) : "Đăng nhập"}
+              ) : (
+                "Đăng nhập"
+              )}
             </button>
           </form>
-          <div className="account-help">
-            <LockKeyhole size={19} aria-hidden="true" />
-            <p>Cần hỗ trợ? Hãy liên hệ đơn vị cấp tài khoản.</p>
+
+          <div
+            className="x-post-meta"
+            style={{ display: "flex", alignItems: "center", gap: 8 }}
+          >
+            <LockKeyhole size={16} aria-hidden="true" />
+            <span>Cần hỗ trợ? Hãy liên hệ đơn vị cấp tài khoản.</span>
           </div>
         </div>
-        <footer className="login-footer">
-          Mạng xã hội ngân hàng câu hỏi sinh viên
-        </footer>
       </main>
     </div>
   );
