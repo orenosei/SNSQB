@@ -1,19 +1,31 @@
-import { BookOpen } from "lucide-react";
 import { Link } from "react-router";
+import { useTheme } from "../lib/theme";
 
-export function Brand({ light = false }: { light?: boolean }) {
+export function Brand({
+  compact = false,
+}: {
+  compact?: boolean;
+}) {
+  const { isDark } = useTheme();
   return (
     <Link
       to="/"
-      className={`brand ${light ? "brand-light" : ""}`}
+      className="x-brand-link"
       aria-label="SNSQB — Trang chủ"
     >
-      <span className="brand-mark">
-        <BookOpen size={25} strokeWidth={2.2} />
-      </span>
-      <span>
-        SNSQB<span className="brand-subtitle">Không gian học tập</span>
-      </span>
+      {compact ? (
+        <img
+          src="/logo-cat.png"
+          alt="SNSQB"
+          className="x-brand-cat-img"
+        />
+      ) : (
+        <img
+          src={isDark ? "/logo-full-dark.png" : "/logo-full-light.png"}
+          alt="SNSQB"
+          className="x-brand-full-img"
+        />
+      )}
     </Link>
   );
 }

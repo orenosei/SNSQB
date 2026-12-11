@@ -269,7 +269,7 @@ export function AppShell() {
         <aside className="x-left-rail" aria-label="Điều hướng chính">
           <div className="x-left-top">
             <Link to="/" className="x-brand-pill" aria-label="SNSQB — Trang chủ">
-              <BookOpen size={28} strokeWidth={2.3} />
+              <img src="/logo-cat.png" alt="SNSQB" className="x-brand-cat-img" />
             </Link>
 
             <nav className="x-nav-list" aria-label="Menu điều hướng">
