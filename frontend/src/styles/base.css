@@ -22,7 +22,15 @@
 
   h1,
   h2,
-  h3 {
+  h3,
+  .x-nav-label,
+  .x-widget-title,
+  .x-sticky-header-titles h1,
+  .x-login-hero-body h1,
+  .x-login-box h2,
+  .empty-state h2 {
+    font-family: var(--x-font-display);
+    letter-spacing: -0.015em;
     text-wrap: balance;
   }
 

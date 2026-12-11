@@ -6,6 +6,8 @@ import { App } from "./app/App";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { ToastProvider } from "./components/ui/Toast";
 import { initTheme } from "./lib/theme";
+import "@fontsource-variable/inter";
+import "@fontsource-variable/plus-jakarta-sans";
 import "./styles.css";
 import "./social.css";
 import "./academic.css";
