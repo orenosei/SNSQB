@@ -39,7 +39,8 @@
     0 0 3px 1px rgba(101, 119, 134, 0.15);
 
   /* Typography & Layout */
-  --x-font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --x-font-sans: "Inter Variable", "Plus Jakarta Sans Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --x-font-display: "Plus Jakarta Sans Variable", "Inter Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --x-font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --x-rail-width: 275px;
   --x-rail-compact-width: 80px;
