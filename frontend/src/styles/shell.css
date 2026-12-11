@@ -566,6 +566,12 @@
     color: #ffffff;
     box-shadow: var(--x-shadow-float);
   }
+  /* Prevent iOS Safari auto-zoom on inputs */
+  .x-shell input:not([type="checkbox"]):not([type="radio"]),
+  .x-shell textarea,
+  .x-shell select {
+    font-size: 16px;
+  }
 }
 
 /* Mobile Navigation Drawer Modal */

@@ -11,6 +11,7 @@ import { ImagePlus, Send, X } from "lucide-react";
 import { Link } from "react-router";
 import { Avatar, imageUrl } from "../../components/Avatar";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
+import { UserHoverCard } from "../../components/ui/UserHoverCard";
 import { ErrorNotice, Loading } from "../../components/Feedback";
 import { LoadMore, QueryError } from "../../components/SocialFeedback";
 import { ApiError, errorMessage } from "../../lib/api";
@@ -247,15 +248,21 @@ function CommentThread({
       </div>
       <div className="x-comment-body">
         <div className="x-comment-meta">
-          <Link
-            to={
-              validId(comment.author?.user_id)
-                ? `/users/${comment.author.user_id}`
-                : "#"
-            }
+          <UserHoverCard
+            userId={comment.author?.user_id}
+            name={comment.author?.full_name}
+            avatarUrl={comment.author?.avatar_url}
           >
-            {comment.author?.full_name || "Thành viên"}
-          </Link>
+            <Link
+              to={
+                validId(comment.author?.user_id)
+                  ? `/users/${comment.author.user_id}`
+                  : "#"
+              }
+            >
+              {comment.author?.full_name || "Thành viên"}
+            </Link>
+          </UserHoverCard>
           <span>·</span>
           <time dateTime={comment.created_at}>
             {formatTime(comment.created_at)}

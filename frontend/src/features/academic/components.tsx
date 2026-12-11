@@ -19,7 +19,13 @@ function academicHeaderTitle(pathname: string) {
   return "Không gian học tập";
 }
 
-export function AcademicPage({ children }: { children: ReactNode }) {
+export function AcademicPage({
+  rightAction,
+  children,
+}: {
+  rightAction?: ReactNode;
+  children: ReactNode;
+}) {
   const me = useProfile();
   const { pathname } = useLocation();
   const isLecturer = me.data?.role === "LECTURER";
@@ -44,7 +50,7 @@ export function AcademicPage({ children }: { children: ReactNode }) {
 
   return (
     <div className="academic-page">
-      <StickyHeader title={academicHeaderTitle(pathname)}>
+      <StickyHeader title={academicHeaderTitle(pathname)} rightAction={rightAction}>
         <TabBar tabs={tabs} ariaLabel="Không gian học tập" />
       </StickyHeader>
       {children}

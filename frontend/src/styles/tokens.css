@@ -87,7 +87,7 @@
   --space-4: 1rem;
   --space-5: 1.5rem;
   --space-6: 2rem;
-  --radius-control: var(--x-radius-pill);
+  --radius-control: var(--x-radius-control);
   --radius-card: var(--x-radius-card);
   --radius-dialog: var(--x-radius-card);
   --shadow-card: none;

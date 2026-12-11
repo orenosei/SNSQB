@@ -28,8 +28,8 @@ import { UserCard } from "./UserCard";
 
 const tabs: { key: PeopleKind; label: string }[] = [
   { key: "friends", label: "Bạn bè" },
-  { key: "received", label: "Lời mời đã nhận" },
-  { key: "sent", label: "Lời mời đã gửi" },
+  { key: "received", label: "Lời mời" },
+  { key: "sent", label: "Đã gửi" },
   { key: "following", label: "Đang theo dõi" },
   { key: "followers", label: "Người theo dõi" },
   { key: "blocked", label: "Đã chặn" },

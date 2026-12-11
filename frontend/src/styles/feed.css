@@ -79,14 +79,16 @@
 
 .x-composer textarea {
   width: 100%;
-  border: none;
-  background: transparent;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  background: transparent !important;
   color: var(--x-text);
   font-size: 18px;
   line-height: 24px;
   resize: vertical;
   min-height: 56px;
-  padding: 4px 0;
+  padding: 6px 0 !important;
   outline: none;
 }
 .x-composer textarea::placeholder {

@@ -7,12 +7,15 @@ import {
   LockKeyhole,
   MessageCircle,
   Pencil,
+  Share2,
   Trash2,
   Users,
 } from "lucide-react";
 import { Link, useNavigate } from "react-router";
 import { Avatar, imageUrl } from "../../components/Avatar";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
+import { useToast } from "../../components/ui/Toast";
+import { UserHoverCard } from "../../components/ui/UserHoverCard";
 import { errorMessage } from "../../lib/api";
 import { formatTime, validId } from "../../lib/cursor";
 import { useProfile } from "../profile/api";
@@ -33,6 +36,7 @@ export function PostCard({
   const me = useProfile();
   const client = useQueryClient();
   const navigate = useNavigate();
+  const toast = useToast();
   const [confirm, setConfirm] = useState(false);
   const [noting, setNoting] = useState(false);
   const owner =
@@ -63,20 +67,37 @@ export function PostCard({
       aria-label={`Bài viết của ${post.author?.full_name || "thành viên"}`}
     >
       <div className="x-post-avatar-col">
-        <Link to={authorHref} aria-label={post.author?.full_name || "Thành viên"}>
-          <Avatar name={post.author?.full_name} url={post.author?.avatar_url} />
-        </Link>
+        <UserHoverCard
+          userId={post.author?.user_id}
+          name={post.author?.full_name}
+          avatarUrl={post.author?.avatar_url}
+        >
+          <Link to={authorHref} aria-label={post.author?.full_name || "Thành viên"}>
+            <Avatar name={post.author?.full_name} url={post.author?.avatar_url} />
+          </Link>
+        </UserHoverCard>
       </div>
 
       <div className="x-post-body-col">
         <div className="x-post-header">
           <div className="x-post-author-row">
-            <Link to={authorHref}>
-              <strong>{post.author?.full_name || "Thành viên"}</strong>
-            </Link>
+            <UserHoverCard
+              userId={post.author?.user_id}
+              name={post.author?.full_name}
+              avatarUrl={post.author?.avatar_url}
+            >
+              <Link to={authorHref}>
+                <strong>{post.author?.full_name || "Thành viên"}</strong>
+              </Link>
+            </UserHoverCard>
             <span className="x-post-meta">
               <span>·</span>
-              <time dateTime={post.created_at}>{formatTime(post.created_at)}</time>
+              <time
+                dateTime={post.created_at}
+                title={formatTime(post.created_at)}
+              >
+                {formatTime(post.created_at)}
+              </time>
               <span>·</span>
               <PrivacyIcon size={13} aria-hidden="true" />
               <span>
@@ -198,6 +219,21 @@ export function PostCard({
             />
 
             <div className="x-action-group">
+              <button
+                type="button"
+                className="x-action-btn"
+                aria-label="Sao chép liên kết bài viết"
+                title="Sao chép liên kết"
+                onClick={() => {
+                  const url = `${window.location.origin}/posts/${id}`;
+                  void navigator.clipboard?.writeText(url).then(
+                    () => toast.success("Đã sao chép liên kết bài viết"),
+                    () => toast.error("Chưa thể sao chép liên kết"),
+                  );
+                }}
+              >
+                <Share2 size={16} />
+              </button>
               {!owner && <ReportButton targetType="POST" targetId={id} />}
               {me.data?.role === "LECTURER" && (
                 <button

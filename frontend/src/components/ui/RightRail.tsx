@@ -1,9 +1,7 @@
-import { useQueryClient } from "@tanstack/react-query";
 import {
   Award,
   BookOpen,
   Moon,
-  Search,
   ShoppingBag,
   Sparkles,
   Sun,
@@ -11,44 +9,17 @@ import {
   Users,
   Video,
 } from "lucide-react";
-import { Link, useNavigate } from "react-router";
-import { saveSearch } from "../../features/search/api";
+import { Link } from "react-router";
 import { useTheme } from "../../lib/theme";
+import { SearchTypeahead } from "./SearchTypeahead";
 
 export function RightRail() {
-  const navigate = useNavigate();
-  const client = useQueryClient();
   const { isDark, toggleTheme } = useTheme();
 
   return (
     <aside className="x-right-rail" aria-label="Khám phá và tiện ích">
       <div className="x-right-rail-sticky">
-        <form
-          className="x-search-pill"
-          role="search"
-          aria-label="Tìm kiếm nhanh"
-          onSubmit={(event) => {
-            event.preventDefault();
-            const value = String(
-              new FormData(event.currentTarget).get("query") || "",
-            ).trim();
-            if (!value) return;
-            navigate(`/search?query=${encodeURIComponent(value)}&type=ALL`);
-            void saveSearch(value).then(
-              () => client.invalidateQueries({ queryKey: ["saved-searches"] }),
-              () => undefined,
-            );
-          }}
-        >
-          <Search size={18} className="x-search-pill-icon" aria-hidden="true" />
-          <input
-            name="query"
-            type="search"
-            aria-label="Tìm kiếm trong SNSQB"
-            placeholder="Tìm kiếm"
-            required
-          />
-        </form>
+        <SearchTypeahead />
 
         <section className="x-widget-card" aria-label="Không gian học tập">
           <h2 className="x-widget-title">Học tập nổi bật</h2>

@@ -20,6 +20,21 @@
     overflow-y: scroll;
   }
 
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  /* Tabular numerals prevent layout shift when counts update optimistically */
+  .x-action-btn span,
+  .x-nav-badge,
+  .x-chat-unread,
+  .x-profile-counts strong,
+  .x-hover-counts strong {
+    font-variant-numeric: tabular-nums;
+  }
+
   ::selection {
     background-color: var(--x-accent-tint);
     color: var(--x-text);

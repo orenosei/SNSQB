@@ -37,6 +37,7 @@ import { useProfile } from "../features/profile/api";
 import { logout } from "../features/auth/api";
 import { setSession } from "../features/auth/session";
 import { useTheme } from "../lib/theme";
+import { useGlobalShortcuts } from "../lib/useShortcuts";
 import { useSurfaceEntrance } from "./useSurfaceEntrance";
 
 const drawerCommunity = [
@@ -102,6 +103,7 @@ function mobileBarTitle(pathname: string) {
 }
 
 export function AppShell() {
+  useGlobalShortcuts();
   const [menuOpen, setMenuOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const moreRef = useRef<HTMLDivElement>(null);
@@ -278,6 +280,11 @@ export function AppShell() {
                     key={item.to}
                     to={item.to}
                     end={item.to === "/"}
+                    onClick={() => {
+                      if (item.to === "/" && path === "/") {
+                        window.scrollTo({ top: 0, behavior: "smooth" });
+                      }
+                    }}
                     aria-label={
                       item.badge
                         ? `${item.label}, ${item.badge} chưa đọc`
