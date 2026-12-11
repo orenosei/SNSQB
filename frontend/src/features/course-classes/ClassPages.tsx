@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router";
 import { Plus, School, UserPlus, ArrowLeft, ArrowUpRight } from "lucide-react";
-import { PageHeader } from "../../components/PageHeader";
 import { Loading, ListSkeleton, ErrorNotice } from "../../components/Feedback";
 import { EmptyState, QueryError } from "../../components/SocialFeedback";
+import { StickyHeader } from "../../components/ui/StickyHeader";
+import { TabBar } from "../../components/ui/TabBar";
 import { formatTime, routeId, validId } from "../../lib/cursor";
 import { useProfile } from "../profile/api";
 import { useAssignedClasses, useClassDetail, useRoster } from "./api";
@@ -26,21 +27,32 @@ export function ClassesPage() {
     ),
   );
   return (
-    <div className="workspace-page">
-      <PageHeader
-        eyebrow="KHÔNG GIAN GIẢNG DẠY"
+    <div className="x-feed-page">
+      <StickyHeader
         title="Lớp học phần"
-        description="Quản lý lớp phụ trách và những kết nối học tập."
-        actions={
+        subtitle="Quản lý lớp phụ trách và ghi danh sinh viên"
+        rightAction={
           <button
+            type="button"
             className="button button-primary"
             onClick={() => setCreating(true)}
           >
-            <Plus size={18} />
-            Tạo lớp học phần
+            <Plus size={17} />
+            <span>Tạo lớp học phần</span>
           </button>
         }
-      />
+      >
+        <TabBar
+          tabs={[
+            { id: "reviews", label: "Duyệt", to: "/lecturer/reviews" },
+            { id: "exams", label: "Đề thi", to: "/lecturer/exams" },
+            { id: "topics", label: "Chủ đề", to: "/lecturer/topics" },
+            { id: "classes", label: "Lớp học", to: "/lecturer/course-classes" },
+          ]}
+          ariaLabel="Không gian giảng dạy"
+        />
+      </StickyHeader>
+      <div className="workspace-page">
       <div className="surface list-toolbar">
         <label className="field">
           Tìm trong danh sách lớp
@@ -144,6 +156,7 @@ export function ClassesPage() {
         </div>
       )}
       {creating && <CreateClassDialog onClose={() => setCreating(false)} />}
+      </div>
     </div>
   );
 }
@@ -185,18 +198,19 @@ function ClassDetail({ id }: { id: number }) {
         <QueryError error={query.error} retry={() => void query.refetch()} />
       ) : (
         <>
-          <PageHeader
-            eyebrow={query.data.subject_code || "LỚP HỌC PHẦN"}
+          <StickyHeader
             title={query.data.class_code || `Lớp #${id}`}
-            description={`${query.data.subject_name || "Môn học"} · Học kỳ ${query.data.semester_name || "—"}`}
-            actions={
+            subtitle={`${query.data.subject_name || "Môn học"} · Học kỳ ${query.data.semester_name || "—"}`}
+            backTo="/lecturer/course-classes"
+            rightAction={
               owned && (
                 <button
+                  type="button"
                   className="button button-primary"
                   onClick={() => setEnrolling(true)}
                 >
-                  <UserPlus size={18} />
-                  Thêm sinh viên
+                  <UserPlus size={17} />
+                  <span>Thêm sinh viên</span>
                 </button>
               )
             }

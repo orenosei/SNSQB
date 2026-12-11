@@ -1,0 +1,63 @@
+@layer base {
+  :root {
+    font-family: var(--x-font-sans);
+    color: var(--x-text);
+    background-color: var(--x-bg);
+    font-synthesis: none;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    margin: 0;
+    min-width: 320px;
+    background-color: var(--x-bg);
+    color: var(--x-text);
+    font-family: var(--x-font-sans);
+    font-size: 15px;
+    line-height: 20px;
+    overflow-y: scroll;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  /* Tabular numerals prevent layout shift when counts update optimistically */
+  .x-action-btn span,
+  .x-nav-badge,
+  .x-chat-unread,
+  .x-profile-counts strong,
+  .x-hover-counts strong {
+    font-variant-numeric: tabular-nums;
+  }
+
+  ::selection {
+    background-color: var(--x-accent-tint);
+    color: var(--x-text);
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  textarea:focus-visible,
+  select:focus-visible,
+  [tabindex]:focus-visible {
+    outline: 2px solid var(--x-accent);
+    outline-offset: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

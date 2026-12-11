@@ -5,9 +5,9 @@ import { errorMessage } from "../../lib/api";
 import { reactToPost } from "./api";
 
 const reactions = [
-  { type: "LIKE", label: "Thích", icon: ThumbsUp },
-  { type: "LOVE", label: "Yêu thích", icon: Heart },
-  { type: "WOW", label: "Wow", icon: Sparkles },
+  { type: "LIKE", label: "Thích", icon: ThumbsUp, cls: "x-action-like" },
+  { type: "LOVE", label: "Yêu thích", icon: Heart, cls: "x-action-love" },
+  { type: "WOW", label: "Wow", icon: Sparkles, cls: "x-action-wow" },
 ] as const;
 
 export function ReactionPicker({
@@ -34,49 +34,38 @@ export function ReactionPicker({
   const result = mutation.data;
   const knownReaction = result?.my_reaction;
   const alreadyReacted = result ? !!knownReaction : reacted;
+  const totalCount = result?.total_count ?? count;
+
   return (
-    <div className="reaction-section">
-      <div className="reaction-summary">
-        <span>
-          <Heart size={14} />
-          {result?.total_count ?? count ?? "—"} cảm xúc
-        </span>
-        {alreadyReacted && (
-          <span className="text-brand">
-            {knownReaction
-              ? `Bạn: ${reactions.find((reaction) => reaction.type === knownReaction)?.label || knownReaction}`
-              : "Bạn đã bày tỏ cảm xúc"}
-          </span>
-        )}
-      </div>
-      <div
-        className="reaction-buttons"
-        role="group"
-        aria-label="Cảm xúc bài viết"
-      >
-        {reactions.map(({ type, label, icon: Icon }) => (
+    <div className="x-action-group" role="group" aria-label="Cảm xúc bài viết">
+      {reactions.map(({ type, label, icon: Icon, cls }) => {
+        const selected = knownReaction === type;
+        const typeCount = result?.reaction_counts?.[type];
+        return (
           <button
             key={type}
-            className={`reaction-button reaction-${type.toLowerCase()} ${knownReaction === type ? "reaction-selected" : ""}`}
+            type="button"
+            className={`x-action-btn ${cls} ${selected ? "x-action-selected" : ""}`}
             disabled={mutation.isPending}
-            aria-pressed={knownReaction === type}
+            aria-pressed={selected}
             onClick={() => mutation.mutate(type)}
-            title={
-              knownReaction === type
-                ? `Bấm lại để gỡ ${label.toLowerCase()}`
-                : label
-            }
+            title={selected ? `Bấm lại để gỡ ${label.toLowerCase()}` : label}
+            aria-label={label}
           >
-            <Icon size={18} />
-            <span>{label}</span>
-            {result?.reaction_counts?.[type] !== undefined && (
-              <span className="reaction-type-count">
-                {result.reaction_counts[type]}
-              </span>
-            )}
+            <Icon size={17} />
+            {typeCount !== undefined ? (
+              <span>{typeCount}</span>
+            ) : type === "LIKE" && totalCount !== undefined ? (
+              <span>{totalCount}</span>
+            ) : null}
           </button>
-        ))}
-      </div>
+        );
+      })}
+      {alreadyReacted && !knownReaction && (
+        <span className="x-post-meta" aria-label="Đã bày tỏ cảm xúc">
+          · Đã thích
+        </span>
+      )}
       {mutation.isError && (
         <ErrorNotice message={errorMessage(mutation.error)} />
       )}

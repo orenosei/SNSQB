@@ -1,6 +1,6 @@
 import { useState } from "react";
+import { RefreshCw } from "lucide-react";
 import { Link } from "react-router";
-import { BookOpen, Pencil, RefreshCw, Users } from "lucide-react";
 import { Avatar } from "../../components/Avatar";
 import {
   EmptyState,
@@ -8,7 +8,9 @@ import {
   PostSkeletons,
   QueryError,
 } from "../../components/SocialFeedback";
-import { validId, formatTime } from "../../lib/cursor";
+import { StickyHeader } from "../../components/ui/StickyHeader";
+import { TabBar } from "../../components/ui/TabBar";
+import { formatTime, validId } from "../../lib/cursor";
 import { usePost } from "../posts/api";
 import { PostCard } from "../posts/PostCard";
 import { PostForm } from "../posts/PostForm";
@@ -23,16 +25,21 @@ function FeedItem({ item }: { item: ActivityFeedItemDto }) {
     if (post.isPending) return <PostSkeletons />;
     if (post.isError || !post.data)
       return (
-        <div className="surface feed-unavailable">
-          <p>
-            Bài viết không thể hiển thị. Nội dung có thể đã bị xóa hoặc giới hạn
-            quyền xem.
-          </p>
-          <Link to={`/posts/${item.target_id}`}>Xem chi tiết</Link>
+        <div className="x-activity-row">
+          <div className="x-activity-content">
+            <p className="x-post-meta">
+              Bài viết không thể hiển thị. Nội dung có thể đã bị xóa hoặc giới
+              hạn quyền xem.
+            </p>
+            <Link className="x-activity-link" to={`/posts/${item.target_id}`}>
+              Xem chi tiết
+            </Link>
+          </div>
         </div>
       );
     return <PostCard post={post.data} />;
   }
+
   const labels = {
     SESSION_RESOLVED_APPROVED: "có phiên đóng góp được duyệt",
     EARNED_BADGE: "vừa đạt huy hiệu",
@@ -40,25 +47,26 @@ function FeedItem({ item }: { item: ActivityFeedItemDto }) {
     CREATED_POST: "vừa chia sẻ bài viết",
     PUBLISHED_LECTURE_VIDEO: "vừa chia sẻ video bài giảng",
   };
+
   return (
-    <div className="surface activity-card">
+    <div className="x-activity-row">
       <Avatar name={item.actor?.full_name} url={item.actor?.avatar_url} />
-      <div>
+      <div className="x-activity-content">
         <p>
           <strong>{item.actor?.full_name || "Một thành viên"}</strong>{" "}
           {item.action_type ? labels[item.action_type] : "có hoạt động mới"}.
         </p>
-        <time>{formatTime(item.created_at)}</time>
+        <time className="x-post-meta">{formatTime(item.created_at)}</time>
         {validId(item.target_id) && item.target_type === "SESSION" ? (
-          <Link className="text-button" to={`/practice/${item.target_id}`}>
+          <Link className="x-activity-link" to={`/practice/${item.target_id}`}>
             Khám phá bộ câu hỏi →
           </Link>
         ) : validId(item.target_id) && item.target_type === "USER" ? (
-          <Link className="text-button" to={`/users/${item.target_id}`}>
+          <Link className="x-activity-link" to={`/users/${item.target_id}`}>
             Xem thành viên →
           </Link>
         ) : (
-          <span className="activity-unavailable">
+          <span className="x-post-meta">
             Chi tiết hoạt động này chưa khả dụng.
           </span>
         )}
@@ -66,16 +74,26 @@ function FeedItem({ item }: { item: ActivityFeedItemDto }) {
     </div>
   );
 }
+
+const feedTabs = [
+  { id: "ALL", label: "Tất cả" },
+  { id: "POST", label: "Chia sẻ" },
+  { id: "SESSION", label: "Bộ câu hỏi" },
+  { id: "VIDEO", label: "Video" },
+];
+
 export function FeedPage() {
   const query = useFeed();
   const [since, setSince] = useState(Date.now);
   const [filter, setFilter] = useState("ALL");
   const newFeed = useNewFeedCount(since, !!query.data);
+
   async function refresh() {
     const startedAt = Date.now();
     const result = await query.refetch();
     if (!result.isError) setSince(startedAt);
   }
+
   const [created, setCreated] = useState<number>();
   const seen = new Set<number>();
   const items = (
@@ -86,6 +104,7 @@ export function FeedPage() {
     seen.add(item.target_id);
     return true;
   });
+
   const visibleItems = items.filter(
     (item) =>
       filter === "ALL" ||
@@ -94,148 +113,130 @@ export function FeedPage() {
         item.action_type === "SESSION_RESOLVED_APPROVED") ||
       (filter === "VIDEO" && item.action_type === "PUBLISHED_LECTURE_VIDEO"),
   );
+
   return (
-    <div className="feed-layout">
-      <div className="feed-main">
-        <div className="page-heading feed-heading">
-          <div>
-            <h1>Bảng tin học tập</h1>
-          </div>
+    <div className="x-feed-page">
+      <StickyHeader
+        title="Trang chủ"
+        rightAction={
           <button
-            className="icon-button"
+            type="button"
+            className="x-icon-btn"
             aria-label="Làm mới bảng tin"
             disabled={query.isFetching}
             onClick={() => void refresh()}
           >
-            <RefreshCw size={19} />
+            <RefreshCw size={18} />
+          </button>
+        }
+      >
+        <TabBar
+          tabs={feedTabs}
+          activeId={filter}
+          onChange={setFilter}
+          ariaLabel="Lọc bảng tin"
+        />
+      </StickyHeader>
+
+      <PostForm onSaved={setCreated} />
+
+      {!!newFeed.data?.new_count && (
+        <button
+          type="button"
+          className="x-new-feed-btn"
+          disabled={query.isFetching}
+          onClick={() => void refresh()}
+        >
+          Xem {newFeed.data.new_count} hoạt động mới
+        </button>
+      )}
+
+      {newFeed.isError && (
+        <div className="x-feed-banner-notice">
+          Chưa thể kiểm tra hoạt động mới.{" "}
+          <button
+            type="button"
+            className="text-button"
+            disabled={newFeed.isFetching}
+            onClick={() => void newFeed.refetch()}
+          >
+            Thử lại
           </button>
         </div>
-        <details className="surface composer-fold" open>
-          <summary>
-            <Pencil size={19} aria-hidden="true" />
-            <span>Chia sẻ với cộng đồng</span>
-            <strong>Viết bài</strong>
-          </summary>
-          <PostForm onSaved={setCreated} />
-        </details>
-        {!!newFeed.data?.new_count && (
-          <div className="new-feed-notice">
-            <button
-              className="button button-primary"
-              disabled={query.isFetching}
-              onClick={() => void refresh()}
-            >
-              {newFeed.data.new_count} hoạt động mới · Cập nhật bảng tin
-            </button>
-          </div>
-        )}
-        {newFeed.isError && (
-          <p className="muted feed-update-error">
-            Chưa thể kiểm tra hoạt động mới.{" "}
-            <button
-              className="text-button"
-              disabled={newFeed.isFetching}
-              onClick={() => void newFeed.refetch()}
-            >
-              Thử lại cập nhật
-            </button>
-          </p>
-        )}
-        {validId(created) && (
-          <div className="notice notice-success" role="status">
-            Đã đăng bài viết.{" "}
-            <Link to={`/posts/${created}`}>Xem bài vừa đăng</Link>
-          </div>
-        )}
-        <div className="feed-section-label">
-          <span>Mới từ cộng đồng</span>
+      )}
+
+      {validId(created) && (
+        <div className="x-feed-banner-notice" role="status">
+          Đã đăng bài viết.{" "}
+          <Link to={`/posts/${created}`}>Xem bài vừa đăng</Link>
         </div>
-        <nav className="social-tabs" aria-label="Lọc hoạt động đã tải">
-          {[
-            { key: "ALL", label: "Tất cả" },
-            { key: "POST", label: "Chia sẻ" },
-            { key: "SESSION", label: "Bộ câu hỏi" },
-            { key: "VIDEO", label: "Video" },
-          ].map((tab) => (
-            <button
-              key={tab.key}
-              className={filter === tab.key ? "tab-active" : ""}
-              aria-pressed={filter === tab.key}
-              onClick={() => setFilter(tab.key)}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </nav>
-        {filter !== "ALL" && (
-          <p className="field-hint feed-filter-hint">
-            Đang lọc trong các hoạt động đã tải. Chọn “Xem thêm” để tìm trong
-            các hoạt động cũ hơn.
-          </p>
-        )}
-        {query.isPending ? (
-          <PostSkeletons />
-        ) : (
-          <>
-            {!visibleItems.length && !query.isError && (
-              <EmptyState
-                title={
-                  filter === "ALL"
-                    ? "Kết nối để khám phá thêm"
-                    : "Chưa có hoạt động phù hợp trong phần đã tải"
-                }
-                description={
-                  filter === "ALL"
-                    ? "Bảng tin chưa có hoạt động. Hãy tìm bạn học, kết bạn hoặc theo dõi để mở rộng không gian học tập."
-                    : "Tải thêm hoạt động hoặc quay lại tất cả để khám phá cộng đồng."
-                }
-                action={
-                  filter === "ALL" ? (
-                    <Link className="button button-secondary" to="/search">
-                      Tìm bạn học
-                    </Link>
-                  ) : (
-                    <button
-                      className="button button-secondary"
-                      onClick={() => setFilter("ALL")}
-                    >
-                      Xem tất cả
-                    </button>
-                  )
-                }
-              />
-            )}
-            <div className="post-list">
-              {visibleItems.map((item, index) => (
-                <FeedItem key={item.feed_id || index} item={item} />
-              ))}
-            </div>
-            {query.isError && (
-              <QueryError
-                error={query.error}
-                retry={() =>
-                  void (query.isFetchNextPageError
-                    ? query.fetchNextPage()
-                    : query.refetch())
-                }
-              />
-            )}
-            <LoadMore
-              hasNext={!!query.hasNextPage}
-              pending={query.isFetchingNextPage}
-              load={() => void query.fetchNextPage()}
+      )}
+
+      {filter !== "ALL" && (
+        <p className="x-filter-hint">
+          Đang lọc trong các hoạt động đã tải. Chọn “Xem thêm” để tìm trong các
+          hoạt động cũ hơn.
+        </p>
+      )}
+
+      {query.isPending ? (
+        <PostSkeletons />
+      ) : (
+        <>
+          {!visibleItems.length && !query.isError && (
+            <EmptyState
+              title={
+                filter === "ALL"
+                  ? "Kết nối để khám phá thêm"
+                  : "Chưa có hoạt động phù hợp trong phần đã tải"
+              }
+              description={
+                filter === "ALL"
+                  ? "Bảng tin chưa có hoạt động. Hãy tìm bạn học, kết bạn hoặc theo dõi để mở rộng không gian học tập."
+                  : "Tải thêm hoạt động hoặc quay lại tất cả để khám phá cộng đồng."
+              }
+              action={
+                filter === "ALL" ? (
+                  <Link className="button button-primary" to="/search">
+                    Tìm bạn học
+                  </Link>
+                ) : (
+                  <button
+                    type="button"
+                    className="button button-secondary"
+                    onClick={() => setFilter("ALL")}
+                  >
+                    Xem tất cả
+                  </button>
+                )
+              }
             />
-          </>
-        )}
-      </div>
-      <aside className="feed-aside" aria-labelledby="feed-links-heading">
-        <h2 id="feed-links-heading">Không gian của bạn</h2>
-        <nav className="feed-links" aria-labelledby="feed-links-heading">
-          <Link to="/search"><BookOpen size={19} aria-hidden="true" /> Khám phá cộng đồng</Link>
-          <Link to="/my-posts"><Pencil size={19} aria-hidden="true" /> Bài viết đã chia sẻ</Link>
-          <Link to="/friends"><Users size={19} aria-hidden="true" /> Bạn bè &amp; lời mời</Link>
-        </nav>
-      </aside>
+          )}
+
+          <div className="x-post-list">
+            {visibleItems.map((item, index) => (
+              <FeedItem key={item.feed_id || index} item={item} />
+            ))}
+          </div>
+
+          {query.isError && (
+            <QueryError
+              error={query.error}
+              retry={() =>
+                void (query.isFetchNextPageError
+                  ? query.fetchNextPage()
+                  : query.refetch())
+              }
+            />
+          )}
+
+          <LoadMore
+            hasNext={!!query.hasNextPage}
+            pending={query.isFetchingNextPage}
+            load={() => void query.fetchNextPage()}
+          />
+        </>
+      )}
     </div>
   );
 }

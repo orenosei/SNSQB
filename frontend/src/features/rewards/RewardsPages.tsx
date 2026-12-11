@@ -13,6 +13,8 @@ import {
   LoadMore,
   QueryError,
 } from "../../components/SocialFeedback";
+import { StickyHeader } from "../../components/ui/StickyHeader";
+import { TabBar } from "../../components/ui/TabBar";
 import { api, type ApiEnvelope, errorMessage, unwrap } from "../../lib/api";
 import { formatTime, routeId, validId } from "../../lib/cursor";
 import { useSubjects } from "../academic/api";
@@ -75,18 +77,15 @@ export function RewardsTabs({
   href: string;
 }) {
   return (
-    <nav className="social-tabs" aria-label="Các mục trên trang">
-      {tabs.map(([id, label]) => (
-        <Link
-          key={id}
-          to={`${href}?tab=${id}`}
-          className={id === active ? "tab-active" : ""}
-          aria-current={id === active ? "page" : undefined}
-        >
-          {label}
-        </Link>
-      ))}
-    </nav>
+    <TabBar
+      tabs={tabs.map(([id, label]) => ({
+        id,
+        label,
+        to: `${href}?tab=${id}`,
+      }))}
+      activeId={active}
+      ariaLabel="Các mục trên trang"
+    />
   );
 }
 
@@ -444,16 +443,21 @@ export function RewardsPage() {
   const active =
     tabs.find(([id]) => id === params.get("tab"))?.[0] || "check-in";
   return (
-    <div className="social-page rewards-page">
-      <h1>Hoạt động & thành tích</h1>
-      <RewardsTabs tabs={tabs} active={active} href="/rewards" />
-      {active === "check-in" ? (
-        <CheckInPanel />
-      ) : active === "leaderboard" ? (
-        <Leaderboard />
-      ) : (
-        active === "predictions" ? <Predictions /> : <MoreGames />
-      )}
+    <div className="x-feed-page">
+      <StickyHeader title="Hoạt động &amp; Thành tích">
+        <RewardsTabs tabs={tabs} active={active} href="/rewards" />
+      </StickyHeader>
+      <div className="x-rewards-body rewards-page">
+        {active === "check-in" ? (
+          <CheckInPanel />
+        ) : active === "leaderboard" ? (
+          <Leaderboard />
+        ) : active === "predictions" ? (
+          <Predictions />
+        ) : (
+          <MoreGames />
+        )}
+      </div>
     </div>
   );
 }

@@ -13,7 +13,7 @@ export function supportedDestination(value?: string): string | undefined {
     const url = new URL(value, "https://snsqb.invalid");
     if (url.origin !== "https://snsqb.invalid") return;
     if (
-      /^\/(?:$|me$|friends$|my-posts$|search$|question-bank$|videos$|chat$|notifications$|settings\/(?:profile|password|notifications|devices)$|posts\/(?:new|[1-9]\d*(?:\/edit)?)$|users\/[1-9]\d*$|submissions(?:\/(?:new|[1-9]\d*(?:\/edit)?))?$|practice\/[1-9]\d*$|lecturer\/(?:reviews|exams|course-classes)(?:\/(?:new|[1-9]\d*))?$)/.test(
+      /^\/(?:$|me$|friends$|my-posts$|search$|question-bank$|practice-catalog$|videos$|chat$|notifications$|rewards$|badges(?:\/[1-9]\d*)?$|cosmetics$|settings\/(?:profile|password|notifications|devices|account-deletion)$|posts\/(?:new|[1-9]\d*(?:\/edit)?)$|users\/[1-9]\d*(?:\/badges)?$|submissions(?:\/(?:new|[1-9]\d*(?:\/edit)?))?$|practice\/[1-9]\d*$|lecturer\/(?:reviews|exams|topics|course-classes)(?:\/(?:new|[1-9]\d*))?$)/.test(
         url.pathname,
       )
     )

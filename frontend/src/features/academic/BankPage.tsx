@@ -1,19 +1,20 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { ArrowRight, BookOpen, HelpCircle, Layers, Plus, X } from "lucide-react";
 import { Link, useSearchParams } from "react-router";
-import { ArrowRight, BookOpen, Layers, Plus, X } from "lucide-react";
-import { SearchForm } from "../../components/SearchForm";
 import { Loading } from "../../components/Feedback";
+import { SearchForm } from "../../components/SearchForm";
 import {
   EmptyState,
   LoadMore,
   QueryError,
 } from "../../components/SocialFeedback";
+import { TabBar } from "../../components/ui/TabBar";
 import { validId } from "../../lib/cursor";
+import { DiscussionToggle } from "../posts/DiscussionToggle";
 import type { QuestionSearchResultDto } from "../social/types";
 import { useBankSearch, useSubjects } from "./api";
 import { AcademicPage, QuestionContent, StatusBadge } from "./components";
 import { QuestionInsights } from "./QuestionInsights";
-import { DiscussionToggle } from "../posts/DiscussionToggle";
 
 export function BankPage() {
   const [params, setParams] = useSearchParams();
@@ -22,71 +23,70 @@ export function BankPage() {
   const [draft, setDraft] = useState(term);
   const [selected, setSelected] = useState<QuestionSearchResultDto>();
   const [insights, setInsights] = useState(false);
+
   useEffect(() => {
     setDraft(term);
     setSelected(undefined);
     setInsights(false);
   }, [term]);
+
   const query = useBankSearch(term, type);
   const subjects = useSubjects();
   const items = query.data?.pages.flatMap((page) => page.items || []) || [];
+
   function submit(event: FormEvent) {
     event.preventDefault();
     setSelected(undefined);
     setInsights(false);
     setParams({ type, ...(draft.trim() ? { query: draft.trim() } : {}) });
   }
+
   return (
-    <AcademicPage>
-      <div className="academic-heading">
-        <div>
-          <h1>Ngân hàng câu hỏi</h1>
-        </div>
+    <AcademicPage
+      rightAction={
         <Link className="button button-primary" to="/submissions/new">
-          <Plus size={17} />
-          Đóng góp câu hỏi
+          <Plus size={16} />
+          <span>Đóng góp</span>
         </Link>
+      }
+    >
+      <div className="x-bank-toolbar">
+        <SearchForm
+          label="Tìm câu hỏi hoặc bộ câu hỏi"
+          value={draft}
+          onChange={setDraft}
+          onSubmit={submit}
+          placeholder="Tìm theo từ khóa, nội dung hoặc mã câu hỏi…"
+        />
       </div>
-      <div className="bank-banner">
-        <span>
-          <BookOpen size={30} />
-        </span>
-        <div>
-          <h2>Tìm và luyện tập</h2>
-          <p>
-            Tìm câu hỏi theo từ khóa hoặc mở kho luyện tập theo môn.
-          </p>
-          <Link className="text-button" to="/practice-catalog">Mở kho luyện tập <ArrowRight size={16} /></Link>
-        </div>
+
+      <div className="x-bank-subtabs">
+        <TabBar
+          tabs={[
+            { id: "SESSION", label: "Bộ câu hỏi" },
+            { id: "QUESTION", label: "Câu hỏi" },
+          ]}
+          activeId={type}
+          onChange={(value) => {
+            setSelected(undefined);
+            setParams({ type: value, ...(term ? { query: term } : {}) });
+          }}
+          ariaLabel="Loại nội dung học tập"
+        />
       </div>
-      <SearchForm label="Tìm câu hỏi hoặc bộ câu hỏi" value={draft} onChange={setDraft} onSubmit={submit} placeholder="Tìm theo từ khóa, nội dung hoặc mã câu hỏi…"/>
-      <nav className="social-tabs" aria-label="Loại nội dung học tập">
-        {(["SESSION", "QUESTION"] as const).map((value) => (
-          <button
-            key={value}
-            className={value === type ? "tab-active" : ""}
-            aria-pressed={value === type}
-            onClick={() => {
-              setSelected(undefined);
-              setParams({ type: value, ...(term ? { query: term } : {}) });
-            }}
-          >
-            {value === "SESSION" ? "Bộ câu hỏi" : "Câu hỏi"}
-          </button>
-        ))}
-      </nav>
+
       {selected ? (
         <section
-          className="surface question-detail"
+          className="x-bank-detail"
           aria-label="Chi tiết câu hỏi"
         >
-          <div className="section-title">
+          <div className="x-bank-detail-header">
             <h2>
-              Chi tiết câu hỏi{" "}
-              {selected.question_code || `#${selected.question_id}`}
+              Câu hỏi {selected.question_code || `#${selected.question_id}`}
             </h2>
             <button
-              className="icon-button"
+              type="button"
+              className="x-icon-btn"
               aria-label="Đóng chi tiết câu hỏi"
               onClick={() => {
                 setSelected(undefined);
@@ -96,11 +96,17 @@ export function BankPage() {
               <X size={20} />
             </button>
           </div>
-          <div className="question-tags">
+          <div className="x-bank-tags">
             <StatusBadge value={selected.status} />
-            <span>{selected.subject_name}</span>
-            {selected.topic_name && <span>{selected.topic_name}</span>}
-            {selected.difficulty && <span>{selected.difficulty}</span>}
+            {selected.subject_name && (
+              <span className="x-subject-pill">{selected.subject_name}</span>
+            )}
+            {selected.topic_name && (
+              <span className="x-post-meta">{selected.topic_name}</span>
+            )}
+            {selected.difficulty && (
+              <span className="x-post-meta">· {selected.difficulty}</span>
+            )}
           </div>
           <QuestionContent
             content={selected.content}
@@ -108,23 +114,35 @@ export function BankPage() {
             options={selected.options}
           />
           {selected.explanation && (
-            <div className="answer-feedback">
-              <strong>Giải thích được công bố</strong>
+            <div className="x-lecturer-note">
+              <div className="x-lecturer-note-title">
+                <BookOpen size={14} />
+                <span>Giải thích được công bố</span>
+              </div>
               <p>{selected.explanation}</p>
             </div>
           )}
           {validId(selected.question_id) && (
-            <button
-              className="button button-secondary"
-              onClick={() => setInsights(!insights)}
-            >
-              {insights ? "Ẩn đánh giá" : "Xem thống kê và đánh giá"}
-            </button>
+            <div>
+              <button
+                type="button"
+                className="button button-secondary"
+                onClick={() => setInsights(!insights)}
+              >
+                {insights ? "Ẩn thống kê & đánh giá" : "Xem thống kê & đánh giá"}
+              </button>
+            </div>
           )}
           {insights && validId(selected.question_id) && (
             <QuestionInsights questionId={selected.question_id} />
           )}
-          {validId(selected.question_id) && <DiscussionToggle key={selected.question_id} id={selected.question_id} type="QUESTION"/>}
+          {validId(selected.question_id) && (
+            <DiscussionToggle
+              key={selected.question_id}
+              id={selected.question_id}
+              type="QUESTION"
+            />
+          )}
         </section>
       ) : query.isPending ? (
         <Loading label="Đang tải ngân hàng câu hỏi…" />
@@ -136,59 +154,84 @@ export function BankPage() {
               description="Thử một từ khóa khác hoặc đóng góp bộ câu hỏi của bạn."
             />
           )}
-          <div className="bank-grid">
+          <div className="x-post-list">
             {items.map((item, index) =>
               item.type === "SESSION" && item.session ? (
                 <article
-                  className="surface collection-card"
+                  className="x-bank-row"
                   key={item.session.session_id || index}
                 >
-                  <span className="collection-icon">
-                    <Layers size={24} />
+                  <span className="x-bank-row-icon" aria-hidden="true">
+                    <Layers size={19} />
                   </span>
-                  <div className="question-tags">
-                    <span>{item.session.subject_name || "Bộ câu hỏi"}</span>
-                    <StatusBadge value={item.session.status} />
-                  </div>
-                  <h2>{item.session.title || "Bộ câu hỏi chưa có tiêu đề"}</h2>
-                  <p>{item.session.content}</p>
-                  <div className="collection-footer">
-                    <span>{item.session.question_count ?? "—"} câu hỏi</span>
+                  <div className="x-bank-row-body">
+                    <div className="x-bank-tags">
+                      <span className="x-subject-pill">
+                        {item.session.subject_name || "Bộ câu hỏi"}
+                      </span>
+                      <StatusBadge value={item.session.status} />
+                      <span className="x-post-meta">
+                        · {item.session.question_count ?? "—"} câu hỏi
+                      </span>
+                    </div>
+                    <h2 className="x-bank-row-title">
+                      {item.session.title || "Bộ câu hỏi chưa có tiêu đề"}
+                    </h2>
+                    {item.session.content && (
+                      <p className="x-bank-row-desc">{item.session.content}</p>
+                    )}
                     {validId(item.session.session_id) && (
                       <Link
-                        className="text-button"
+                        className="x-activity-link"
                         to={`/practice/${item.session.session_id}`}
                       >
-                        Mở bộ & luyện tập <ArrowRight size={16} />
+                        Mở bộ &amp; luyện tập <ArrowRight size={15} style={{ display: "inline", verticalAlign: "text-bottom" }} />
                       </Link>
                     )}
                   </div>
                 </article>
               ) : item.type === "QUESTION" && item.question ? (
                 <article
-                  className="surface collection-card"
+                  className="x-bank-row"
                   key={item.question.question_id || index}
                 >
-                  <div className="question-tags">
-                    <StatusBadge value={item.question.status} />
-                    <span>{item.question.subject_name}</span>
+                  <span className="x-bank-row-icon" aria-hidden="true">
+                    <HelpCircle size={19} />
+                  </span>
+                  <div className="x-bank-row-body">
+                    <div className="x-bank-tags">
+                      {item.question.subject_name && (
+                        <span className="x-subject-pill">
+                          {item.question.subject_name}
+                        </span>
+                      )}
+                      <StatusBadge value={item.question.status} />
+                      {item.question.question_code && (
+                        <span className="x-post-meta">
+                          · {item.question.question_code}
+                        </span>
+                      )}
+                      {item.question.topic_name && (
+                        <span className="x-post-meta">
+                          · {item.question.topic_name}
+                        </span>
+                      )}
+                    </div>
+                    <h2 className="x-bank-row-title">
+                      {item.question.content || "Câu hỏi"}
+                    </h2>
+                    <button
+                      type="button"
+                      className="x-activity-link"
+                      style={{ border: "none", background: "transparent", padding: 0 }}
+                      onClick={() => {
+                        setSelected(item.question);
+                        setInsights(false);
+                      }}
+                    >
+                      Xem chi tiết câu hỏi →
+                    </button>
                   </div>
-                  <h2>{item.question.content || "Câu hỏi"}</h2>
-                  <p>
-                    {item.question.question_code}
-                    {item.question.topic_name
-                      ? ` · ${item.question.topic_name}`
-                      : ""}
-                  </p>
-                  <button
-                    className="text-button"
-                    onClick={() => {
-                      setSelected(item.question);
-                      setInsights(false);
-                    }}
-                  >
-                    Xem chi tiết câu hỏi <ArrowRight size={16} />
-                  </button>
                 </article>
               ) : null,
             )}
@@ -206,10 +249,11 @@ export function BankPage() {
           />
         </>
       )}
-      <section className="subject-catalog">
-        <div className="section-title">
+
+      <section className="x-bank-subjects">
+        <div className="x-bank-subjects-head">
           <h2>Danh mục môn học</h2>
-          <span className="muted">{subjects.data?.length ?? "—"} môn học</span>
+          <span className="x-post-meta">{subjects.data?.length ?? "—"} môn học</span>
         </div>
         {subjects.isPending ? (
           <Loading label="Đang tải môn học…" />
@@ -218,19 +262,21 @@ export function BankPage() {
             error={subjects.error}
             retry={() => void subjects.refetch()}
           />
+        ) : !subjects.data?.length ? (
+          <EmptyState
+            title="Chưa có môn học"
+            description="Danh mục môn học sẽ hiển thị tại đây khi được cập nhật."
+          />
         ) : (
-          <div className="subject-grid">
-            {subjects.data?.map((subject) => (
+          <div className="x-chip-wrap">
+            {subjects.data.map((subject) => (
               <Link
                 to={`/practice-catalog?subject=${subject.subject_id}`}
-                className="surface subject-card"
+                className="x-chip"
                 key={subject.subject_id}
               >
-                <BookOpen size={20} />
-                <div>
-                  <strong>{subject.name}</strong>
-                  <span>{subject.code} · Mở kho luyện tập theo môn</span>
-                </div>
+                <BookOpen size={14} />
+                <span>{subject.code ? `${subject.code} · ` : ""}{subject.name}</span>
               </Link>
             ))}
           </div>

@@ -1,34 +1,38 @@
+import { Plus } from "lucide-react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
-import { ArrowLeft, Plus } from "lucide-react";
 import { ErrorNotice, Loading } from "../../components/Feedback";
 import {
   EmptyState,
   LoadMore,
   QueryError,
 } from "../../components/SocialFeedback";
+import { StickyHeader } from "../../components/ui/StickyHeader";
 import { routeId, validId } from "../../lib/cursor";
 import { useProfile } from "../profile/api";
 import { usePost, useUserPosts } from "./api";
+import { CommentSection } from "./Comments";
 import { PostCard } from "./PostCard";
 import { PostForm } from "./PostForm";
-import { CommentSection } from "./Comments";
 
 export function PostDetailPage() {
   const { postId } = useParams();
   const id = routeId(postId);
   const query = usePost(id);
-  if (!id)
+
+  if (!id) {
     return (
-      <div className="social-page">
-        <ErrorNotice message="Mã bài viết không hợp lệ." />
+      <div className="x-feed-page">
+        <StickyHeader title="Bài viết" backTo="/" />
+        <div style={{ padding: "16px" }}>
+          <ErrorNotice message="Mã bài viết không hợp lệ." />
+        </div>
       </div>
     );
+  }
+
   return (
-    <div className="social-page post-detail-page">
-      <Link to="/" className="back-link">
-        <ArrowLeft size={17} />
-        Về bảng tin
-      </Link>
+    <div className="x-feed-page">
+      <StickyHeader title="Bài viết" backTo="/" />
       {query.isPending ? (
         <Loading label="Đang tải bài viết…" />
       ) : query.error || !query.data ? (
@@ -42,6 +46,7 @@ export function PostDetailPage() {
     </div>
   );
 }
+
 export function PostEditorPage() {
   const [params] = useSearchParams();
   const { postId } = useParams();
@@ -49,41 +54,55 @@ export function PostEditorPage() {
   const me = useProfile();
   const id = routeId(postId);
   const query = usePost(id);
-  if (postId && !id)
+  const backPath = id ? `/posts/${id}` : "/";
+
+  if (postId && !id) {
     return (
-      <div className="social-page">
-        <ErrorNotice message="Mã bài viết không hợp lệ." />
+      <div className="x-feed-page">
+        <StickyHeader title="Bài viết" backTo="/" />
+        <div style={{ padding: "16px" }}>
+          <ErrorNotice message="Mã bài viết không hợp lệ." />
+        </div>
       </div>
     );
-  if (id && (query.isPending || me.isPending))
-    return <Loading label="Đang tải bài viết…" />;
-  if (id && (query.error || !query.data))
+  }
+  if (id && (query.isPending || me.isPending)) {
     return (
-      <div className="social-page">
+      <div className="x-feed-page">
+        <StickyHeader title="Chỉnh sửa bài viết" backTo={backPath} />
+        <Loading label="Đang tải bài viết…" />
+      </div>
+    );
+  }
+  if (id && (query.error || !query.data)) {
+    return (
+      <div className="x-feed-page">
+        <StickyHeader title="Chỉnh sửa bài viết" backTo={backPath} />
         <QueryError error={query.error} retry={() => void query.refetch()} />
       </div>
     );
+  }
   if (
     id &&
     (!validId(me.data?.user_id) ||
       query.data?.author?.user_id !== me.data.user_id)
-  )
+  ) {
     return (
-      <div className="social-page">
-        <ErrorNotice message="Bạn chỉ được chỉnh sửa bài viết của chính mình." />
-      </div>
-    );
-  return (
-    <div className="social-page">
-      <Link to={id ? `/posts/${id}` : "/"} className="back-link">
-        <ArrowLeft size={17} />
-        Trở về
-      </Link>
-      <div className="page-heading">
-        <div>
-          <h1>{id ? "Chỉnh sửa bài viết" : "Một điều mới để sẻ chia"}</h1>
+      <div className="x-feed-page">
+        <StickyHeader title="Chỉnh sửa bài viết" backTo={backPath} />
+        <div style={{ padding: "16px" }}>
+          <ErrorNotice message="Bạn chỉ được chỉnh sửa bài viết của chính mình." />
         </div>
       </div>
+    );
+  }
+
+  return (
+    <div className="x-feed-page">
+      <StickyHeader
+        title={id ? "Chỉnh sửa bài viết" : "Tạo bài viết mới"}
+        backTo={backPath}
+      />
       <PostForm
         defaultType={
           params.get("type") === "video" ? "LEARNING_VIDEO" : "SOCIAL_POST"
@@ -92,25 +111,28 @@ export function PostEditorPage() {
         onSaved={(savedId) =>
           navigate(validId(savedId) ? `/posts/${savedId}` : "/my-posts")
         }
-        onCancel={() => navigate(id ? `/posts/${id}` : "/")}
+        onCancel={() => navigate(backPath)}
       />
     </div>
   );
 }
+
 export function MyPostsPage() {
   const query = useUserPosts(undefined, true);
   const posts = query.data?.pages.flatMap((page) => page.items || []) || [];
+
   return (
-    <div className="social-page">
-      <div className="page-heading">
-        <div>
-          <h1>Bài viết của bạn</h1>
-        </div>
-        <Link to="/posts/new" className="button button-primary">
-          <Plus size={17} />
-          Viết bài
-        </Link>
-      </div>
+    <div className="x-feed-page">
+      <StickyHeader
+        title="Bài viết của bạn"
+        backTo="/me"
+        rightAction={
+          <Link to="/posts/new" className="button button-primary">
+            <Plus size={16} />
+            <span>Viết bài</span>
+          </Link>
+        }
+      />
       {query.isPending ? (
         <Loading label="Đang tải bài viết…" />
       ) : (
@@ -119,9 +141,14 @@ export function MyPostsPage() {
             <EmptyState
               title="Trang mới cho ý tưởng mới"
               description="Bạn chưa có bài viết nào. Chia sẻ điều vừa học cùng mọi người nhé."
+              action={
+                <Link to="/posts/new" className="button button-primary">
+                  Viết bài đầu tiên
+                </Link>
+              }
             />
           )}
-          <div className="post-list">
+          <div className="x-post-list">
             {posts.map((post, index) => (
               <PostCard key={post.post_id || index} post={post} />
             ))}
@@ -129,7 +156,11 @@ export function MyPostsPage() {
           {query.isError && (
             <QueryError
               error={query.error}
-              retry={() => void query.refetch()}
+              retry={() =>
+                void (query.isFetchNextPageError
+                  ? query.fetchNextPage()
+                  : query.refetch())
+              }
             />
           )}
           <LoadMore

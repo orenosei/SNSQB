@@ -40,6 +40,7 @@ export function GroupInvitations({
     },
     onError: () => void client.invalidateQueries({ queryKey: invitationsKey }),
   });
+
   return (
     <Modal
       title="Lời mời vào nhóm"
@@ -49,34 +50,37 @@ export function GroupInvitations({
       {query.isPending ? (
         <Loading label="Đang tải lời mời…" />
       ) : (
-        <>
-          {!items.length && !query.isError && <p>Chưa có lời mời vào nhóm.</p>}
+        <div className="x-modal-stack">
+          {!items.length && !query.isError && (
+            <p className="x-post-meta">Chưa có lời mời vào nhóm.</p>
+          )}
           {!!items.length && (
-            <ul className="rewards-list">
+            <ul className="x-modal-list">
               {items.map((item) => {
                 const expired =
                   !!item.expires_at &&
                   Date.parse(item.expires_at) <= Date.now();
                 return (
-                  <li key={item.invitation_id} className="invite-row">
+                  <li key={item.invitation_id} className="x-modal-row">
                     <Avatar
                       name={item.group_name}
                       url={item.group_avatar_url}
                     />
-                    <div>
+                    <div style={{ flex: 1, minWidth: 0 }}>
                       <strong>{item.group_name || "Nhóm trò chuyện"}</strong>
                       {item.inviter_name && (
-                        <p>Người mời: {item.inviter_name}</p>
+                        <p className="x-post-meta">Người mời: {item.inviter_name}</p>
                       )}
                       {item.expires_at && (
-                        <p className="muted">
+                        <p className="x-post-meta">
                           {expired
                             ? "Đã hết hạn"
                             : `Hết hạn ${formatTime(item.expires_at)}`}
                         </p>
                       )}
-                      <div className="invite-actions">
+                      <div className="inline-actions" style={{ marginTop: 8 }}>
                         <button
+                          type="button"
                           className="button button-primary"
                           disabled={
                             respond.isPending ||
@@ -93,6 +97,7 @@ export function GroupInvitations({
                           Chấp nhận
                         </button>
                         <button
+                          type="button"
                           className="button button-secondary"
                           disabled={
                             respond.isPending ||
@@ -129,14 +134,16 @@ export function GroupInvitations({
             <ErrorNotice message={errorMessage(respond.error)} />
           )}
           {respond.isSuccess && !respond.variables?.accept && (
-            <p role="status">Đã từ chối lời mời.</p>
+            <p role="status" className="x-post-meta">
+              Đã từ chối lời mời.
+            </p>
           )}
           <LoadMore
             hasNext={!!query.hasNextPage}
             pending={query.isFetchingNextPage}
             load={() => void query.fetchNextPage()}
           />
-        </>
+        </div>
       )}
     </Modal>
   );

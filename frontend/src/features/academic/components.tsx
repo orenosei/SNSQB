@@ -1,29 +1,58 @@
 import type { ReactNode } from "react";
-import { BookOpen, CheckCircle2, GraduationCap } from "lucide-react";
-import { NavLink } from "react-router";
-import { useProfile } from "../profile/api";
+import { CheckCircle2, GraduationCap } from "lucide-react";
+import { useLocation } from "react-router";
 import { imageUrl } from "../../components/Avatar";
 import { Loading } from "../../components/Feedback";
 import { QueryError } from "../../components/SocialFeedback";
+import { StickyHeader } from "../../components/ui/StickyHeader";
+import { TabBar } from "../../components/ui/TabBar";
+import { useProfile } from "../profile/api";
 import type { QuestionOption, SubjectResponse } from "./types";
 
-export function AcademicPage({ children }: { children: ReactNode }) {
+function academicHeaderTitle(pathname: string) {
+  if (pathname.startsWith("/practice-catalog")) return "Kho luyện tập";
+  if (pathname.startsWith("/practice/")) return "Luyện tập";
+  if (pathname.startsWith("/submissions")) return "Bộ câu hỏi của tôi";
+  if (pathname.startsWith("/lecturer/reviews")) return "Duyệt câu hỏi";
+  if (pathname.startsWith("/lecturer/exams")) return "Đề thi";
+  if (pathname.startsWith("/lecturer/topics")) return "Chủ đề môn học";
+  return "Không gian học tập";
+}
+
+export function AcademicPage({
+  rightAction,
+  children,
+}: {
+  rightAction?: ReactNode;
+  children: ReactNode;
+}) {
   const me = useProfile();
+  const { pathname } = useLocation();
+  const isLecturer = me.data?.role === "LECTURER";
+
+  const tabs = [
+    { id: "bank", label: "Ngân hàng", to: "/question-bank" },
+    { id: "practice", label: "Luyện tập", to: "/practice-catalog" },
+    { id: "submissions", label: "Đóng góp", to: "/submissions" },
+    ...(isLecturer
+      ? [
+          { id: "reviews", label: "Duyệt", to: "/lecturer/reviews" },
+          { id: "exams", label: "Đề thi", to: "/lecturer/exams" },
+          { id: "topics", label: "Chủ đề", to: "/lecturer/topics" },
+          {
+            id: "classes",
+            label: "Lớp học",
+            to: "/lecturer/course-classes",
+          },
+        ]
+      : []),
+  ];
+
   return (
     <div className="academic-page">
-      <nav className="academic-nav" aria-label="Không gian học tập">
-        <NavLink to="/question-bank">
-          <BookOpen size={17} />
-          Khám phá
-        </NavLink>
-        <NavLink to="/submissions">Bộ câu hỏi của tôi</NavLink>
-        {me.data?.role === "LECTURER" && (
-          <>
-            <NavLink to="/lecturer/reviews">Duyệt câu hỏi</NavLink>
-            <NavLink to="/lecturer/exams">Đề thi</NavLink>
-          </>
-        )}
-      </nav>
+      <StickyHeader title={academicHeaderTitle(pathname)} rightAction={rightAction}>
+        <TabBar tabs={tabs} ariaLabel="Không gian học tập" />
+      </StickyHeader>
       {children}
     </div>
   );

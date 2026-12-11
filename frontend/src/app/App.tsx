@@ -2,6 +2,7 @@ import { lazy, useEffect } from "react";
 import { Navigate, Outlet, Route, Routes, Link, useLocation } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { AppShell } from "./AppShell";
+import { WelcomeSplash } from "../components/ui/WelcomeSplash";
 import { LoginPage } from "../features/auth/LoginPage";
 import { ProfilePage } from "../features/profile/ProfilePage";
 import { EditProfilePage } from "../features/profile/EditProfilePage";
@@ -114,7 +115,9 @@ export function App() {
     if (!tokens) queryClient.clear();
   }, [tokens, queryClient]);
   return (
-    <Routes>
+    <>
+      <WelcomeSplash />
+      <Routes>
       <Route path="/login" element={<LoginPage />} />
       <Route element={<ProtectedRoute />}>
         <Route element={<AppShell />}>
@@ -199,14 +202,14 @@ export function App() {
           <Route
             path="*"
             element={
-              <div className="not-found">
+              <div className="x-not-found">
                 <p className="eyebrow text-brand">404</p>
                 <h1>Chưa tìm thấy trang này</h1>
                 <p>
                   Đường dẫn không tồn tại hoặc tính năng chưa được triển khai.
                 </p>
-                <Link to="/me" className="button button-primary">
-                  Về hồ sơ của bạn
+                <Link to="/" className="button button-primary">
+                  Về trang chủ
                 </Link>
               </div>
             }
@@ -214,5 +217,6 @@ export function App() {
         </Route>
       </Route>
     </Routes>
+    </>
   );
 }

@@ -4,6 +4,7 @@ import { Link, useParams, useSearchParams } from "react-router";
 import { imageUrl } from "../../components/Avatar";
 import { Loading } from "../../components/Feedback";
 import { EmptyState, QueryError } from "../../components/SocialFeedback";
+import { StickyHeader } from "../../components/ui/StickyHeader";
 import { formatTime, routeId, validId } from "../../lib/cursor";
 import { readRewards } from "./api";
 import { RewardsTabs } from "./RewardsPages";
@@ -92,17 +93,20 @@ export function BadgesPage() {
   const [params] = useSearchParams();
   const tab = params.get("tab") === "mine" ? "mine" : "catalog";
   return (
-    <div className="social-page rewards-page">
-      <h1>Huy hiệu</h1>
-      <RewardsTabs
-        tabs={[
-          ["catalog", "Danh mục"],
-          ["mine", "Huy hiệu của tôi"],
-        ]}
-        active={tab}
-        href="/badges"
-      />
-      <BadgeList path={tab === "mine" ? "/badges/me" : "/badges"} />
+    <div className="x-feed-page">
+      <StickyHeader title="Huy hiệu" backTo="/rewards">
+        <RewardsTabs
+          tabs={[
+            ["catalog", "Danh mục"],
+            ["mine", "Huy hiệu của tôi"],
+          ]}
+          active={tab}
+          href="/badges"
+        />
+      </StickyHeader>
+      <div className="x-rewards-body rewards-page">
+        <BadgeList path={tab === "mine" ? "/badges/me" : "/badges"} />
+      </div>
     </div>
   );
 }
@@ -116,20 +120,19 @@ export function BadgeDetailPage() {
     queryFn: ({ signal }) => readRewards<Badge>(path, signal),
   });
   return (
-    <div className="social-page rewards-page">
-      <Link to="/badges" className="back-link">
-        ← Danh mục huy hiệu
-      </Link>
-      <h1>Chi tiết huy hiệu</h1>
-      {!id ? (
-        <p>Đường dẫn huy hiệu không hợp lệ.</p>
-      ) : query.isPending ? (
-        <Loading label="Đang tải huy hiệu…" />
-      ) : query.isError ? (
-        <QueryError error={query.error} retry={() => void query.refetch()} />
-      ) : (
-        query.data && <BadgeCard badge={query.data} detail />
-      )}
+    <div className="x-feed-page">
+      <StickyHeader title="Chi tiết huy hiệu" backTo="/badges" />
+      <div className="x-rewards-body rewards-page">
+        {!id ? (
+          <p>Đường dẫn huy hiệu không hợp lệ.</p>
+        ) : query.isPending ? (
+          <Loading label="Đang tải huy hiệu…" />
+        ) : query.isError ? (
+          <QueryError error={query.error} retry={() => void query.refetch()} />
+        ) : (
+          query.data && <BadgeCard badge={query.data} detail />
+        )}
+      </div>
     </div>
   );
 }
@@ -137,18 +140,18 @@ export function BadgeDetailPage() {
 export function UserBadgesPage() {
   const id = routeId(useParams().userId);
   return (
-    <div className="social-page rewards-page">
-      {id && (
-        <Link to={`/users/${id}`} className="back-link">
-          ← Hồ sơ người dùng
-        </Link>
-      )}
-      <h1>Huy hiệu của người dùng</h1>
-      {id ? (
-        <BadgeList path={`/badges/users/${id}`} />
-      ) : (
-        <p>Đường dẫn hồ sơ không hợp lệ.</p>
-      )}
+    <div className="x-feed-page">
+      <StickyHeader
+        title="Huy hiệu của người dùng"
+        backTo={id ? `/users/${id}` : "/friends"}
+      />
+      <div className="x-rewards-body rewards-page">
+        {id ? (
+          <BadgeList path={`/badges/users/${id}`} />
+        ) : (
+          <p>Đường dẫn hồ sơ không hợp lệ.</p>
+        )}
+      </div>
     </div>
   );
 }

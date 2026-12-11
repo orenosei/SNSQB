@@ -1,0 +1,134 @@
+:root,
+[data-theme="light"] {
+  /* X Design Tokens — Default Light */
+  --x-bg: #ffffff;
+  --x-surface: #f7f9f9;
+  --x-surface-elevated: #ffffff;
+  --x-surface-input: #eff3f4;
+  --x-surface-hover: rgba(15, 20, 25, 0.03);
+  --x-nav-hover: rgba(15, 20, 25, 0.1);
+
+  --x-border: #eff3f4;
+  --x-border-strong: #cfd9de;
+
+  --x-text: #0f1419;
+  --x-text-muted: #536471;
+  --x-text-inverse: #ffffff;
+
+  --x-accent: #1d9bf0;
+  --x-accent-hover: #1a8cd8;
+  --x-accent-tint: rgba(29, 155, 240, 0.1);
+
+  --x-contrast-bg: #0f1419;
+  --x-contrast-bg-hover: #272c30;
+  --x-contrast-text: #ffffff;
+
+  --x-like: #f91880;
+  --x-like-tint: rgba(249, 24, 128, 0.1);
+  --x-repost: #00ba7c;
+  --x-repost-tint: rgba(0, 186, 124, 0.1);
+  --x-warning: #d97706;
+  --x-warning-tint: rgba(217, 119, 6, 0.12);
+  --x-danger: #f4212e;
+  --x-danger-tint: rgba(244, 33, 46, 0.1);
+
+  --x-backdrop: rgba(0, 0, 0, 0.4);
+  --x-header-glass: rgba(255, 255, 255, 0.85);
+  --x-shadow-float:
+    0 0 15px rgba(101, 119, 134, 0.2),
+    0 0 3px 1px rgba(101, 119, 134, 0.15);
+
+  /* Typography & Layout */
+  --x-font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --x-font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --x-rail-width: 275px;
+  --x-rail-compact-width: 80px;
+  --x-center-width: 600px;
+  --x-right-width: 350px;
+  --x-header-height: 53px;
+
+  /* Radii & Motion */
+  --x-radius-pill: 9999px;
+  --x-radius-card: 16px;
+  --x-radius-menu: 12px;
+  --x-radius-control: 8px;
+  --x-motion-fast: 150ms;
+  --x-motion-dialog: 200ms;
+  --x-motion-ease: cubic-bezier(0.2, 0, 0, 1);
+
+  /* Legacy Token Bridge (Strangler pattern for Phase 1–6) */
+  --brand-primary: var(--x-accent);
+  --brand-hover: var(--x-accent-hover);
+  --brand-wash: var(--x-accent-tint);
+  --ink-blue: var(--x-text);
+  --accent: var(--x-accent);
+  --paper: var(--x-bg);
+  --surface: var(--x-bg);
+  --rail: var(--x-surface);
+  --surface-quiet: var(--x-surface-input);
+  --text: var(--x-text);
+  --text-secondary: var(--x-text);
+  --text-muted: var(--x-text-muted);
+  --border: var(--x-border);
+  --success: var(--x-repost);
+  --danger: var(--x-danger);
+  --warning: var(--x-warning);
+  --info: var(--x-accent);
+  --cover: #1d9bf0;
+  --cover-text: #ffffff;
+  --cover-muted: rgba(255, 255, 255, 0.85);
+  --cover-rule: rgba(255, 255, 255, 0.25);
+  --cover-accent: #ffffff;
+  --weight-h1: 800;
+  --weight-h2: 700;
+  --weight-h3: 600;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --radius-control: var(--x-radius-control);
+  --radius-card: var(--x-radius-card);
+  --radius-dialog: var(--x-radius-card);
+  --shadow-card: none;
+  --shadow-float: var(--x-shadow-float);
+  --motion-fast: var(--x-motion-fast);
+  --motion-dialog: var(--x-motion-dialog);
+  --motion-ease: var(--x-motion-ease);
+}
+
+[data-theme="dark"] {
+  /* X Design Tokens — Lights Out (OLED Dark) */
+  --x-bg: #000000;
+  --x-surface: #16181c;
+  --x-surface-elevated: #000000;
+  --x-surface-input: #202327;
+  --x-surface-hover: rgba(255, 255, 255, 0.03);
+  --x-nav-hover: rgba(231, 233, 234, 0.1);
+
+  --x-border: #2f3336;
+  --x-border-strong: #536471;
+
+  --x-text: #e7e9ea;
+  --x-text-muted: #71767b;
+  --x-text-inverse: #0f1419;
+
+  --x-contrast-bg: #eff3f4;
+  --x-contrast-bg-hover: #d7dbdc;
+  --x-contrast-text: #0f1419;
+
+  --x-warning: #ffd400;
+  --x-warning-tint: rgba(255, 212, 0, 0.12);
+
+  --x-backdrop: rgba(91, 112, 131, 0.4);
+  --x-header-glass: rgba(0, 0, 0, 0.65);
+  --x-shadow-float:
+    0 0 15px rgba(255, 255, 255, 0.2),
+    0 0 3px 1px rgba(255, 255, 255, 0.15);
+
+  --cover: #16181c;
+  --cover-text: #e7e9ea;
+  --cover-muted: #71767b;
+  --cover-rule: #2f3336;
+  --cover-accent: #1d9bf0;
+}

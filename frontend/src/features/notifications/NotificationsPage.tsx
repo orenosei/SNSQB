@@ -3,13 +3,14 @@ import {
   useMutation,
   useQueryClient,
 } from "@tanstack/react-query";
-import { Bell, CheckCheck } from "lucide-react";
+import { Bell, CheckCheck, Settings } from "lucide-react";
 import { Link } from "react-router";
-import { Loading, ErrorNotice } from "../../components/Feedback";
+import { ErrorNotice, Loading } from "../../components/Feedback";
+import { EmptyState, LoadMore, QueryError } from "../../components/SocialFeedback";
+import { StickyHeader } from "../../components/ui/StickyHeader";
 import { errorMessage } from "../../lib/api";
 import { formatTime, nextCursor, validId } from "../../lib/cursor";
 import { notificationDestination } from "../../lib/notificationTarget";
-import { QueryError, LoadMore } from "../../components/SocialFeedback";
 import {
   getNotifications,
   markAllNotificationsRead,
@@ -35,61 +36,79 @@ export function NotificationsPage() {
     onSuccess: () =>
       void client.invalidateQueries({ queryKey: ["notifications"] }),
   });
+
   const items = query.data?.pages.flatMap((page) => page.items || []) || [];
   const unread = query.data?.pages[0]?.unread_count || 0;
+
   return (
-    <div className="social-page notification-page">
-      <div className="page-heading">
-        <div>
-          <h1>Thông báo</h1>
-          <p className="muted">
-            {query.isPending
-              ? "Đang cập nhật thông báo…"
-              : query.isError && !query.data
-                ? "Chưa thể cập nhật thông báo"
-                : unread
-                  ? `${unread} thông báo chưa đọc`
-                  : "Bạn đã xem hết thông báo"}
-          </p>
-        </div>
-        <button
-          className="button button-secondary"
-          disabled={!unread || markAll.isPending}
-          onClick={() => markAll.mutate()}
-        >
-          <CheckCheck size={17} /> Đánh dấu tất cả đã đọc
-        </button>
-      </div>
-      <Link to="/settings/notifications" className="text-button">
-        Cài đặt thông báo
-      </Link>
+    <div className="x-feed-page">
+      <StickyHeader
+        title="Thông báo"
+        subtitle={
+          query.isPending
+            ? "Đang cập nhật thông báo…"
+            : query.isError && !query.data
+              ? "Chưa thể cập nhật thông báo"
+              : unread
+                ? `${unread} thông báo chưa đọc`
+                : "Bạn đã xem hết thông báo"
+        }
+        rightAction={
+          <div className="inline-actions">
+            <button
+              type="button"
+              className="button button-secondary"
+              disabled={!unread || markAll.isPending}
+              onClick={() => markAll.mutate()}
+            >
+              <CheckCheck size={16} />
+              <span>Đánh dấu tất cả đã đọc</span>
+            </button>
+            <Link
+              to="/settings/notifications"
+              className="x-icon-btn"
+              aria-label="Cài đặt thông báo"
+              title="Cài đặt thông báo"
+            >
+              <Settings size={19} />
+            </Link>
+          </div>
+        }
+      />
+
       {(markOne.isError || markAll.isError) && (
-        <ErrorNotice message={errorMessage(markOne.error || markAll.error)} />
+        <div style={{ padding: "8px 16px" }}>
+          <ErrorNotice message={errorMessage(markOne.error || markAll.error)} />
+        </div>
       )}
+
       {query.isPending ? (
         <Loading label="Đang tải thông báo…" />
       ) : !items.length && !query.isError ? (
-        <div className="surface notification-empty">
-          <Bell size={35} />
-          <h2>Chưa có thông báo</h2>
-          <p>Hoạt động mới sẽ xuất hiện tại đây.</p>
-        </div>
+        <EmptyState
+          title="Chưa có thông báo"
+          description="Hoạt động mới từ bạn bè, bài viết và bộ câu hỏi sẽ xuất hiện tại đây."
+        />
       ) : (
-        <div className="notification-list">
+        <div className="x-post-list">
           {items.map((item, index) => (
             <article
               key={item.notification_id || index}
-              className={`surface notification-item ${!item.read_at ? "unread" : ""}`}
+              className={`x-notif-row ${!item.read_at ? "x-notif-unread" : ""}`}
             >
-              <Bell size={20} />
-              <div>
+              <span className="x-notif-icon" aria-hidden="true">
+                <Bell size={18} />
+              </span>
+              <div className="x-notif-body">
                 <strong>{item.title || "Thông báo"}</strong>
                 <p>{item.body}</p>
-                <small>{formatTime(item.created_at)}</small>
+                <small className="x-post-meta">
+                  {formatTime(item.created_at)}
+                </small>
                 {notificationDestination(item.target) ? (
                   <Link
                     to={notificationDestination(item.target)!}
-                    className="text-button"
+                    className="x-activity-link"
                     onClick={() => {
                       if (
                         !item.read_at &&
@@ -102,11 +121,14 @@ export function NotificationsPage() {
                     Xem chi tiết
                   </Link>
                 ) : item.target ? (
-                  <small>Chi tiết này chưa khả dụng trong ứng dụng.</small>
+                  <small className="x-post-meta">
+                    Chi tiết này chưa khả dụng trong ứng dụng.
+                  </small>
                 ) : null}
               </div>
               {!item.read_at && (
                 <button
+                  type="button"
                   className="button button-secondary"
                   disabled={markOne.isPending || !validId(item.notification_id)}
                   onClick={() => markOne.mutate(item.notification_id!)}
@@ -118,6 +140,7 @@ export function NotificationsPage() {
           ))}
         </div>
       )}
+
       {query.isError && (
         <QueryError
           error={query.error}

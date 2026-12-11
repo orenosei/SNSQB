@@ -4,16 +4,25 @@ import { BrowserRouter } from "react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { App } from "./app/App";
 import { ErrorBoundary } from "./components/ErrorBoundary";
-import "@fontsource-variable/montserrat/wght.css";
-import "@fontsource-variable/montserrat/wght-italic.css";
+import { ToastProvider } from "./components/ui/Toast";
+import { initTheme } from "./lib/theme";
 import "./styles.css";
 import "./social.css";
 import "./academic.css";
 import "./phase4.css";
 import "./rewards.css";
-import "./tokens.css";
 import "./workspace.css";
 import "./editorial.css";
+import "./styles/tokens.css";
+import "./styles/base.css";
+import "./styles/shell.css";
+import "./styles/components.css";
+import "./styles/feed.css";
+import "./styles/chat.css";
+import "./styles/profile.css";
+import "./styles/academic.css";
+
+initTheme();
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -26,7 +35,9 @@ createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
-        <ErrorBoundary><App /></ErrorBoundary>
+        <ToastProvider>
+          <ErrorBoundary><App /></ErrorBoundary>
+        </ToastProvider>
       </BrowserRouter>
     </QueryClientProvider>
   </StrictMode>,

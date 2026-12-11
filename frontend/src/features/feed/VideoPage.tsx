@@ -1,16 +1,20 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
+import { Plus } from "lucide-react";
 import { Link } from "react-router";
+import { Loading } from "../../components/Feedback";
+import { EmptyState, LoadMore, QueryError } from "../../components/SocialFeedback";
+import { StickyHeader } from "../../components/ui/StickyHeader";
 import { api, type ApiEnvelope, unwrap } from "../../lib/api";
 import { nextCursor } from "../../lib/cursor";
-import { Loading } from "../../components/Feedback";
 import { PostCard } from "../posts/PostCard";
-import type { PostResponseDto, CursorPaginationDto } from "../social/types";
 import { useProfile } from "../profile/api";
-import { QueryError } from "../../components/SocialFeedback";
+import type { CursorPaginationDto, PostResponseDto } from "../social/types";
+
 interface VideoList {
   items?: PostResponseDto[];
   pagination?: CursorPaginationDto;
 }
+
 export function VideoPage() {
   const me = useProfile();
   const query = useInfiniteQuery({
@@ -25,36 +29,43 @@ export function VideoPage() {
     getNextPageParam: (last, _pages, cursor) => nextCursor(last, cursor),
   });
   const items = query.data?.pages.flatMap((page) => page.items || []) || [];
+
   return (
-    <div className="social-page">
-      <div className="page-heading">
-        <div>
-          <h1>Video bài giảng</h1>
-          <p className="muted">Nội dung do giảng viên chia sẻ.</p>
-        </div>
-        {me.data?.role === "LECTURER" && (
-          <Link className="button button-primary" to="/posts/new?type=video">
-            Đăng video bài giảng
-          </Link>
-        )}
-      </div>
+    <div className="x-feed-page">
+      <StickyHeader
+        title="Video bài giảng"
+        subtitle="Nội dung do giảng viên chia sẻ"
+        backTo="/question-bank"
+        rightAction={
+          me.data?.role === "LECTURER" ? (
+            <Link className="button button-primary" to="/posts/new?type=video">
+              <Plus size={16} />
+              <span>Đăng video</span>
+            </Link>
+          ) : undefined
+        }
+      />
+
       {query.isPending ? (
         <Loading label="Đang tải video…" />
       ) : !items.length && !query.isError ? (
-        <div className="surface notification-empty">
-          <h2>Chưa có video</h2>
-          <p>Video bài giảng sẽ xuất hiện tại đây.</p>
-          <Link to="/question-bank" className="text-button">
-            Khám phá câu hỏi
-          </Link>
-        </div>
+        <EmptyState
+          title="Chưa có video bài giảng"
+          description="Video bài giảng từ giảng viên sẽ xuất hiện tại đây."
+          action={
+            <Link to="/question-bank" className="button button-secondary">
+              Khám phá câu hỏi
+            </Link>
+          }
+        />
       ) : (
-        <div className="post-list">
+        <div className="x-post-list">
           {items.map((item) => (
             <PostCard key={item.post_id} post={item} />
           ))}
         </div>
       )}
+
       {query.isError && (
         <QueryError
           error={query.error}
@@ -65,15 +76,12 @@ export function VideoPage() {
           }
         />
       )}
-      {query.hasNextPage && (
-        <button
-          className="text-button"
-          disabled={query.isFetchingNextPage}
-          onClick={() => void query.fetchNextPage()}
-        >
-          Xem thêm video
-        </button>
-      )}
+
+      <LoadMore
+        hasNext={!!query.hasNextPage}
+        pending={query.isFetchingNextPage}
+        load={() => void query.fetchNextPage()}
+      />
     </div>
   );
 }

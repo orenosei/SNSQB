@@ -1,16 +1,21 @@
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
+  BookOpen,
+  FileText,
   Globe2,
   LockKeyhole,
   MessageCircle,
   Pencil,
+  Share2,
   Trash2,
   Users,
 } from "lucide-react";
 import { Link, useNavigate } from "react-router";
 import { Avatar, imageUrl } from "../../components/Avatar";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
+import { useToast } from "../../components/ui/Toast";
+import { UserHoverCard } from "../../components/ui/UserHoverCard";
 import { errorMessage } from "../../lib/api";
 import { formatTime, validId } from "../../lib/cursor";
 import { useProfile } from "../profile/api";
@@ -31,6 +36,7 @@ export function PostCard({
   const me = useProfile();
   const client = useQueryClient();
   const navigate = useNavigate();
+  const toast = useToast();
   const [confirm, setConfirm] = useState(false);
   const [noting, setNoting] = useState(false);
   const owner =
@@ -50,144 +56,199 @@ export function PostCard({
       : post.visibility === "FRIENDS"
         ? Users
         : Globe2;
+
+  const authorHref = validId(post.author?.user_id)
+    ? `/users/${post.author.user_id}`
+    : "/me";
+
   return (
     <article
-      className="surface post-card"
+      className={`x-post ${detail ? "x-post-detail" : ""}`}
       aria-label={`Bài viết của ${post.author?.full_name || "thành viên"}`}
     >
-      <div className="post-card-header">
-        <Link
-          to={
-            validId(post.author?.user_id)
-              ? `/users/${post.author.user_id}`
-              : "/me"
-          }
-          className="author-link"
+      <div className="x-post-avatar-col">
+        <UserHoverCard
+          userId={post.author?.user_id}
+          name={post.author?.full_name}
+          avatarUrl={post.author?.avatar_url}
         >
-          <Avatar name={post.author?.full_name} url={post.author?.avatar_url} />
-          <span>
-            <strong>{post.author?.full_name || "Thành viên"}</strong>
-            <span className="post-meta">
-              <time dateTime={post.created_at}>
+          <Link to={authorHref} aria-label={post.author?.full_name || "Thành viên"}>
+            <Avatar name={post.author?.full_name} url={post.author?.avatar_url} />
+          </Link>
+        </UserHoverCard>
+      </div>
+
+      <div className="x-post-body-col">
+        <div className="x-post-header">
+          <div className="x-post-author-row">
+            <UserHoverCard
+              userId={post.author?.user_id}
+              name={post.author?.full_name}
+              avatarUrl={post.author?.avatar_url}
+            >
+              <Link to={authorHref}>
+                <strong>{post.author?.full_name || "Thành viên"}</strong>
+              </Link>
+            </UserHoverCard>
+            <span className="x-post-meta">
+              <span>·</span>
+              <time
+                dateTime={post.created_at}
+                title={formatTime(post.created_at)}
+              >
                 {formatTime(post.created_at)}
               </time>
               <span>·</span>
-              <PrivacyIcon size={12} />
-              {post.visibility
-                ? visibilityLabels[post.visibility]
-                : "Chưa rõ quyền hiển thị"}
+              <PrivacyIcon size={13} aria-hidden="true" />
+              <span>
+                {post.visibility
+                  ? visibilityLabels[post.visibility]
+                  : "Công khai"}
+              </span>
             </span>
-          </span>
-        </Link>
-        {owner && validId(id) && (
-          <div className="post-owner-actions">
-            <Link
-              className="icon-button"
-              to={`/posts/${id}/edit`}
-              aria-label="Sửa bài viết"
-            >
-              <Pencil size={17} />
+          </div>
+          {owner && validId(id) && (
+            <div className="x-post-owner-actions">
+              <Link
+                className="x-icon-btn"
+                to={`/posts/${id}/edit`}
+                aria-label="Sửa bài viết"
+              >
+                <Pencil size={16} />
+              </Link>
+              <button
+                type="button"
+                className="x-icon-btn"
+                onClick={() => {
+                  remove.reset();
+                  setConfirm(true);
+                }}
+                aria-label="Xóa bài viết"
+              >
+                <Trash2 size={16} />
+              </button>
+            </div>
+          )}
+        </div>
+
+        {post.subject_name && (
+          <span className="x-subject-pill">{post.subject_name}</span>
+        )}
+
+        {post.content && <p className="x-post-text">{post.content}</p>}
+
+        {!!post.media_urls?.length && (
+          <div
+            className={`x-post-media ${post.media_urls.length > 1 ? "x-post-media-multi" : ""}`}
+          >
+            {post.media_urls.map((media, index) => {
+              const url = imageUrl(media.url);
+              if (!url) {
+                return (
+                  <p key={index} className="x-post-meta" style={{ padding: "8px 12px" }}>
+                    Tệp đính kèm không có đường dẫn hợp lệ.
+                  </p>
+                );
+              }
+              if (media.type === "IMAGE") {
+                return (
+                  <a
+                    key={media.key || index}
+                    href={url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={`Mở ảnh ${index + 1}`}
+                  >
+                    <img
+                      src={url}
+                      alt={media.name || `Ảnh đính kèm ${index + 1}`}
+                      loading="lazy"
+                      referrerPolicy="no-referrer"
+                    />
+                  </a>
+                );
+              }
+              if (media.type === "VIDEO") {
+                return (
+                  <video
+                    key={media.key || index}
+                    src={url}
+                    controls
+                    preload="metadata"
+                    aria-label={media.name || "Video đính kèm"}
+                  />
+                );
+              }
+              return (
+                <a
+                  className="x-document-link"
+                  href={url}
+                  key={media.key || index}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <FileText size={16} />
+                  <span>{media.name || "Mở tệp đính kèm"}</span>
+                </a>
+              );
+            })}
+          </div>
+        )}
+
+        {post.lecturer_note && (
+          <aside className="x-lecturer-note">
+            <div className="x-lecturer-note-title">
+              <BookOpen size={14} />
+              <span>Ghi chú của giảng viên</span>
+            </div>
+            <p>{post.lecturer_note}</p>
+          </aside>
+        )}
+
+        {validId(id) && (
+          <div className="x-action-bar">
+            <Link className="x-action-btn" to={`/posts/${id}`} aria-label="Bình luận">
+              <MessageCircle size={17} />
+              <span>{post.comment_count ?? 0}</span>
             </Link>
-            <button
-              className="icon-button"
-              onClick={() => {
-                remove.reset();
-                setConfirm(true);
-              }}
-              aria-label="Xóa bài viết"
-            >
-              <Trash2 size={17} />
-            </button>
+
+            <ReactionPicker
+              postId={id}
+              count={post.react_count}
+              reacted={post.reacted_by_me}
+            />
+
+            <div className="x-action-group">
+              <button
+                type="button"
+                className="x-action-btn"
+                aria-label="Sao chép liên kết bài viết"
+                title="Sao chép liên kết"
+                onClick={() => {
+                  const url = `${window.location.origin}/posts/${id}`;
+                  void navigator.clipboard?.writeText(url).then(
+                    () => toast.success("Đã sao chép liên kết bài viết"),
+                    () => toast.error("Chưa thể sao chép liên kết"),
+                  );
+                }}
+              >
+                <Share2 size={16} />
+              </button>
+              {!owner && <ReportButton targetType="POST" targetId={id} />}
+              {me.data?.role === "LECTURER" && (
+                <button
+                  type="button"
+                  className="x-action-btn"
+                  onClick={() => setNoting(true)}
+                >
+                  {post.lecturer_note ? "Sửa nhận xét" : "Nhận xét"}
+                </button>
+              )}
+            </div>
           </div>
         )}
       </div>
-      {post.subject_name && (
-        <span className="subject-pill">{post.subject_name}</span>
-      )}
-      <p className="post-content">{post.content}</p>
-      {!!post.media_urls?.length && (
-        <div className="post-media">
-          {post.media_urls.map((media, index) => {
-            const url = imageUrl(media.url);
-            if (!url)
-              return (
-                <p key={index} className="muted">
-                  Tệp đính kèm không có đường dẫn hợp lệ.
-                </p>
-              );
-            if (media.type === "IMAGE")
-              return (
-                <a
-                  key={media.key || index}
-                  href={url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label={`Mở ảnh ${index + 1}`}
-                >
-                  <img
-                    src={url}
-                    alt={media.name || `Ảnh đính kèm ${index + 1}`}
-                    loading="lazy"
-                    referrerPolicy="no-referrer"
-                  />
-                </a>
-              );
-            if (media.type === "VIDEO")
-              return (
-                <video
-                  key={media.key || index}
-                  src={url}
-                  controls
-                  preload="metadata"
-                  aria-label={media.name || "Video đính kèm"}
-                />
-              );
-            return (
-              <a
-                className="document-link"
-                href={url}
-                key={media.key || index}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                {media.name || "Mở tệp đính kèm"}
-              </a>
-            );
-          })}
-        </div>
-      )}
-      {post.lecturer_note && (
-        <aside className="lecturer-note">
-          <strong>Ghi chú của giảng viên</strong>
-          <p>{post.lecturer_note}</p>
-        </aside>
-      )}
-      {validId(id) && (
-        <>
-          <ReactionPicker
-            postId={id}
-            count={post.react_count}
-            reacted={post.reacted_by_me}
-          />
-          <Link className="comment-link" to={`/posts/${id}`}>
-            <MessageCircle size={17} />
-            {post.comment_count ?? "—"} bình luận{" "}
-            <span>{detail ? "Thảo luận bên dưới" : "Xem bài viết"}</span>
-          </Link>
-          {!owner && <ReportButton targetType="POST" targetId={id} />}
-          {me.data?.role === "LECTURER" && (
-            <button
-              type="button"
-              className="text-button lecturer-note-trigger"
-              onClick={() => setNoting(true)}
-            >
-              {post.lecturer_note
-                ? "Sửa nhận xét chuyên môn"
-                : "Thêm nhận xét chuyên môn"}
-            </button>
-          )}
-        </>
-      )}
+
       {confirm && (
         <ConfirmDialog
           title="Xóa bài viết?"

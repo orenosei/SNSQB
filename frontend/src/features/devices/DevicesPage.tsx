@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Monitor, Smartphone, RefreshCw, ShieldCheck } from "lucide-react";
-import { PageHeader } from "../../components/PageHeader";
+import { Monitor, RefreshCw, ShieldCheck, Smartphone } from "lucide-react";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { ListSkeleton, StatusNotice } from "../../components/Feedback";
 import { EmptyState, QueryError } from "../../components/SocialFeedback";
-import { formatTime } from "../../lib/cursor";
+import { SettingsShell } from "../../components/ui/SettingsShell";
 import { errorMessage } from "../../lib/api";
+import { formatTime } from "../../lib/cursor";
 import { getDeviceId, setSession } from "../auth/session";
 import { changeDevice, useDevices, type Device } from "./api";
 
@@ -21,6 +21,7 @@ export function DevicesPage() {
   const [notice, setNotice] = useState("");
   const current = (device: Device) =>
     device.is_current_device === true || device.device_id === browserId;
+
   const save = useMutation({
     mutationFn: ({ device, action }: NonNullable<typeof target>) =>
       changeDevice(device.device_id!, action),
@@ -40,75 +41,86 @@ export function DevicesPage() {
       }
     },
   });
+
   return (
-    <div className="workspace-page">
-      <PageHeader
-        eyebrow="AN TOÀN TÀI KHOẢN"
-        title="Thiết bị đăng nhập"
-        description="Xem các thiết bị đã đăng nhập và quản lý quyền truy cập."
-        actions={
-          <button
-            className="button button-secondary"
-            disabled={query.isFetching}
-            onClick={() => void query.refetch()}
-          >
-            <RefreshCw size={17} />
-            Làm mới
-          </button>
-        }
-      />
-      <div className="security-note">
-        <ShieldCheck size={24} />
-        <p>
-          Thu hồi phiên sẽ thu hồi quyền truy cập theo thiết bị. Xóa thiết bị là
-          xóa bản ghi thiết bị khỏi tài khoản.
-        </p>
+    <SettingsShell
+      title="Thiết bị đăng nhập"
+      subtitle="Xem các thiết bị đã đăng nhập và quản lý quyền truy cập"
+      rightAction={
+        <button
+          type="button"
+          className="button button-secondary"
+          disabled={query.isFetching}
+          onClick={() => void query.refetch()}
+        >
+          <RefreshCw size={16} />
+          <span>Làm mới</span>
+        </button>
+      }
+    >
+      <div className="x-settings-panel" style={{ paddingBottom: 8 }}>
+        <div className="x-lecturer-note" style={{ marginTop: 0 }}>
+          <div className="x-lecturer-note-title">
+            <ShieldCheck size={16} />
+            <span>An toàn tài khoản</span>
+          </div>
+          <p>
+            Thu hồi phiên sẽ thu hồi quyền truy cập theo thiết bị. Xóa thiết bị
+            là xóa bản ghi thiết bị khỏi tài khoản.
+          </p>
+        </div>
+        {notice && <StatusNotice>{notice}</StatusNotice>}
       </div>
-      {notice && (
-        <StatusNotice>{notice}</StatusNotice>
-      )}
+
       {query.isPending ? (
         <ListSkeleton label="Đang tải thiết bị…" />
       ) : query.isError ? (
-        <QueryError error={query.error} retry={() => void query.refetch()} />
+        <div className="x-settings-panel">
+          <QueryError error={query.error} retry={() => void query.refetch()} />
+        </div>
       ) : !query.data?.devices?.length ? (
         <EmptyState
           title="Chưa có thiết bị hiển thị"
           description="Danh sách thiết bị do máy chủ cung cấp sẽ xuất hiện tại đây."
         />
       ) : (
-        <div className="device-grid">
+        <div className="x-post-list">
           {query.data.devices.map((device, i) => (
             <article
               key={device.user_device_id || device.device_id || i}
-              className="surface device-card"
+              className="x-device-row"
             >
-              <div className="section-title">
-                {device.platform === "ANDROID" || device.platform === "IOS" ? (
-                  <Smartphone size={25} />
-                ) : (
-                  <Monitor size={25} />
-                )}
-                {current(device) && (
-                  <span className="academic-badge">Thiết bị hiện tại</span>
-                )}
+              <div style={{ display: "flex", gap: 12, minWidth: 0, flex: 1 }}>
+                <span className="x-notif-icon" aria-hidden="true">
+                  {device.platform === "ANDROID" || device.platform === "IOS" ? (
+                    <Smartphone size={18} />
+                  ) : (
+                    <Monitor size={18} />
+                  )}
+                </span>
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                    <strong>{device.device_name || device.platform || "Thiết bị"}</strong>
+                    {current(device) && (
+                      <span className="x-subject-pill">Thiết bị hiện tại</span>
+                    )}
+                  </div>
+                  <p className="x-post-meta" style={{ margin: "4px 0 0" }}>
+                    {device.os_version || "Chưa có thông tin hệ điều hành"}
+                  </p>
+                  <p className="x-post-meta" style={{ margin: "2px 0 0" }}>
+                    Hoạt động gần nhất: {formatTime(device.last_active_at)} ·{" "}
+                    {device.is_active === true
+                      ? "Đang hoạt động"
+                      : device.is_active === false
+                        ? "Không hoạt động"
+                        : "Chưa có trạng thái"}
+                  </p>
+                </div>
               </div>
-              <h2>{device.device_name || device.platform || "Thiết bị"}</h2>
-              <p className="muted">
-                {device.os_version || "Chưa có thông tin hệ điều hành"}
-              </p>
-              <p className="device-activity">
-                Hoạt động gần nhất: {formatTime(device.last_active_at)}
-              </p>
-              <p className="muted">
-                {device.is_active === true
-                  ? "Đang hoạt động"
-                  : device.is_active === false
-                    ? "Không hoạt động"
-                    : "Chưa có trạng thái"}
-              </p>
               <div className="inline-actions">
                 <button
+                  type="button"
                   className="button button-secondary"
                   disabled={!device.device_id || save.isPending}
                   onClick={() => {
@@ -119,6 +131,7 @@ export function DevicesPage() {
                   Thu hồi phiên
                 </button>
                 <button
+                  type="button"
                   className="text-button danger-text"
                   disabled={!device.device_id || save.isPending}
                   onClick={() => {
@@ -133,6 +146,7 @@ export function DevicesPage() {
           ))}
         </div>
       )}
+
       {target && (
         <ConfirmDialog
           title={
@@ -150,6 +164,6 @@ export function DevicesPage() {
           onConfirm={() => save.mutate(target)}
         />
       )}
-    </div>
+    </SettingsShell>
   );
 }

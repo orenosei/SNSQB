@@ -5,6 +5,7 @@ import { Image } from "lucide-react";
 import { imageUrl } from "../../components/Avatar";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { ErrorNotice } from "../../components/Feedback";
+import { StickyHeader } from "../../components/ui/StickyHeader";
 import { api, type ApiEnvelope, errorMessage, unwrap } from "../../lib/api";
 import { formatTime, validId } from "../../lib/cursor";
 import type { CursorPaginationDto } from "../social/types";
@@ -271,17 +272,20 @@ export function CosmeticsPage() {
   const [params] = useSearchParams();
   const inventory = params.get("tab") === "inventory";
   return (
-    <div className="social-page rewards-page">
-      <h1>Vật phẩm trang trí</h1>
-      <RewardsTabs
-        tabs={[
-          ["shop", "Cửa hàng"],
-          ["inventory", "Kho của tôi"],
-        ]}
-        active={inventory ? "inventory" : "shop"}
-        href="/cosmetics"
-      />
-      <CosmeticCatalog key={String(inventory)} inventory={inventory} />
+    <div className="x-feed-page">
+      <StickyHeader title="Vật phẩm trang trí" backTo="/rewards">
+        <RewardsTabs
+          tabs={[
+            ["shop", "Cửa hàng"],
+            ["inventory", "Kho của tôi"],
+          ]}
+          active={inventory ? "inventory" : "shop"}
+          href="/cosmetics"
+        />
+      </StickyHeader>
+      <div className="x-rewards-body rewards-page">
+        <CosmeticCatalog key={String(inventory)} inventory={inventory} />
+      </div>
     </div>
   );
 }
