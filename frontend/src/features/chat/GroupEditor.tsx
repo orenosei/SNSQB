@@ -9,6 +9,7 @@ import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { ErrorNotice, Loading } from "../../components/Feedback";
 import { Modal } from "../../components/Modal";
 import { LoadMore, QueryError } from "../../components/SocialFeedback";
+import { SelectMenu } from "../../components/ui/SelectMenu";
 import { api, type ApiEnvelope, errorMessage, unwrap } from "../../lib/api";
 import { nextCursor, validId, type CursorPage } from "../../lib/cursor";
 import type { Conversation } from "./api";
@@ -335,26 +336,27 @@ export function ManageChatGroup({
                 <strong>{member.full_name || `#${member.user_id}`}</strong>
                 <span className="x-post-meta">{roleLabels[member.role]}</span>
                 {member.user_id !== userId && myRole === "CHIEF" && (
-                  <label>
-                    Vai trò của {member.full_name || member.user_id}
-                    <select
+                  <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                    <span style={{ fontSize: 13, color: "var(--x-text-muted)" }}>
+                      Vai trò của {member.full_name || member.user_id}
+                    </span>
+                    <SelectMenu
+                      ariaLabel={`Vai trò của ${member.full_name || member.user_id}`}
                       value={member.role}
-                      onChange={(event) => {
+                      onChange={(val) => {
                         change.reset();
                         setConfirming({
                           type: "role",
                           id: member.user_id,
-                          role: event.target.value as Role,
+                          role: val as Role,
                         });
                       }}
-                    >
-                      {Object.entries(roleLabels).map(([role, label]) => (
-                        <option key={role} value={role}>
-                          {label}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                      options={Object.entries(roleLabels).map(([role, label]) => ({
+                        value: role,
+                        label,
+                      }))}
+                    />
+                  </div>
                 )}
               </div>
               {member.user_id !== userId &&
@@ -410,22 +412,26 @@ export function ManageChatGroup({
         )}
 
         {myRole === "CHIEF" && members.length > 1 && (
-          <label>
-            Người thay thế khi bạn rời nhóm
-            <select
+          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+            <span style={{ fontSize: 14, fontWeight: 600 }}>
+              Người thay thế khi bạn rời nhóm
+            </span>
+            <SelectMenu
+              ariaLabel="Người thay thế khi bạn rời nhóm"
               value={successor}
-              onChange={(event) => setSuccessor(event.target.value)}
-            >
-              <option value="">Chọn tù trưởng mới</option>
-              {members
-                .filter((item) => item.user_id !== userId)
-                .map((item) => (
-                  <option key={item.user_id} value={item.user_id}>
-                    {item.full_name || item.user_id}
-                  </option>
-                ))}
-            </select>
-          </label>
+              placeholder="Chọn tù trưởng mới"
+              onChange={setSuccessor}
+              options={[
+                { value: "", label: "Chọn tù trưởng mới" },
+                ...members
+                  .filter((item) => item.user_id !== userId)
+                  .map((item) => ({
+                    value: String(item.user_id),
+                    label: item.full_name || String(item.user_id),
+                  })),
+              ]}
+            />
+          </div>
         )}
 
         {myRole && (

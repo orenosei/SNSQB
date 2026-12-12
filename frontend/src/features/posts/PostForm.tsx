@@ -4,6 +4,7 @@ import { ImagePlus, LoaderCircle, Send, X } from "lucide-react";
 import { Avatar, imageUrl } from "../../components/Avatar";
 import { ErrorNotice } from "../../components/Feedback";
 import { QueryError } from "../../components/SocialFeedback";
+import { SelectMenu } from "../../components/ui/SelectMenu";
 import { errorMessage } from "../../lib/api";
 import { validId } from "../../lib/cursor";
 import { useSubjects } from "../academic/api";
@@ -151,58 +152,49 @@ export function PostForm({
       <Avatar name={profile.data?.full_name} url={profile.data?.avatar_url} />
       <div className="x-composer-body">
         <div className="x-composer-top">
-          <label className="x-visibility-pill">
-            <span className="sr-only">Quyền riêng tư</span>
-            <select
-              value={visibility}
-              disabled={pending}
-              onChange={(event) =>
-                setVisibility(event.target.value as typeof visibility)
-              }
-            >
-              {Object.entries(visibilityLabels).map(([value, label]) => (
-                <option value={value} key={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
+          <SelectMenu
+            variant="pill"
+            ariaLabel="Quyền riêng tư"
+            value={visibility}
+            disabled={pending}
+            onChange={(val) => setVisibility(val as typeof visibility)}
+            options={Object.entries(visibilityLabels).map(([val, label]) => ({
+              value: val,
+              label,
+            }))}
+          />
         </div>
 
         {!initial && lecturer && (
           <div className="x-composer-options">
-            <label className="field">
-              Loại nội dung
-              <select
-                aria-label="Loại nội dung"
+            <div className="field">
+              <span>Loại nội dung</span>
+              <SelectMenu
+                ariaLabel="Loại nội dung"
                 value={postType}
                 disabled={pending}
-                onChange={(event) =>
-                  setPostType(event.target.value as typeof postType)
-                }
-              >
-                <option value="SOCIAL_POST">Bài viết thảo luận</option>
-                <option value="LEARNING_VIDEO">Video bài giảng</option>
-              </select>
-            </label>
+                onChange={(val) => setPostType(val as typeof postType)}
+                options={[
+                  { value: "SOCIAL_POST", label: "Bài viết thảo luận" },
+                  { value: "LEARNING_VIDEO", label: "Video bài giảng" },
+                ]}
+              />
+            </div>
             {isVideo && (
-              <label className="field">
-                Môn học của video
-                <select
-                  aria-label="Môn học của video"
+              <div className="field">
+                <span>Môn học của video</span>
+                <SelectMenu
+                  ariaLabel="Môn học của video"
                   value={subject}
                   disabled={pending || subjects.isPending || subjects.isError}
-                  required
-                  onChange={(event) => setSubject(event.target.value)}
-                >
-                  <option value="">Chọn môn học</option>
-                  {subjects.data?.map((item) => (
-                    <option key={item.subject_id} value={item.subject_id}>
-                      {item.code} · {item.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
+                  placeholder="Chọn môn học"
+                  onChange={setSubject}
+                  options={(subjects.data || []).map((item) => ({
+                    value: String(item.subject_id),
+                    label: `${item.code} · ${item.name}`,
+                  }))}
+                />
+              </div>
             )}
           </div>
         )}

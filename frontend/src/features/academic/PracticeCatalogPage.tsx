@@ -4,6 +4,7 @@ import { ArrowRight, Layers } from "lucide-react";
 import { Link, useSearchParams } from "react-router";
 import { Loading } from "../../components/Feedback";
 import { SearchForm } from "../../components/SearchForm";
+import { SelectMenu } from "../../components/ui/SelectMenu";
 import {
   EmptyState,
   LoadMore,
@@ -81,41 +82,35 @@ export function PracticeCatalogPage() {
             });
           }}
         />
-        <label style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 14, fontWeight: 600 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 14, fontWeight: 600 }}>
           <span style={{ color: "var(--x-text-muted)", whiteSpace: "nowrap" }}>Môn học:</span>
-          <select
-            value={subject || ""}
-            style={{
-              flex: 1,
-              height: 36,
-              padding: "0 12px",
-              borderRadius: "var(--x-radius-pill)",
-              border: "1px solid var(--x-border-strong)",
-              background: "var(--x-bg)",
-              color: "var(--x-text)",
-              fontSize: 14,
-            }}
-            onChange={(event) => {
-              setParams({
-                ...(event.target.value ? { subject: event.target.value } : {}),
-                ...(term ? { q: term } : {}),
-              });
-            }}
-          >
-            <option value="">Tất cả môn học</option>
-            {subject &&
-              !subjects.data?.some((item) => item.subject_id === subject) && (
-                <option value={subject}>Môn học #{subject}</option>
-              )}
-            {subjects.data
-              ?.filter((item) => validId(item.subject_id))
-              .map((item) => (
-                <option key={item.subject_id} value={item.subject_id}>
-                  {item.name}
-                </option>
-              ))}
-          </select>
-        </label>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <SelectMenu
+              variant="pill"
+              ariaLabel="Môn học"
+              value={subject ? String(subject) : ""}
+              onChange={(val) => {
+                setParams({
+                  ...(val ? { subject: val } : {}),
+                  ...(term ? { q: term } : {}),
+                });
+              }}
+              options={[
+                { value: "", label: "Tất cả môn học" },
+                ...(subject &&
+                !subjects.data?.some((item) => item.subject_id === subject)
+                  ? [{ value: String(subject), label: `Môn học #${subject}` }]
+                  : []),
+                ...(subjects.data
+                  ?.filter((item) => validId(item.subject_id))
+                  .map((item) => ({
+                    value: String(item.subject_id),
+                    label: item.name || `Môn học #${item.subject_id}`,
+                  })) || []),
+              ]}
+            />
+          </div>
+        </div>
       </div>
 
       {subjects.isError && (

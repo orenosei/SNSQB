@@ -1,6 +1,10 @@
 import { useRef, useState, type FormEvent } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { Flag } from "lucide-react";
+import { Flag, ImagePlus, X } from "lucide-react";
+import { ErrorNotice } from "../../components/Feedback";
+import { Modal } from "../../components/Modal";
+import { SelectMenu } from "../../components/ui/SelectMenu";
+import { useToast } from "../../components/ui/Toast";
 import {
   api,
   ApiError,
@@ -8,11 +12,10 @@ import {
   type ApiEnvelope,
   unwrap,
 } from "../../lib/api";
-import { ErrorNotice } from "../../components/Feedback";
-import { Modal } from "../../components/Modal";
 
 type Target = "POST" | "USER" | "COMMENT";
 type Reason = "HARASSMENT" | "HATE_STATEMENT" | "SPAM" | "OTHER";
+
 async function createReport(
   payload: {
     target_type: Target;
@@ -42,6 +45,14 @@ async function uploadEvidence(file: File) {
     throw new ApiError("Máy chủ chưa trả về mã ảnh bằng chứng.");
   return evidence.key;
 }
+
+const reasonOptions: Array<{ value: Reason; label: string }> = [
+  { value: "SPAM", label: "Nội dung rác" },
+  { value: "HARASSMENT", label: "Quấy rối" },
+  { value: "HATE_STATEMENT", label: "Phát ngôn thù ghét" },
+  { value: "OTHER", label: "Khác" },
+];
+
 export function ReportButton({
   targetType,
   targetId,
@@ -49,6 +60,7 @@ export function ReportButton({
   targetType: Target;
   targetId: number;
 }) {
+  const toast = useToast();
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState<Reason>("SPAM");
   const [description, setDescription] = useState("");
@@ -56,6 +68,7 @@ export function ReportButton({
   const [evidenceError, setEvidenceError] = useState("");
   const input = useRef<HTMLInputElement>(null);
   const staged = useRef<{ file: File; key: string; expiresAt: number }>(null);
+
   const report = useMutation({
     mutationFn: async (payload: Parameters<typeof createReport>[0]) => {
       if (!evidence) return createReport(payload);
@@ -75,8 +88,10 @@ export function ReportButton({
       setOpen(false);
       setEvidence(undefined);
       staged.current = null;
+      toast.success("Đã gửi báo cáo");
     },
   });
+
   function submit(event: FormEvent) {
     event.preventDefault();
     if (report.isPending) return;
@@ -88,10 +103,12 @@ export function ReportButton({
       ...(description.trim() ? { description: description.trim() } : {}),
     });
   }
+
   return (
     <>
       <button
-        className="text-button report-trigger"
+        type="button"
+        className="x-action-btn"
         onClick={() => {
           report.reset();
           setEvidence(undefined);
@@ -100,13 +117,10 @@ export function ReportButton({
           setOpen(true);
         }}
       >
-        <Flag size={15} /> Báo cáo
+        <Flag size={15} />
+        <span>Báo cáo</span>
       </button>
-      {report.isSuccess && (
-        <span role="status" className="muted">
-          Đã gửi báo cáo
-        </span>
-      )}
+
       {open && (
         <Modal
           title="Báo cáo vi phạm"
@@ -114,36 +128,47 @@ export function ReportButton({
           pending={report.isPending}
           onClose={() => setOpen(false)}
         >
-          <p className="muted">
+          <p className="x-post-meta" style={{ marginBottom: 12 }}>
             Cho chúng tôi biết lý do bạn báo cáo nội dung này.
           </p>
-          <form onSubmit={submit}>
-            <fieldset disabled={report.isPending}>
-              <label>
-                Lý do
-                <select
+          <form onSubmit={submit} className="x-modal-stack">
+            <fieldset
+              disabled={report.isPending}
+              className="x-modal-stack"
+              style={{ border: "none", padding: 0, margin: 0 }}
+            >
+              <div className="x-form-field">
+                <label htmlFor="report-reason">Lý do</label>
+                <SelectMenu
+                  id="report-reason"
+                  ariaLabel="Lý do"
                   value={reason}
-                  onChange={(e) => setReason(e.target.value as Reason)}
-                >
-                  <option value="SPAM">Nội dung rác</option>
-                  <option value="HARASSMENT">Quấy rối</option>
-                  <option value="HATE_STATEMENT">Phát ngôn thù ghét</option>
-                  <option value="OTHER">Khác</option>
-                </select>
-              </label>
-              <label>
-                Mô tả thêm
+                  onChange={(val) => setReason(val as Reason)}
+                  options={reasonOptions}
+                />
+              </div>
+
+              <div className="x-form-field">
+                <label htmlFor="report-desc">Mô tả thêm</label>
                 <textarea
+                  id="report-desc"
+                  rows={3}
                   value={description}
                   maxLength={500}
+                  placeholder="Mô tả chi tiết (không bắt buộc)…"
                   onChange={(e) => setDescription(e.target.value)}
                 />
-              </label>
-              <label>
-                Ảnh bằng chứng (tùy chọn, tối đa 5 MiB)
+              </div>
+
+              <div className="x-form-field">
+                <span style={{ fontSize: 14, fontWeight: 700 }}>
+                  Ảnh bằng chứng (tùy chọn, tối đa 5 MiB)
+                </span>
                 <input
                   ref={input}
                   type="file"
+                  className="sr-only"
+                  aria-label="Ảnh bằng chứng"
                   accept="image/png,image/jpeg,image/gif,image/webp"
                   onChange={(event) => {
                     const file = event.target.files?.[0];
@@ -167,24 +192,41 @@ export function ReportButton({
                     staged.current = null;
                   }}
                 />
-              </label>
-              {evidence && (
-                <button
-                  type="button"
-                  className="text-button"
-                  onClick={() => {
-                    setEvidence(undefined);
-                    if (input.current) input.current.value = "";
-                  }}
-                >
-                  Bỏ ảnh {evidence.name}
-                </button>
-              )}
+                {!evidence ? (
+                  <button
+                    type="button"
+                    className="button button-secondary"
+                    style={{ alignSelf: "flex-start" }}
+                    onClick={() => input.current?.click()}
+                  >
+                    <ImagePlus size={16} />
+                    <span>Chọn ảnh bằng chứng</span>
+                  </button>
+                ) : (
+                  <div className="x-chat-attach-chip">
+                    <span>{evidence.name}</span>
+                    <button
+                      type="button"
+                      className="x-icon-btn"
+                      style={{ width: 22, height: 22 }}
+                      aria-label={`Bỏ ảnh ${evidence.name}`}
+                      onClick={() => {
+                        setEvidence(undefined);
+                        if (input.current) input.current.value = "";
+                      }}
+                    >
+                      <X size={14} />
+                    </button>
+                  </div>
+                )}
+              </div>
+
               {evidenceError && <ErrorNotice message={evidenceError} />}
               {report.isError && (
                 <ErrorNotice message={errorMessage(report.error)} />
               )}
-              <div className="report-actions">
+
+              <div className="inline-actions" style={{ justifyContent: "flex-end" }}>
                 <button
                   type="button"
                   className="button button-secondary"
@@ -194,10 +236,11 @@ export function ReportButton({
                   Hủy
                 </button>
                 <button
+                  type="submit"
                   className="button button-primary"
                   disabled={report.isPending}
                 >
-                  Gửi báo cáo
+                  {report.isPending ? "Đang gửi…" : "Gửi báo cáo"}
                 </button>
               </div>
             </fieldset>
