@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Check, LoaderCircle } from "lucide-react";
 import { Link, useNavigate } from "react-router";
 import { ErrorNotice, Loading } from "../../components/Feedback";
+import { SelectMenu } from "../../components/ui/SelectMenu";
 import { SettingsShell } from "../../components/ui/SettingsShell";
 import { errorMessage } from "../../lib/api";
 import { profileKey, updateProfile, useProfile } from "./api";
@@ -143,17 +144,18 @@ function ProfileForm({ profile }: { profile: Profile }) {
           <div className="form-grid">
             <div className="x-form-field">
               <label htmlFor="gender">Giới tính</label>
-              <select
+              <SelectMenu
                 id="gender"
+                ariaLabel="Giới tính"
                 value={form.gender}
-                onChange={(event) => change("gender", event.target.value)}
-              >
-                <option value="" disabled={!!profile.gender}>
-                  Chưa cập nhật
-                </option>
-                <option value="MALE">Nam</option>
-                <option value="FEMALE">Nữ</option>
-              </select>
+                placeholder="Chưa cập nhật"
+                onChange={(val) => change("gender", val)}
+                options={[
+                  { value: "", label: "Chưa cập nhật", disabled: !!profile.gender },
+                  { value: "MALE", label: "Nam" },
+                  { value: "FEMALE", label: "Nữ" },
+                ]}
+              />
             </div>
             <div className="x-form-field">
               <label htmlFor="date_of_birth">Ngày sinh</label>

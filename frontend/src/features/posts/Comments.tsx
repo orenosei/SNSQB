@@ -11,6 +11,7 @@ import { ImagePlus, Send, X } from "lucide-react";
 import { Link } from "react-router";
 import { Avatar, imageUrl } from "../../components/Avatar";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
+import { SelectMenu } from "../../components/ui/SelectMenu";
 import { UserHoverCard } from "../../components/ui/UserHoverCard";
 import { ErrorNotice, Loading } from "../../components/Feedback";
 import { LoadMore, QueryError } from "../../components/SocialFeedback";
@@ -421,16 +422,16 @@ function DiscussionContent({ postId }: { postId: number }) {
     <section className="x-comments-section" aria-label="Bình luận">
       <div className="x-comments-bar">
         <h2>Thảo luận</h2>
-        <label>
-          <span className="sr-only">Sắp xếp bình luận</span>
-          <select
-            value={sort}
-            onChange={(event) => setSort(event.target.value)}
-          >
-            <option value="newest">Mới nhất</option>
-            <option value="oldest">Cũ nhất</option>
-          </select>
-        </label>
+        <SelectMenu
+          variant="pill"
+          ariaLabel="Sắp xếp bình luận"
+          value={sort}
+          onChange={setSort}
+          options={[
+            { value: "newest", label: "Mới nhất" },
+            { value: "oldest", label: "Cũ nhất" },
+          ]}
+        />
       </div>
       <CommentEditor postId={postId} />
       {query.isPending ? (

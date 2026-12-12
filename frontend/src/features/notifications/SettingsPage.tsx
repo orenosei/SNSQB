@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ErrorNotice, Loading } from "../../components/Feedback";
 import { QueryError } from "../../components/SocialFeedback";
 import { SettingsShell } from "../../components/ui/SettingsShell";
+import { SwitchToggle } from "../../components/ui/SwitchToggle";
 import { api, errorMessage, type ApiEnvelope, unwrap } from "../../lib/api";
 import { WebPushSettings } from "./WebPushSettings";
 
@@ -91,64 +92,49 @@ function PushSettingsForm({ initial }: { initial: PushSettings }) {
                 ["vibration_enabled", "Rung"],
               ] as const
             ).map(([key, label]) => (
-              <label
+              <SwitchToggle
                 key={key}
-                className="x-switch-row"
-                style={{ flexDirection: "row" }}
-              >
-                <span>{label}</span>
-                <input
-                  type="checkbox"
-                  checked={!!settings[key]}
-                  onChange={(e) =>
-                    setSettings({ ...settings, [key]: e.target.checked })
-                  }
-                />
-              </label>
+                label={label}
+                checked={!!settings[key]}
+                onChange={(checked) =>
+                  setSettings({ ...settings, [key]: checked })
+                }
+              />
             ))}
 
             {Object.entries(settings.categories || {}).map(([key, value]) => (
-              <label
+              <SwitchToggle
                 key={key}
-                className="x-switch-row"
-                style={{ flexDirection: "row" }}
-              >
-                <span>{value.description || key}</span>
-                <input
-                  type="checkbox"
-                  checked={!!value.enabled}
-                  onChange={(e) =>
-                    setSettings({
-                      ...settings,
-                      categories: {
-                        ...settings.categories,
-                        [key]: { ...value, enabled: e.target.checked },
-                      },
-                    })
-                  }
-                />
-              </label>
+                label={value.description || key}
+                checked={!!value.enabled}
+                onChange={(checked) =>
+                  setSettings({
+                    ...settings,
+                    categories: {
+                      ...settings.categories,
+                      [key]: { ...value, enabled: checked },
+                    },
+                  })
+                }
+              />
             ))}
 
             <h2 style={{ fontSize: 16, fontWeight: 800, margin: "8px 0 0" }}>
               Khung giờ yên tĩnh
             </h2>
-            <label className="x-switch-row" style={{ flexDirection: "row" }}>
-              <span>Bật khung giờ yên tĩnh</span>
-              <input
-                type="checkbox"
-                checked={!!settings.quiet_hours?.enabled}
-                onChange={(e) =>
-                  setSettings({
-                    ...settings,
-                    quiet_hours: {
-                      ...settings.quiet_hours,
-                      enabled: e.target.checked,
-                    },
-                  })
-                }
-              />
-            </label>
+            <SwitchToggle
+              label="Bật khung giờ yên tĩnh"
+              checked={!!settings.quiet_hours?.enabled}
+              onChange={(checked) =>
+                setSettings({
+                  ...settings,
+                  quiet_hours: {
+                    ...settings.quiet_hours,
+                    enabled: checked,
+                  },
+                })
+              }
+            />
 
             {settings.quiet_hours?.enabled && (
               <div className="form-grid">

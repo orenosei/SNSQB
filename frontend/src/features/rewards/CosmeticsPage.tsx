@@ -5,6 +5,7 @@ import { Image } from "lucide-react";
 import { imageUrl } from "../../components/Avatar";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { ErrorNotice } from "../../components/Feedback";
+import { SelectMenu } from "../../components/ui/SelectMenu";
 import { StickyHeader } from "../../components/ui/StickyHeader";
 import { api, type ApiEnvelope, errorMessage, unwrap } from "../../lib/api";
 import { formatTime, validId } from "../../lib/cursor";
@@ -97,21 +98,23 @@ function CosmeticCatalog({ inventory }: { inventory: boolean }) {
   });
   return (
     <>
-      <label className="rewards-filter">
-        Loại vật phẩm
-        <select
+      <div className="rewards-filter" style={{ display: "flex", alignItems: "center", gap: 10 }}>
+        <span>Loại vật phẩm</span>
+        <SelectMenu
+          variant="pill"
+          ariaLabel="Loại vật phẩm"
           value={type}
           disabled={change.isPending}
-          onChange={(event) => setType(event.target.value)}
-        >
-          <option value="">Tất cả</option>
-          {Object.entries(typeNames).map(([key, name]) => (
-            <option value={key} key={key}>
-              {name}
-            </option>
-          ))}
-        </select>
-      </label>
+          onChange={setType}
+          options={[
+            { value: "", label: "Tất cả" },
+            ...Object.entries(typeNames).map(([key, name]) => ({
+              value: key,
+              label: name,
+            })),
+          ]}
+        />
+      </div>
       {inventory
         ? first && (
             <section className="surface rewards-panel">

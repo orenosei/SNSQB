@@ -5,6 +5,7 @@ import { imageUrl } from "../../components/Avatar";
 import { Loading } from "../../components/Feedback";
 import { QueryError } from "../../components/SocialFeedback";
 import { StickyHeader } from "../../components/ui/StickyHeader";
+import { SelectMenu } from "../../components/ui/SelectMenu";
 import { TabBar } from "../../components/ui/TabBar";
 import { useProfile } from "../profile/api";
 import type { QuestionOption, SubjectResponse } from "./types";
@@ -112,23 +113,23 @@ export function SubjectSelect({
   disabled?: boolean;
 }) {
   return (
-    <label className="academic-select">
+    <div className="academic-select">
       <span>{label}</span>
-      <select
-        aria-label={label}
+      <SelectMenu
+        ariaLabel={label}
         value={value}
-        onChange={(event) => onChange(event.target.value)}
-        required={required}
+        onChange={onChange}
         disabled={disabled}
-      >
-        <option value="">{required ? "Chọn môn học" : "Tất cả môn học"}</option>
-        {subjects?.map((subject) => (
-          <option key={subject.subject_id} value={subject.subject_id}>
-            {subject.code} · {subject.name}
-          </option>
-        ))}
-      </select>
-    </label>
+        placeholder={required ? "Chọn môn học" : "Tất cả môn học"}
+        options={[
+          { value: "", label: required ? "Chọn môn học" : "Tất cả môn học" },
+          ...(subjects?.map((subject) => ({
+            value: String(subject.subject_id),
+            label: `${subject.code} · ${subject.name}`,
+          })) || []),
+        ]}
+      />
+    </div>
   );
 }
 export function QuestionContent({
