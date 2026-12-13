@@ -617,7 +617,7 @@
   font-size: 13px;
   color: var(--x-text-muted);
 }
-.x-comment-tools button {
+.x-comment-tools > button {
   border: none;
   background: transparent;
   padding: 0;
@@ -625,7 +625,7 @@
   font-size: 13px;
   font-weight: 600;
 }
-.x-comment-tools button:hover {
+.x-comment-tools > button:hover {
   color: var(--x-accent);
 }
 .x-reply-toggle {

@@ -1,5 +1,5 @@
 import { chooseOption, test, expect, signIn, ok, profile, openNavigation } from "./fixtures";
-import { goTo, socialState, installSocialMock } from "./social-fixture";
+import { goTo, socialState, installSocialMock, peer } from "./social-fixture";
 import { academicState, installAcademicMock } from "./academic-fixture";
 import type { Page } from "@playwright/test";
 
@@ -140,6 +140,58 @@ test("report dialog contains keyboard focus, restores it, and submits contract e
   expect(body).toMatchObject({
     target_type: "POST",
     target_id: 10,
+    violation_type: "HATE_STATEMENT",
+  });
+});
+
+test("comment report keeps the reason menu aligned and usable", async ({ page }) => {
+  const state = socialState();
+  const commentText = "Bình luận cần báo cáo";
+  state.comments.set(50, {
+    comment_id: 50,
+    target_type: "POST",
+    target_id: 10,
+    content: commentText,
+    author: { user_id: peer.user_id, full_name: peer.full_name },
+    created_at: "2026-10-27T04:00:00Z",
+  });
+  await installSocialMock(page, state);
+  let body: unknown;
+  await page.route("**/api/v1/report", (route) => {
+    body = route.request().postDataJSON();
+    return route.fulfill({ json: ok({ report_id: 1 }) });
+  });
+  await signIn(page);
+  await goTo(page, "/posts/10");
+  await page
+    .locator(".x-comment-item", { hasText: commentText })
+    .getByRole("button", { name: "Báo cáo", exact: true })
+    .click();
+
+  const dialog = page.getByRole("dialog", { name: "Báo cáo vi phạm" });
+  const reason = dialog.getByRole("combobox", { name: "Lý do" });
+  await reason.click();
+
+  const menu = dialog.getByRole("listbox", { name: "Lý do" });
+  await expect(menu).toBeVisible();
+  const bounds = (await reason.boundingBox())!;
+  const popup = (await menu.boundingBox())!;
+  expect(Math.abs(popup.x - bounds.x)).toBeLessThanOrEqual(1);
+  const gap = popup.y >= bounds.y
+    ? popup.y - (bounds.y + bounds.height)
+    : bounds.y - (popup.y + popup.height);
+  expect(gap).toBeCloseTo(6, 0);
+  await expect(reason).toHaveCSS("padding-left", "12px");
+
+  const option = menu.getByRole("option", { name: "Phát ngôn thù ghét" });
+  await expect(option).toHaveCSS("padding-left", "14px");
+  await option.click();
+  await expect(menu).toBeHidden();
+  await dialog.getByRole("button", { name: "Gửi báo cáo" }).click();
+  await expect(page.getByText("Đã gửi báo cáo")).toBeVisible();
+  expect(body).toMatchObject({
+    target_type: "COMMENT",
+    target_id: 50,
     violation_type: "HATE_STATEMENT",
   });
 });

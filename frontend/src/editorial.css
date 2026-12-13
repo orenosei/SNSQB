@@ -242,7 +242,8 @@ h1, h2 {
 }
 
 @keyframes dialog-enter {
-  from { opacity: 0; transform: translateY(8px); }
+  /* Keep fixed dropdowns positioned relative to the viewport. */
+  from { opacity: 0; }
 }
 
 @keyframes backdrop-enter {
