@@ -10,7 +10,13 @@
 }
 
 .rewards-panel h2 {
-  font-size: 1.1rem;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.rewards-section-title {
+  font-size: 16px;
+  font-weight: 700;
 }
 
 .rewards-filter,
@@ -18,6 +24,15 @@
   display: grid;
   gap: 0.35rem;
   width: min(100%, 25rem);
+}
+.rewards-form .practice-choice {
+  display: flex;
+  width: 100%;
+}
+.rewards-question {
+  width: 100%;
+  border-bottom: 1px solid var(--x-border);
+  padding-bottom: 8px;
 }
 
 .rewards-form {
@@ -44,7 +59,7 @@
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  padding: 0.85rem;
+  padding: 10px 12px;
   overflow-wrap: anywhere;
 }
 
@@ -56,6 +71,13 @@
 .rewards-end {
   margin-inline-start: auto;
   text-align: end;
+}
+
+.rewards-row .muted,
+.badge-card p,
+.cosmetic-card .muted {
+  color: var(--x-text-muted);
+  font-size: 13px;
 }
 
 .rewards-page .social-tabs a {
@@ -89,6 +111,19 @@
   display: grid;
   place-items: center;
   min-height: 7rem;
+  border-radius: var(--x-radius-control);
+  background: var(--x-bg);
+}
+
+.cosmetic-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cosmetic-card .button {
+  align-self: flex-start;
+  margin-top: auto;
 }
 
 .cosmetic-preview img {

@@ -1,3 +1,4 @@
+import type { KeyboardEvent } from "react";
 import { Link, NavLink } from "react-router";
 
 export interface TabItem {
@@ -19,8 +20,34 @@ export function TabBar({
   onChange?: (id: string) => void;
   ariaLabel?: string;
 }) {
+  function handleTabKey(event: KeyboardEvent<HTMLDivElement>) {
+    if (!(event.target instanceof HTMLButtonElement) || event.target.getAttribute("role") !== "tab") return;
+    const buttons = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('button[role="tab"]'));
+    const current = buttons.indexOf(event.target);
+    let next: number;
+    switch (event.key) {
+      case "Home":
+        next = 0;
+        break;
+      case "End":
+        next = buttons.length - 1;
+        break;
+      case "ArrowLeft":
+        next = (current - 1 + buttons.length) % buttons.length;
+        break;
+      case "ArrowRight":
+        next = (current + 1) % buttons.length;
+        break;
+      default:
+        return;
+    }
+    event.preventDefault();
+    buttons[next]?.focus();
+    buttons[next]?.click();
+  }
+
   return (
-    <nav className="x-tabs" aria-label={ariaLabel} role="tablist">
+    <div className="x-tabs" aria-label={ariaLabel} role="tablist" onKeyDown={handleTabKey}>
       {tabs.map((tab) => {
         const isActive = activeId === tab.id;
         const className = `x-tab ${isActive ? "x-tab-active" : ""}`;
@@ -68,6 +95,7 @@ export function TabBar({
             type="button"
             role="tab"
             aria-selected={isActive}
+            tabIndex={isActive || activeId === undefined ? 0 : -1}
             className={className}
             onClick={() => onChange?.(tab.id)}
           >
@@ -75,6 +103,6 @@ export function TabBar({
           </button>
         );
       })}
-    </nav>
+    </div>
   );
 }

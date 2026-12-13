@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router";
-import { Plus, School, UserPlus, ArrowLeft, ArrowUpRight } from "lucide-react";
+import { Plus, School, UserPlus, ArrowUpRight } from "lucide-react";
 import { Loading, ListSkeleton, ErrorNotice } from "../../components/Feedback";
 import { EmptyState, QueryError } from "../../components/SocialFeedback";
 import { StickyHeader } from "../../components/ui/StickyHeader";
@@ -181,34 +181,32 @@ function ClassDetail({ id }: { id: number }) {
     ),
   );
   return (
-    <div className="workspace-page">
-      <Link className="back-link" to="/lecturer/course-classes">
-        <ArrowLeft size={17} />
-        Lớp học phần
-      </Link>
+    <div className="x-feed-page x-class-detail">
+      <StickyHeader
+        title={query.data?.class_code || `Lớp #${id}`}
+        subtitle={query.data
+          ? `${query.data.subject_name || "Môn học"} · Học kỳ ${query.data.semester_name || "—"}`
+          : undefined}
+        backTo="/lecturer/course-classes"
+        rightAction={
+          query.data && owned && (
+            <button
+              type="button"
+              className="button button-primary"
+              onClick={() => setEnrolling(true)}
+            >
+              <UserPlus size={17} aria-hidden="true" />
+              <span>Thêm sinh viên</span>
+            </button>
+          )
+        }
+      />
       {query.isPending ? (
         <Loading label="Đang tải thông tin lớp…" />
       ) : query.isError || !query.data ? (
         <QueryError error={query.error} retry={() => void query.refetch()} />
       ) : (
         <>
-          <StickyHeader
-            title={query.data.class_code || `Lớp #${id}`}
-            subtitle={`${query.data.subject_name || "Môn học"} · Học kỳ ${query.data.semester_name || "—"}`}
-            backTo="/lecturer/course-classes"
-            rightAction={
-              owned && (
-                <button
-                  type="button"
-                  className="button button-primary"
-                  onClick={() => setEnrolling(true)}
-                >
-                  <UserPlus size={17} />
-                  <span>Thêm sinh viên</span>
-                </button>
-              )
-            }
-          />
           <div className="surface class-overview">
             <div>
               <span className="muted">Giảng viên phụ trách</span>

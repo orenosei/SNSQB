@@ -57,14 +57,7 @@ export function UserPage() {
   return (
     <div className="x-feed-page">
       <StickyHeader
-        title={data?.full_name || "Trang cá nhân"}
-        subtitle={
-          data?.role === "STUDENT"
-            ? "Sinh viên"
-            : data?.role === "LECTURER"
-              ? "Giảng viên"
-              : undefined
-        }
+        title="Trang cá nhân"
         backTo="/friends"
       />
 
@@ -107,12 +100,12 @@ export function UserPage() {
                   >
                     Nhắn tin
                   </button>
-                  <ReportButton targetType="USER" targetId={id} />
+                  <ReportButton targetType="USER" targetId={id} iconOnly />
                 </div>
               </div>
 
               <div className="x-profile-name-row">
-                <h1>{data?.full_name || "Trang cá nhân"}</h1>
+                <h2>{data?.full_name || "Trang cá nhân"}</h2>
               </div>
               <p className="x-profile-handle">
                 {data?.role === "STUDENT"
@@ -137,7 +130,7 @@ export function UserPage() {
                 </span>
               </div>
 
-              <div style={{ marginTop: 12 }}>
+              <div className="x-profile-relationship">
                 <RelationshipActions userId={id} profile={data} />
               </div>
               {chat.isError && (

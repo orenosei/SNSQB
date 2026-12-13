@@ -215,7 +215,7 @@ test("buys, equips and removes a cosmetic using server state", async ({
   ).toBeEnabled();
 });
 
-test("filters the practice catalog and preserves the filter when loading more", async ({
+test("preserves the practice catalog filter when loading more and returning from a set", async ({
   page,
 }) => {
   await page.route("**/api/v1/subjects", (route) =>
@@ -223,6 +223,9 @@ test("filters the practice catalog and preserves the filter when loading more", 
   );
   await page.route("**/api/v1/subjects/7/topics", (route) =>
     route.fulfill({ json: ok([{ id: 10, name: "Tích phân", active: true }]) }),
+  );
+  await page.route("**/api/v1/sessions/32/questions", (route) =>
+    route.fulfill({ json: ok({ title: "Bộ nâng cao", questions: [] }) }),
   );
   await page.route(
     (url) => url.pathname === "/api/v1/sessions/practice-catalog",
@@ -255,9 +258,12 @@ test("filters the practice catalog and preserves the filter when loading more", 
   await expect(
     page.getByRole("heading", { name: "Bộ nâng cao" }),
   ).toBeVisible();
-  await expect(
-    page.getByRole("link", { name: "Mở bộ & luyện tập" }).last(),
-  ).toHaveAttribute("href", "/practice/32");
+  const openSet = page.getByRole("link", { name: "Mở bộ & luyện tập" }).last();
+  await expect(openSet).toHaveAttribute("href", "/practice/32");
+  await openSet.click();
+  await expect(page).toHaveURL("/practice/32");
+  await page.getByRole("link", { name: "Quay lại", exact: true }).click();
+  await expect(page).toHaveURL("/practice-catalog?subject=7");
 });
 
 test("displays presence and accepts a chat group invitation", async ({

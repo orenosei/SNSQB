@@ -7,12 +7,15 @@ import {
 } from "@tanstack/react-query";
 import {
   ArrowLeft,
+  Eye,
+  EyeOff,
   ImagePlus,
   Lock,
   Mail,
   MessageCircle,
   PenSquare,
   Send,
+  Settings2,
   Trash2,
   Users,
   X,
@@ -605,7 +608,6 @@ export function ChatPage() {
           <div className="x-chat-empty">
             <MessageCircle size={40} />
             <h2>Chọn một hội thoại</h2>
-            <p>Nhắn tin và trao đổi cùng bạn học trong thời gian thực.</p>
           </div>
         ) : (
           <>
@@ -626,30 +628,34 @@ export function ChatPage() {
                   name={current?.display_name}
                   url={current?.display_avatar_url}
                 />
-                <strong>{current?.display_name || "Hội thoại"}</strong>
-                <span className="x-chat-conn">
-                  {connected ? "· Đã kết nối" : "· Đang kết nối…"}
-                </span>
+                <div className="x-chat-main-identity">
+                  <strong title={current?.display_name}>{current?.display_name || "Hội thoại"}</strong>
+                  {!connected && <span className="x-chat-conn">Đang kết nối…</span>}
+                </div>
               </div>
               <div className="x-chat-main-actions">
                 {current?.type === "GROUP" && (
                   <button
                     type="button"
-                    className="button button-secondary"
+                    className="x-icon-btn"
+                    aria-label="Quản lý nhóm"
+                    title="Quản lý nhóm"
                     onClick={() => setGroupDialog("manage")}
                   >
-                    Quản lý nhóm
+                    <Settings2 size={18} aria-hidden="true" />
                   </button>
                 )}
                 <button
                   type="button"
-                  className="button button-secondary"
+                  className="x-icon-btn"
+                  aria-label={hiddenThread ? "Bỏ ẩn" : "Ẩn hội thoại"}
+                  title={hiddenThread ? "Bỏ ẩn" : "Ẩn hội thoại"}
                   disabled={visibility.isPending}
                   onClick={() =>
                     visibility.mutate({ id: activeId, hide: !hiddenThread })
                   }
                 >
-                  {hiddenThread ? "Bỏ ẩn" : "Ẩn hội thoại"}
+                  {hiddenThread ? <Eye size={18} aria-hidden="true" /> : <EyeOff size={18} aria-hidden="true" />}
                 </button>
               </div>
             </header>

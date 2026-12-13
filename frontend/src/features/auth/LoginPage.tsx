@@ -97,7 +97,6 @@ export function LoginPage() {
             </li>
           </ul>
         </div>
-        <p className="x-post-meta">Mạng xã hội ngân hàng câu hỏi sinh viên</p>
       </section>
 
       <main className="x-login-main" id="main-content">
@@ -105,7 +104,7 @@ export function LoginPage() {
           <div className="x-login-mobile-brand">
             <Brand />
           </div>
-          <h2>Hôm nay, mình học gì?</h2>
+          <h2>Đăng nhập SNSQB</h2>
           <p className="x-post-meta">
             Sử dụng tài khoản do trường hoặc quản trị viên cấp.
           </p>

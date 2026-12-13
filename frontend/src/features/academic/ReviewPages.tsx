@@ -44,16 +44,8 @@ export function ReviewListPage() {
   const sessions = query.data?.pages.flatMap((page) => page.items || []) || [];
   return (
     <AcademicPage>
-      <div className="academic-heading">
-        <div>
-          <h1>Duyệt câu hỏi</h1>
-        </div>
-        <span className="welcome-icon">
-          <ClipboardCheck size={26} />
-        </span>
-      </div>
-      <div className="surface academic-filters">
-        <label>
+      <div className="academic-filters">
+        <label className="academic-select">
           Lớp học phần
           <SelectMenu
             ariaLabel="Lớp học phần"
@@ -195,15 +187,7 @@ function ReviewSession({ id }: { id: number }) {
   const pending =
     review?.items?.filter((question) => question.status === "PENDING") || [];
   return (
-    <AcademicPage>
-      <Link className="back-link" to="/lecturer/reviews">
-        ← Danh sách chờ duyệt
-      </Link>
-      <div className="academic-heading">
-        <div>
-          <h1>Duyệt phiên #{id}</h1>
-        </div>
-      </div>
+    <AcademicPage title={`Duyệt phiên #${id}`} backTo="/lecturer/reviews">
       {!review ? (
         <div className="surface review-start">
           <ClipboardCheck size={42} />
@@ -415,38 +399,44 @@ function ReviewSession({ id }: { id: number }) {
                 Đã chọn {selected.length} câu. Còn {pending.length} câu đang chờ
                 xử lý.
               </p>
-              <label>
-                Lý do từ chối (tùy chọn)
-                <textarea
-                  value={reason}
-                  onChange={(event) => setReason(event.target.value)}
-                  disabled={action.isPending}
-                  rows={2}
-                />
-              </label>
+              {selected.length > 0 && (
+                <label>
+                  Lý do từ chối (tùy chọn)
+                  <textarea
+                    value={reason}
+                    onChange={(event) => setReason(event.target.value)}
+                    disabled={action.isPending}
+                    rows={2}
+                  />
+                </label>
+              )}
               <div className="inline-actions">
-                <button
-                  className="button button-primary"
-                  disabled={!selected.length || action.isPending || !!editing}
-                  onClick={() => {
-                    action.reset();
-                    setConfirm("approve");
-                  }}
-                >
-                  <Check size={16} />
-                  Duyệt câu đã chọn
-                </button>
-                <button
-                  className="button button-secondary"
-                  disabled={!selected.length || action.isPending || !!editing}
-                  onClick={() => {
-                    action.reset();
-                    setConfirm("reject");
-                  }}
-                >
-                  <X size={16} />
-                  Từ chối câu đã chọn
-                </button>
+                {selected.length > 0 && (
+                  <>
+                    <button
+                      className="button button-primary"
+                      disabled={action.isPending || !!editing}
+                      onClick={() => {
+                        action.reset();
+                        setConfirm("approve");
+                      }}
+                    >
+                      <Check size={16} aria-hidden="true" />
+                      Duyệt câu đã chọn
+                    </button>
+                    <button
+                      className="button button-secondary"
+                      disabled={action.isPending || !!editing}
+                      onClick={() => {
+                        action.reset();
+                        setConfirm("reject");
+                      }}
+                    >
+                      <X size={16} aria-hidden="true" />
+                      Từ chối câu đã chọn
+                    </button>
+                  </>
+                )}
                 <button
                   className="button button-secondary"
                   disabled={action.isPending || !!editing}

@@ -313,10 +313,7 @@ function Predictions() {
     <>
       <section className="surface rewards-panel">
         <h2>Dự đoán số người nộp câu hỏi</h2>
-        <p>
-          Chọn lớp học phần và dự đoán số sinh viên sẽ nộp câu hỏi vào ngày mai.
-          Hạn gửi là 22:00.
-        </p>
+        <p className="x-post-meta">Dự đoán cho ngày mai · Hạn gửi 22:00</p>
         {classes.isPending ? (
           <Loading label="Đang tải lớp học phần…" />
         ) : classes.isError ? (
@@ -395,7 +392,7 @@ function Predictions() {
           <ErrorNotice message={errorMessage(prediction.error)} />
         )}
       </section>
-      <h2>Lịch sử dự đoán</h2>
+      <h2 className="rewards-section-title">Lịch sử dự đoán</h2>
       <RewardResults query={history} empty="Bạn chưa có dự đoán">
         {!!entries.length && (
           <ul className="surface rewards-list">

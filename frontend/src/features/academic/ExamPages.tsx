@@ -126,18 +126,13 @@ export function ExamsPage() {
   const query = useExams(routeId(subject));
   const exams = query.data?.pages.flatMap((page) => page.items || []) || [];
   return (
-    <AcademicPage>
-      <div className="academic-heading">
-        <div>
-          <h1>Đề thi của tôi</h1>
-          <p className="muted">Biên soạn đề từ những câu hỏi đã được duyệt.</p>
-        </div>
-        <Link className="button button-primary" to="/lecturer/exams/new">
-          <Plus size={17} />
-          Tạo đề thi
-        </Link>
-      </div>
-      <div className="surface academic-filters">
+    <AcademicPage title="Đề thi của tôi" rightAction={
+      <Link className="button button-primary" to="/lecturer/exams/new">
+        <Plus size={17} aria-hidden="true" />
+        Tạo đề thi
+      </Link>
+    }>
+      <div className="academic-filters">
         <SubjectSelect
           subjects={subjects.data}
           value={subject}
@@ -215,10 +210,7 @@ export function ExamDetailPage() {
       </AcademicPage>
     );
   return (
-    <AcademicPage>
-      <Link to="/lecturer/exams" className="back-link">
-        ← Đề thi của tôi
-      </Link>
+    <AcademicPage title="Chi tiết đề thi" backTo="/lecturer/exams">
       {query.isPending ? (
         <Loading label="Đang tải đề thi…" />
       ) : query.error || !query.data ? (
@@ -228,7 +220,7 @@ export function ExamDetailPage() {
           <div className="academic-heading">
             <div>
               <p className="eyebrow text-brand">{query.data.subject_name}</p>
-              <h1>{query.data.title || "Chi tiết đề thi"}</h1>
+              <h2>{query.data.title || "Đề thi"}</h2>
               <p className="muted">
                 {query.data.question_count ?? "—"} câu hỏi ·{" "}
                 {formatTime(query.data.created_at)}
@@ -428,18 +420,7 @@ export function ExamCreatePage() {
     });
   }
   return (
-    <AcademicPage>
-      <Link className="back-link" to="/lecturer/exams">
-        ← Đề thi của tôi
-      </Link>
-      <div className="academic-heading">
-        <div>
-          <h1>Tạo đề thi tự động</h1>
-          <p className="muted">
-            Máy chủ chọn câu hỏi đã duyệt theo yêu cầu của bạn.
-          </p>
-        </div>
-      </div>
+    <AcademicPage title="Tạo đề thi tự động" backTo="/lecturer/exams">
       {subjects.error && (
         <QueryError
           error={subjects.error}

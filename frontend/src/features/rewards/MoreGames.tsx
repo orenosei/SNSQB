@@ -222,7 +222,7 @@ function IdentifyAI() {
           >
             {data.questions?.map((question) => (
               <article
-                className="surface rewards-panel"
+                className="rewards-question"
                 key={question.question_id}
               >
                 <QuestionContent
@@ -230,7 +230,7 @@ function IdentifyAI() {
                   images={question.image_urls}
                   options={question.options}
                 />
-                <label className="check-label">
+                <label className="practice-choice">
                   <input
                     type="checkbox"
                     checked={checked.includes(question.question_id)}
@@ -242,7 +242,7 @@ function IdentifyAI() {
                       )
                     }
                   />
-                  Tôi cho rằng câu này do AI tạo
+                  <span>Câu này do AI tạo</span>
                 </label>
               </article>
             ))}

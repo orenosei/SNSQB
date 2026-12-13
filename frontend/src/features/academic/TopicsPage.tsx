@@ -137,13 +137,14 @@ export function TopicsPage() {
   const subjects = useSubjects();
   const subjectId = routeId(subject);
   return (
-    <AcademicPage>
-      <h1>Quản lý chủ đề</h1>
-      <SubjectSelect
-        subjects={subjects.data}
-        value={subject}
-        onChange={setSubject}
-      />
+    <AcademicPage title="Quản lý chủ đề">
+      <div className="academic-filters">
+        <SubjectSelect
+          subjects={subjects.data}
+          value={subject}
+          onChange={setSubject}
+        />
+      </div>
       {subjects.isError && (
         <QueryError
           error={subjects.error}

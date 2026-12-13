@@ -60,7 +60,7 @@
 }
 .x-tab {
   flex: 1 1 0;
-  min-width: 0;
+  min-width: max-content;
   display: flex;
   justify-content: center;
   align-items: center;
@@ -73,6 +73,9 @@
   font-weight: 500;
   white-space: nowrap;
   transition: background-color var(--x-motion-fast) var(--x-motion-ease);
+}
+.x-tab:focus-visible {
+  outline-offset: -2px;
 }
 .x-tab:hover {
   background-color: var(--x-surface-hover);

@@ -13,7 +13,7 @@ test("renders Vietnamese login without unsupported registration", async ({
 }, testInfo) => {
   await page.goto("/login");
   await expect(
-    page.getByRole("heading", { name: "Hôm nay, mình học gì?" }),
+    page.getByRole("heading", { name: "Đăng nhập SNSQB", exact: true }),
   ).toBeVisible();
   await expect(page.getByLabel("Email", { exact: true })).toBeVisible();
   await expect(page.getByLabel("Mật khẩu", { exact: true })).toHaveAttribute(

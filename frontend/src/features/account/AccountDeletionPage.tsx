@@ -71,8 +71,7 @@ export function AccountDeletionPage() {
             ) : (
               <>
                 <p style={{ margin: 0 }}>
-                  Tài khoản chưa có lịch xóa. Sau khi gửi yêu cầu, bạn vẫn có
-                  thể sử dụng tài khoản và hủy yêu cầu trước hạn.
+                  Bạn có thể sử dụng tài khoản và hủy yêu cầu xóa trước hạn.
                 </p>
                 <button
                   type="button"

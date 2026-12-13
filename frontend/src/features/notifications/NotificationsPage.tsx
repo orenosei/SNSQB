@@ -55,12 +55,13 @@ export function NotificationsPage() {
           <div className="inline-actions">
             <button
               type="button"
-              className="button button-secondary"
+              className="x-icon-btn"
+              aria-label="Đánh dấu tất cả đã đọc"
+              title="Đánh dấu tất cả đã đọc"
               disabled={!unread || markAll.isPending}
               onClick={() => markAll.mutate()}
             >
-              <CheckCheck size={16} />
-              <span>Đánh dấu tất cả đã đọc</span>
+              <CheckCheck size={18} aria-hidden="true" />
             </button>
             <Link
               to="/settings/notifications"
@@ -86,24 +87,38 @@ export function NotificationsPage() {
         <EmptyState title="Chưa có thông báo" />
       ) : (
         <div className="x-post-list">
-          {items.map((item, index) => (
-            <article
-              key={item.notification_id || index}
-              className={`x-notif-row ${!item.read_at ? "x-notif-unread" : ""}`}
-            >
-              <span className="x-notif-icon" aria-hidden="true">
-                <Bell size={18} />
-              </span>
-              <div className="x-notif-body">
-                <strong>{item.title || "Thông báo"}</strong>
-                <p>{item.body}</p>
-                <small className="x-post-meta">
-                  {formatTime(item.created_at)}
-                </small>
-                {notificationDestination(item.target) ? (
+          {items.map((item, index) => {
+            const target = notificationDestination(item.target);
+            const title = item.title || "Thông báo";
+            const content = (
+              <>
+                <span className="x-notif-icon" aria-hidden="true">
+                  <Bell size={18} />
+                </span>
+                <div className="x-notif-body">
+                  <strong>
+                    {!item.read_at && <span className="x-notif-unread-dot" aria-hidden="true" />}
+                    {title}
+                  </strong>
+                  {item.body && <p>{item.body}</p>}
+                  <small className="x-post-meta">{formatTime(item.created_at)}</small>
+                  {!target && item.target && (
+                    <small className="x-post-meta">Chi tiết này chưa khả dụng trong ứng dụng.</small>
+                  )}
+                </div>
+              </>
+            );
+            return (
+              <article
+                key={item.notification_id || index}
+                className={`x-notif-row ${!item.read_at ? "x-notif-unread" : ""}`}
+              >
+                {target ? (
                   <Link
-                    to={notificationDestination(item.target)!}
-                    className="x-activity-link"
+                    to={target}
+                    state={{ backTo: "/notifications" }}
+                    className="x-notif-main"
+                    aria-label={title}
                     onClick={() => {
                       if (
                         !item.read_at &&
@@ -113,26 +128,26 @@ export function NotificationsPage() {
                         markOne.mutate(item.notification_id);
                     }}
                   >
-                    Xem chi tiết
+                    {content}
                   </Link>
-                ) : item.target ? (
-                  <small className="x-post-meta">
-                    Chi tiết này chưa khả dụng trong ứng dụng.
-                  </small>
-                ) : null}
-              </div>
-              {!item.read_at && (
-                <button
-                  type="button"
-                  className="button button-secondary"
-                  disabled={markOne.isPending || !validId(item.notification_id)}
-                  onClick={() => markOne.mutate(item.notification_id!)}
-                >
-                  Đã đọc
-                </button>
-              )}
-            </article>
-          ))}
+                ) : (
+                  <div className="x-notif-main">{content}</div>
+                )}
+                {!item.read_at && (
+                  <button
+                    type="button"
+                    className="x-icon-btn x-notif-mark"
+                    aria-label="Đã đọc"
+                    title="Đánh dấu đã đọc"
+                    disabled={markOne.isPending || !validId(item.notification_id)}
+                    onClick={() => markOne.mutate(item.notification_id!)}
+                  >
+                    <CheckCheck size={17} aria-hidden="true" />
+                  </button>
+                )}
+              </article>
+            );
+          })}
         </div>
       )}
 

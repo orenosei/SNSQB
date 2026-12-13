@@ -55,3 +55,10 @@ Có thể tiếp tục dùng điều hướng desktop và mobile, header cố đ
 3. **Sau đó — hoàn thiện nghiệp vụ riêng.** Chuẩn hóa hàng dữ liệu giảng viên, hành động nhóm, biểu mẫu dự đoán, các trạng thái mua và trang bị. Mỗi màn giữ nguyên ngữ cảnh và quy tắc hiện có.
 
 Tiêu chí nghiệm thu từng đợt gồm kiểm tra ở 320, 375, 768 và 1280 px, chế độ sáng/tối, tiêu đề tiếng Việt dài, bàn phím, trạng thái chờ/lỗi/rỗng và luồng vào bằng URL trực tiếp. Với thao tác ghi dữ liệu, dùng fixture kiểm tra payload, quyền, phản hồi và xử lý lỗi như trước. Các tính năng riêng của X cần nghiệp vụ mới như thuật toán đề xuất, Repost, Quote, Bookmarks hay quyền trả lời không thuộc đợt tinh chỉnh giao diện này.
+
+## Tiến độ triển khai sau mốc rà soát
+
+- **Khung và điều hướng.** Trang giữ một tiêu đề nội dung trên mobile. Cột phải hiển thị một nhóm liên kết phù hợp với khu vực. Tab dùng nút hỗ trợ phím mũi tên, Home và End. Các tab dài có thể cuộn thay vì chồng chữ.
+- **Học tập.** Chuẩn hóa header và nút quay lại cho đóng góp, duyệt, chủ đề và đề thi. Điều chỉnh khoảng cách, kiểu chữ và màu của bộ lọc, hàng kết quả, biểu mẫu và các khối thông tin. Quay lại từ luyện tập hoặc chi tiết đóng góp khôi phục bộ lọc khi tới từ danh sách tương ứng. Thao tác duyệt theo nhóm xuất hiện khi có câu được chọn.
+- **Cộng đồng.** Dùng cùng hàng bài viết trong bảng tin, tìm kiếm và hồ sơ. Kết quả học tập trong tìm kiếm trình bày thành các hàng. Nội dung hàng thông báo mở đích và nút đánh dấu đã đọc hoạt động riêng. Nút quay lại của bài viết ưu tiên nguồn mở bài. Header hội thoại dành chỗ cho tên dài và dùng icon có nhãn truy cập cho các tác vụ. Trên mobile, lối đăng bài chuyển vào menu khi ở Tin nhắn để nút gửi luôn bấm được.
+- **Giảng viên, tài khoản và thành tích.** Làm gọn bảng sinh viên trên mobile, nhóm thông tin thiết bị và giảm phần lặp trong hồ sơ. Đồng bộ nhịp hàng xếp hạng, lịch sử dự đoán, phương án minigame và thẻ trang bị. Rút gọn trang đăng nhập, trạng thái xóa tài khoản và trang 404. Các cơ chế sẵn có cho xác thực, quyền, xác nhận thao tác và xử lý lỗi vẫn được dùng theo từng luồng.

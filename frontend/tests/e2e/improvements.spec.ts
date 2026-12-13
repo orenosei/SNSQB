@@ -79,11 +79,13 @@ test("notifications open a documented target without a supplied URL", async ({
   );
   await signIn(page);
   await goTo(page, "/notifications");
-  await page.getByRole("link", { name: "Xem chi tiết", exact: true }).click();
+  await page.getByRole("link", { name: "Thảo luận mới", exact: true }).click();
   await expect(page).toHaveURL("/posts/10");
   await expect(
     page.getByText("Cùng thảo luận về cấu trúc dữ liệu nhé!", { exact: true }),
   ).toBeVisible();
+  await page.getByRole("link", { name: "Quay lại", exact: true }).click();
+  await expect(page).toHaveURL("/notifications");
 });
 
 test("quiet hours submit the default times displayed by the form", async ({
@@ -541,7 +543,8 @@ test("feed shows new count and safely opens session activities", async ({
   await expect(
     page.getByRole("link", { name: "Khám phá bộ câu hỏi →", exact: true }),
   ).toHaveAttribute("href", "/practice/70");
-  await page.getByRole("tab", { name: "Video", exact: true }).click();
+  await page.getByRole("tab", { name: "Tất cả", exact: true }).press("End");
+  await expect(page.getByRole("tab", { name: "Video", exact: true })).toBeFocused();
   await expect(
     page.getByRole("heading", {
       name: "Chưa có hoạt động phù hợp trong phần đã tải",

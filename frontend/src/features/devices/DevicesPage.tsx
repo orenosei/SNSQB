@@ -86,7 +86,7 @@ export function DevicesPage() {
               key={device.user_device_id || device.device_id || i}
               className="x-device-row"
             >
-              <div style={{ display: "flex", gap: 12, minWidth: 0, flex: 1 }}>
+              <div className="x-device-identity">
                 <span className="x-notif-icon" aria-hidden="true">
                   {device.platform === "ANDROID" || device.platform === "IOS" ? (
                     <Smartphone size={18} />

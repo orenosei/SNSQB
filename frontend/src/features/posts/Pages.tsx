@@ -8,6 +8,7 @@ import {
 } from "../../components/SocialFeedback";
 import { StickyHeader } from "../../components/ui/StickyHeader";
 import { routeId, validId } from "../../lib/cursor";
+import { useBackTarget } from "../../lib/useBackTarget";
 import { useProfile } from "../profile/api";
 import { usePost, useUserPosts } from "./api";
 import { CommentSection } from "./Comments";
@@ -18,11 +19,19 @@ export function PostDetailPage() {
   const { postId } = useParams();
   const id = routeId(postId);
   const query = usePost(id);
+  const backTo = useBackTarget("/", [
+    "/me",
+    "/my-posts",
+    "/notifications",
+    "/search",
+    "/videos",
+    /^\/users\/\d+$/,
+  ]);
 
   if (!id) {
     return (
       <div className="x-feed-page">
-        <StickyHeader title="Bài viết" backTo="/" />
+        <StickyHeader title="Bài viết" backTo={backTo} />
         <div style={{ padding: "16px" }}>
           <ErrorNotice message="Mã bài viết không hợp lệ." />
         </div>
@@ -32,7 +41,7 @@ export function PostDetailPage() {
 
   return (
     <div className="x-feed-page">
-      <StickyHeader title="Bài viết" backTo="/" />
+      <StickyHeader title="Bài viết" backTo={backTo} />
       {query.isPending ? (
         <Loading label="Đang tải bài viết…" />
       ) : query.error || !query.data ? (

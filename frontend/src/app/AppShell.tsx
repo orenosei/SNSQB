@@ -82,26 +82,6 @@ function isWideRoute(pathname: string) {
   );
 }
 
-function mobileBarTitle(pathname: string) {
-  if (pathname === "/") return "Trang chủ";
-  if (pathname.startsWith("/search")) return "Khám phá";
-  if (pathname.startsWith("/question-bank")) return "Ngân hàng câu hỏi";
-  if (pathname.startsWith("/practice-catalog")) return "Kho luyện tập";
-  if (pathname.startsWith("/practice/")) return null;
-  if (pathname.startsWith("/submissions")) return "Bộ câu hỏi của tôi";
-  if (pathname.startsWith("/videos")) return "Video bài giảng";
-  if (pathname.startsWith("/chat")) return "Tin nhắn";
-  if (pathname.startsWith("/notifications")) return "Thông báo";
-  if (pathname.startsWith("/friends")) return "Kết nối";
-  if (pathname.startsWith("/me")) return "Hồ sơ";
-  if (pathname.startsWith("/settings/")) return "Cài đặt";
-  if (pathname.startsWith("/rewards")) return "Thành tích";
-  if (pathname.startsWith("/badges")) return "Huy hiệu";
-  if (pathname.startsWith("/cosmetics")) return "Trang bị";
-  if (pathname.startsWith("/lecturer/")) return "Giảng dạy";
-  return "SNSQB";
-}
-
 export function AppShell() {
   useGlobalShortcuts();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -141,7 +121,6 @@ export function AppShell() {
   }, [client]);
 
   const path = location.pathname;
-  const mobileTitle = mobileBarTitle(path);
   const surfaceRef = useRef<HTMLElement>(null);
   useSurfaceEntrance(surfaceRef, path);
   const isLecturer = profile.data?.role === "LECTURER";
@@ -432,24 +411,21 @@ export function AppShell() {
         <div className={`x-main-column ${wide ? "x-main-wide" : ""}`}>
           {/* Mobile Top Sticky Bar */}
           <header className="x-mobile-bar">
-            <div className="x-mobile-bar-start">
-              <button
-                id="menu-toggle"
-                type="button"
-                className="x-mobile-avatar-btn"
-                aria-label="Mở điều hướng"
-                aria-expanded={menuOpen}
-                aria-controls="mobile-navigation"
-                onClick={() => setMenuOpen(true)}
-              >
-                <Avatar
-                  name={profile.data?.full_name}
-                  url={profile.data?.avatar_url}
-                  frame={profile.data?.frame_url}
-                />
-              </button>
-              {mobileTitle && <span className="x-mobile-title">{mobileTitle}</span>}
-            </div>
+            <button
+              id="menu-toggle"
+              type="button"
+              className="x-mobile-avatar-btn"
+              aria-label="Mở điều hướng"
+              aria-expanded={menuOpen}
+              aria-controls="mobile-navigation"
+              onClick={() => setMenuOpen(true)}
+            >
+              <Avatar
+                name={profile.data?.full_name}
+                url={profile.data?.avatar_url}
+                frame={profile.data?.frame_url}
+              />
+            </button>
             <button
               type="button"
               className="x-icon-btn"
@@ -517,9 +493,11 @@ export function AppShell() {
           </NavLink>
         </nav>
 
-        <Link to="/posts/new" className="x-mobile-fab" aria-label="Đăng bài mới">
-          <Plus size={26} />
-        </Link>
+        {path !== "/chat" && (
+          <Link to="/posts/new" className="x-mobile-fab" aria-label="Đăng bài mới">
+            <Plus size={26} />
+          </Link>
+        )}
 
         {/* Mobile Full Navigation Drawer Modal */}
         {menuOpen && (
@@ -531,6 +509,12 @@ export function AppShell() {
             <nav id="mobile-navigation" className="x-drawer-groups" aria-label="Điều hướng đầy đủ">
               <div>
                 <p className="x-drawer-group-title">Cộng đồng</p>
+                {path === "/chat" && (
+                  <Link to="/posts/new" className="x-drawer-link" onClick={() => setMenuOpen(false)}>
+                    <Plus size={20} aria-hidden="true" />
+                    <span>Đăng bài mới</span>
+                  </Link>
+                )}
                 {drawerCommunity.map(({ label, icon: Icon, to, end }) => (
                   <NavLink
                     key={to}

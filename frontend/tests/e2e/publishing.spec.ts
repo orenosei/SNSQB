@@ -150,7 +150,7 @@ test("public profile shows server-visible contributed sessions", async ({
   );
   await signIn(page);
   await goTo(page, "/users/202");
-  await page.getByRole("button", { name: "Bộ câu hỏi", exact: true }).click();
+  await page.getByRole("tab", { name: "Bộ câu hỏi", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "Bộ đóng góp công khai", exact: true }),
   ).toBeVisible();
@@ -203,8 +203,8 @@ test("chat preserves a published draft until a new server message is observed an
   );
   await signIn(page);
   await goTo(page, "/chat?id=7");
-  await expect(page.getByText("Đã kết nối", { exact: true })).toBeVisible();
   await page.getByLabel("Nội dung tin nhắn").fill("Tin cần xác nhận");
+  await expect(page.getByRole("button", { name: "Gửi", exact: true })).toBeEnabled();
   const receiptCheck = page.waitForResponse((response) =>
     new URL(response.url()).pathname.endsWith("/conversations/7/messages"),
   );
@@ -217,17 +217,20 @@ test("chat preserves a published draft until a new server message is observed an
   await expect(
     page.getByRole("button", { name: "Gửi", exact: true }),
   ).toBeDisabled();
-  await page
-    .getByRole("button", { name: "Kiểm tra tin nhắn", exact: true })
-    .click();
+  const checkMessages = page.getByRole("button", { name: "Kiểm tra tin nhắn", exact: true });
+  await Promise.all([
+    page.waitForResponse((response) =>
+      new URL(response.url()).pathname.endsWith("/conversations/7/messages"),
+    ),
+    checkMessages.click(),
+  ]);
+  await expect(checkMessages).toBeEnabled();
   await expect(page.getByLabel("Nội dung tin nhắn")).toHaveValue(
     "Tin cần xác nhận",
   );
   expect(sent).toHaveLength(1);
   echo = true;
-  await page
-    .getByRole("button", { name: "Kiểm tra tin nhắn", exact: true })
-    .click();
+  await checkMessages.click();
   await expect(page.getByLabel("Nội dung tin nhắn")).toHaveValue("");
   expect(sent).toHaveLength(1);
 });

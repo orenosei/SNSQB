@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
-import { ArrowLeft, Layers, Pencil, Plus, Trash2 } from "lucide-react";
+import { Layers, Pencil, Plus, Trash2 } from "lucide-react";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { ErrorNotice, Loading } from "../../components/Feedback";
 import {
@@ -12,6 +12,7 @@ import {
 import { SelectMenu } from "../../components/ui/SelectMenu";
 import { errorMessage } from "../../lib/api";
 import { formatTime, routeId, validId } from "../../lib/cursor";
+import { useBackTarget } from "../../lib/useBackTarget";
 import type {
   MySubmissionDetailResponse,
   SubmissionSessionSummaryDto,
@@ -65,20 +66,13 @@ export function SubmissionsPage() {
   );
   const items = query.data?.pages.flatMap((page) => page.contents || []) || [];
   return (
-    <AcademicPage>
-      <div className="academic-heading">
-        <div>
-          <h1>Bộ câu hỏi của tôi</h1>
-          <p className="muted">
-            Quản lý những điều bạn đã chia sẻ cùng cộng đồng.
-          </p>
-        </div>
-        <Link className="button button-primary" to="/submissions/new">
-          <Plus size={17} />
-          Tạo bộ câu hỏi
-        </Link>
-      </div>
-      <div className="surface academic-filters">
+    <AcademicPage rightAction={
+      <Link className="button button-primary" to="/submissions/new">
+        <Plus size={17} aria-hidden="true" />
+        Tạo bộ câu hỏi
+      </Link>
+    }>
+      <div className="academic-filters">
         <SubjectSelect
           subjects={subjects.data}
           value={subject}
@@ -144,6 +138,7 @@ export function SubmissionsPage() {
                     <Link
                       className="text-button"
                       to={`/submissions/${session.session_id}`}
+                      state={{ backTo: params.size ? `/submissions?${params}` : "/submissions" }}
                     >
                       Xem bộ câu hỏi →
                     </Link>
@@ -174,6 +169,7 @@ export function SubmissionsPage() {
 export function SubmissionDetailPage() {
   const { sessionId } = useParams();
   const id = routeId(sessionId);
+  const backTo = useBackTarget("/submissions");
   const query = useSubmission(id);
   const [confirm, setConfirm] = useState(false);
   const client = useQueryClient();
@@ -182,7 +178,7 @@ export function SubmissionDetailPage() {
     mutationFn: () => deleteSubmission(id!),
     onSuccess: async () => {
       setConfirm(false);
-      navigate("/submissions", { replace: true });
+      navigate(backTo, { replace: true });
       await refreshAcademic(client);
     },
   });
@@ -193,11 +189,7 @@ export function SubmissionDetailPage() {
       </AcademicPage>
     );
   return (
-    <AcademicPage>
-      <Link to="/submissions" className="back-link">
-        <ArrowLeft size={17} />
-        Bộ câu hỏi của tôi
-      </Link>
+    <AcademicPage title="Chi tiết bộ câu hỏi" backTo={backTo}>
       {query.isPending ? (
         <Loading />
       ) : query.error || !query.data ? (
@@ -207,7 +199,7 @@ export function SubmissionDetailPage() {
           <div className="academic-heading">
             <div>
               <p className="eyebrow text-brand">{query.data.subject_name}</p>
-              <h1>{query.data.title || "Bộ câu hỏi của tôi"}</h1>
+              <h2>{query.data.title || "Bộ câu hỏi"}</h2>
               <p className="muted">{query.data.session_code}</p>
             </div>
             <Link className="button button-primary" to={`/practice/${id}`}>
@@ -333,7 +325,10 @@ export function SubmissionEditorPage() {
       </AcademicPage>
     );
   return (
-    <AcademicPage>
+    <AcademicPage
+      title={id ? "Chỉnh sửa bộ câu hỏi" : "Tạo bộ câu hỏi"}
+      backTo={id ? `/submissions/${id}` : "/submissions"}
+    >
       <SubmissionForm key={id || "new"} initial={query.data} id={id} />
     </AcademicPage>
   );
@@ -468,17 +463,6 @@ function SubmissionForm({
   }
   return (
     <>
-      <Link
-        className="back-link"
-        to={id ? `/submissions/${id}` : "/submissions"}
-      >
-        ← Trở về bộ câu hỏi
-      </Link>
-      <div className="academic-heading">
-        <div>
-          <h1>{id ? "Chỉnh sửa bộ câu hỏi" : "Tạo bộ câu hỏi"}</h1>
-        </div>
-      </div>
       {classes.error && (
         <QueryError
           error={classes.error}

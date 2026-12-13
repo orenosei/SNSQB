@@ -498,20 +498,11 @@
     backdrop-filter: blur(12px);
     border-bottom: 1px solid var(--x-border);
   }
-  .x-mobile-bar-start {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-  }
   .x-mobile-avatar-btn {
     padding: 0;
     border: none;
     background: transparent;
     border-radius: var(--x-radius-pill);
-  }
-  .x-mobile-title {
-    font-size: 18px;
-    font-weight: 800;
   }
   .x-mobile-dock {
     position: fixed;

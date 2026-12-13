@@ -68,7 +68,7 @@ export function PracticeCatalogPage() {
 
   return (
     <AcademicPage>
-      <div className="x-bank-toolbar" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+      <div className="x-bank-toolbar">
         <SearchForm
           label="Tìm bộ luyện tập"
           value={draft}
@@ -82,9 +82,9 @@ export function PracticeCatalogPage() {
             });
           }}
         />
-        <div style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 14, fontWeight: 600 }}>
-          <span style={{ color: "var(--x-text-muted)", whiteSpace: "nowrap" }}>Môn học:</span>
-          <div style={{ flex: 1, minWidth: 0 }}>
+        <div className="x-bank-filter">
+          <span>Môn học</span>
+          <div>
             <SelectMenu
               variant="pill"
               ariaLabel="Môn học"
@@ -123,7 +123,7 @@ export function PracticeCatalogPage() {
       )}
 
       {subject && (
-        <section className="x-bank-subjects" style={{ borderBottom: "1px solid var(--x-border)" }}>
+        <section className="x-bank-subjects">
           <div className="x-bank-subjects-head">
             <h2>Chủ đề của môn học</h2>
           </div>
@@ -187,6 +187,7 @@ export function PracticeCatalogPage() {
                     <Link
                       className="x-activity-link"
                       to={`/practice/${item.session_id}`}
+                      state={{ backTo: params.size ? `/practice-catalog?${params}` : "/practice-catalog" }}
                     >
                       Mở bộ &amp; luyện tập{" "}
                       <ArrowRight

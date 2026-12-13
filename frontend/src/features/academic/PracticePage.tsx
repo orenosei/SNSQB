@@ -8,6 +8,7 @@ import { ErrorNotice, Loading } from "../../components/Feedback";
 import { EmptyState, QueryError } from "../../components/SocialFeedback";
 import { errorMessage } from "../../lib/api";
 import { routeId, validId } from "../../lib/cursor";
+import { useBackTarget } from "../../lib/useBackTarget";
 import { AcademicPage, QuestionContent } from "./components";
 import { answerQuestion, practiceKey, requireResult, usePractice } from "./api";
 import type {
@@ -68,8 +69,9 @@ function AnswerFeedback({
 export function PracticePage() {
   const { sessionId } = useParams();
   const id = routeId(sessionId);
+  const backTo = useBackTarget("/question-bank", ["/practice-catalog", "/search"]);
   return (
-    <AcademicPage backTo="/question-bank">
+    <AcademicPage backTo={backTo}>
       {id ? (
         <PracticeSession key={id} id={id} />
       ) : (

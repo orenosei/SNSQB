@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link } from "react-router";
+import { Link, useLocation } from "react-router";
 import { validId } from "../../lib/cursor";
 import type { SearchResultItemDto } from "../social/types";
 import { QuestionContent, StatusBadge } from "../academic/components";
@@ -7,12 +7,13 @@ import { QuestionInsights } from "../academic/QuestionInsights";
 import { DiscussionToggle } from "../posts/DiscussionToggle";
 
 export function AcademicSearchResult({ item }: { item: SearchResultItemDto }) {
+  const { pathname, search } = useLocation();
   const [expanded, setExpanded] = useState(false);
   const [insights, setInsights] = useState(false);
   if (item.type === "QUESTION" && item.question) {
     const question = item.question;
     return (
-      <article className="surface search-post">
+      <article className="x-search-result">
         <div className="question-tags">
           <span>{question.subject_name || "Câu hỏi"}</span>
           <StatusBadge value={question.status} />
@@ -63,7 +64,7 @@ export function AcademicSearchResult({ item }: { item: SearchResultItemDto }) {
   if (item.type === "SESSION" && item.session) {
     const session = item.session;
     return (
-      <article className="surface search-post">
+      <article className="x-search-result">
         <div className="question-tags">
           <span>{session.subject_name || "Bộ câu hỏi"}</span>
           <StatusBadge value={session.status} />
@@ -76,6 +77,7 @@ export function AcademicSearchResult({ item }: { item: SearchResultItemDto }) {
             <Link
               className="text-button"
               to={`/practice/${session.session_id}`}
+              state={{ backTo: pathname + search }}
             >
               Mở bộ & luyện tập →
             </Link>
@@ -86,7 +88,7 @@ export function AcademicSearchResult({ item }: { item: SearchResultItemDto }) {
   }
   if (item.type === "SUBJECT" && item.subject)
     return (
-      <article className="surface search-post">
+      <article className="x-search-result">
         <p className="eyebrow text-brand">
           MÔN HỌC · {item.subject.subject_code}
         </p>

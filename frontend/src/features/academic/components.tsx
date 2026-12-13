@@ -22,10 +22,12 @@ function academicHeaderTitle(pathname: string) {
 }
 
 export function AcademicPage({
+  title,
   backTo,
   rightAction,
   children,
 }: {
+  title?: string;
   backTo?: string;
   rightAction?: ReactNode;
   children: ReactNode;
@@ -54,7 +56,7 @@ export function AcademicPage({
 
   return (
     <div className="academic-page">
-      <StickyHeader title={academicHeaderTitle(pathname)} backTo={backTo} rightAction={rightAction}>
+      <StickyHeader title={title ?? academicHeaderTitle(pathname)} backTo={backTo} rightAction={rightAction}>
         <TabBar
           tabs={tabs}
           activeId={pathname.startsWith("/practice/") ? "practice" : undefined}

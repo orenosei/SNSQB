@@ -9,19 +9,21 @@ import {
   Users,
   Video,
 } from "lucide-react";
-import { Link } from "react-router";
+import { Link, useLocation } from "react-router";
 import { useTheme } from "../../lib/theme";
 import { SearchTypeahead } from "./SearchTypeahead";
 
 export function RightRail() {
   const { isDark, toggleTheme } = useTheme();
+  const { pathname } = useLocation();
+  const communityContext = /^\/(friends|users|me|rewards|badges|cosmetics)(\/|$)/.test(pathname);
 
   return (
     <aside className="x-right-rail" aria-label="Khám phá và tiện ích">
       <div className="x-right-rail-sticky">
         <SearchTypeahead />
 
-        <section className="x-widget-card" aria-label="Không gian học tập">
+        {!communityContext && <section className="x-widget-card" aria-label="Không gian học tập">
           <h2 className="x-widget-title">Học tập nổi bật</h2>
           <Link to="/question-bank" className="x-widget-row">
             <span className="x-widget-icon">
@@ -55,9 +57,9 @@ export function RightRail() {
               <strong>Đóng góp của tôi</strong>
             </div>
           </Link>
-        </section>
+        </section>}
 
-        <section className="x-widget-card" aria-label="Cộng đồng và thành tích">
+        {communityContext && <section className="x-widget-card" aria-label="Cộng đồng và thành tích">
           <h2 className="x-widget-title">Cộng đồng &amp; Thành tích</h2>
           <Link to="/friends" className="x-widget-row">
             <span className="x-widget-icon">
@@ -83,7 +85,7 @@ export function RightRail() {
               <strong>Cửa hàng trang bị</strong>
             </div>
           </Link>
-        </section>
+        </section>}
 
         <div className="x-right-footer">
           <button

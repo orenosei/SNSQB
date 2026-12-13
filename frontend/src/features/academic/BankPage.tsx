@@ -181,6 +181,7 @@ export function BankPage() {
                       <Link
                         className="x-activity-link"
                         to={`/practice/${item.session.session_id}`}
+                        state={{ backTo: params.size ? `/question-bank?${params}` : "/question-bank" }}
                       >
                         Mở bộ &amp; luyện tập <ArrowRight size={15} style={{ display: "inline", verticalAlign: "text-bottom" }} />
                       </Link>

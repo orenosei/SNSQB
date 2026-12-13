@@ -11,7 +11,7 @@ import {
   Trash2,
   Users,
 } from "lucide-react";
-import { Link, useNavigate } from "react-router";
+import { Link, useLocation, useNavigate } from "react-router";
 import { Avatar, imageUrl } from "../../components/Avatar";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { useToast } from "../../components/ui/Toast";
@@ -36,6 +36,7 @@ export function PostCard({
   const me = useProfile();
   const client = useQueryClient();
   const navigate = useNavigate();
+  const { pathname, search, state } = useLocation();
   const toast = useToast();
   const [confirm, setConfirm] = useState(false);
   const [noting, setNoting] = useState(false);
@@ -208,7 +209,12 @@ export function PostCard({
         {validId(id) && (
           <>
             <div className="x-action-bar">
-              <Link className="x-action-btn" to={`/posts/${id}`} aria-label="Bình luận">
+              <Link
+                className="x-action-btn"
+                to={`/posts/${id}`}
+                state={detail ? state : { backTo: pathname + search }}
+                aria-label="Bình luận"
+              >
                 <MessageCircle size={17} />
                 <span>{post.comment_count ?? 0}</span>
               </Link>

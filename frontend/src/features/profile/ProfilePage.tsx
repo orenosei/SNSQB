@@ -116,8 +116,7 @@ export function ProfilePage() {
   return (
     <div className="x-feed-page">
       <StickyHeader
-        title={profile.full_name || "Hồ sơ của bạn"}
-        subtitle={`${valueOrEmpty(profile.total_proposed_questions)} câu hỏi đề xuất · ${valueOrEmpty(profile.gamification_points)} điểm`}
+        title="Hồ sơ của bạn"
         backTo="/"
       />
 
@@ -175,22 +174,6 @@ export function ProfilePage() {
           </p>
 
           {profile.bio && <p className="x-profile-bio">{profile.bio}</p>}
-
-          <div className="x-profile-meta-inline">
-            {profile.email && (
-              <span>
-                <Mail size={15} /> {profile.email}
-              </span>
-            )}
-            <span>
-              <CalendarDays size={15} /> {dateLabel(profile.date_of_birth)}
-            </span>
-            {profile.timezone && (
-              <span>
-                <MapPin size={15} /> {profile.timezone}
-              </span>
-            )}
-          </div>
 
           <div className="x-profile-counts">
             <Link to="/friends">
