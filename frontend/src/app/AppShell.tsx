@@ -87,7 +87,7 @@ function mobileBarTitle(pathname: string) {
   if (pathname.startsWith("/search")) return "Khám phá";
   if (pathname.startsWith("/question-bank")) return "Ngân hàng câu hỏi";
   if (pathname.startsWith("/practice-catalog")) return "Kho luyện tập";
-  if (pathname.startsWith("/practice/")) return "Luyện tập";
+  if (pathname.startsWith("/practice/")) return null;
   if (pathname.startsWith("/submissions")) return "Bộ câu hỏi của tôi";
   if (pathname.startsWith("/videos")) return "Video bài giảng";
   if (pathname.startsWith("/chat")) return "Tin nhắn";
@@ -109,6 +109,7 @@ export function AppShell() {
   const moreRef = useRef<HTMLDivElement>(null);
   const profile = useProfile();
   const { isDark, toggleTheme } = useTheme();
+  const themeLabel = isDark ? "Chuyển sang chế độ sáng" : "Chuyển sang chế độ tối";
   const notifications = useQuery({
     queryKey: ["notifications", "badge"],
     queryFn: () => getNotifications(),
@@ -140,6 +141,7 @@ export function AppShell() {
   }, [client]);
 
   const path = location.pathname;
+  const mobileTitle = mobileBarTitle(path);
   const surfaceRef = useRef<HTMLElement>(null);
   useSurfaceEntrance(surfaceRef, path);
   const isLecturer = profile.data?.role === "LECTURER";
@@ -377,8 +379,8 @@ export function AppShell() {
                         setMoreOpen(false);
                       }}
                     >
-                      {isDark ? <Sun size={18} /> : <Moon size={18} />}
-                      <span>{isDark ? "Chuyển sang Sáng" : "Chế độ Lights Out"}</span>
+                      {isDark ? <Sun size={18} aria-hidden="true" /> : <Moon size={18} aria-hidden="true" />}
+                      <span>{themeLabel}</span>
                     </button>
                     <div className="x-popover-divider" />
                     <button
@@ -446,15 +448,15 @@ export function AppShell() {
                   frame={profile.data?.frame_url}
                 />
               </button>
-              <span className="x-mobile-title">{mobileBarTitle(path)}</span>
+              {mobileTitle && <span className="x-mobile-title">{mobileTitle}</span>}
             </div>
             <button
               type="button"
               className="x-icon-btn"
-              aria-label={isDark ? "Chuyển sang giao diện Sáng" : "Chuyển sang Lights Out"}
+              aria-label={themeLabel}
               onClick={toggleTheme}
             >
-              {isDark ? <Sun size={20} /> : <Moon size={20} />}
+              {isDark ? <Sun size={20} aria-hidden="true" /> : <Moon size={20} aria-hidden="true" />}
             </button>
           </header>
 
@@ -595,11 +597,11 @@ export function AppShell() {
             <div className="x-drawer-footer">
               <button
                 type="button"
-                className="button button-secondary"
+                className="x-icon-btn"
+                aria-label={themeLabel}
                 onClick={toggleTheme}
               >
-                {isDark ? <Sun size={18} /> : <Moon size={18} />}
-                <span>{isDark ? "Giao diện Sáng" : "Chế độ Lights Out"}</span>
+                {isDark ? <Sun size={18} aria-hidden="true" /> : <Moon size={18} aria-hidden="true" />}
               </button>
               <button
                 type="button"

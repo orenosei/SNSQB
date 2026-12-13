@@ -45,7 +45,6 @@ export function DevicesPage() {
   return (
     <SettingsShell
       title="Thiết bị đăng nhập"
-      subtitle="Xem các thiết bị đã đăng nhập và quản lý quyền truy cập"
       rightAction={
         <button
           type="button"
@@ -79,10 +78,7 @@ export function DevicesPage() {
           <QueryError error={query.error} retry={() => void query.refetch()} />
         </div>
       ) : !query.data?.devices?.length ? (
-        <EmptyState
-          title="Chưa có thiết bị hiển thị"
-          description="Danh sách thiết bị do máy chủ cung cấp sẽ xuất hiện tại đây."
-        />
+        <EmptyState title="Chưa có thiết bị đăng nhập" />
       ) : (
         <div className="x-post-list">
           {query.data.devices.map((device, i) => (

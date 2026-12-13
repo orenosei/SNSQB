@@ -1,4 +1,4 @@
-import { test, expect, signIn, openNavigation, profile } from "./fixtures";
+import { chooseOption, test, expect, signIn, openNavigation, profile } from "./fixtures";
 import { installSocialMock, socialState, peer, goTo } from "./social-fixture";
 
 // Entire suite uses isolated in-memory HTTP mocks. No real accounts or backend requests.
@@ -36,7 +36,7 @@ test("creates, edits and deletes an owned post with confirmation and privacy", a
   await page
     .getByLabel("Nội dung bài viết", { exact: true })
     .fill("Ghi chú học tập hôm nay");
-  await page.getByLabel("Quyền riêng tư").selectOption("FRIENDS");
+  await chooseOption(page, "Quyền riêng tư", "Bạn bè");
   const create = page.waitForRequest(
     (request) =>
       request.url().endsWith("/posts") && request.method() === "POST",
@@ -53,13 +53,15 @@ test("creates, edits and deletes an owned post with confirmation and privacy", a
   await page
     .getByLabel("Nội dung bài viết", { exact: true })
     .fill("Ghi chú đã cập nhật");
-  await page.getByLabel("Quyền riêng tư").selectOption("ONLY_ME");
+  await chooseOption(page, "Quyền riêng tư", "Chỉ mình tôi");
   await page.getByRole("button", { name: "Lưu bài viết", exact: true }).click();
   await expect(page).toHaveURL("/posts/100");
   await expect(
     page.getByText("Ghi chú đã cập nhật", { exact: true }),
   ).toBeVisible();
-  await expect(page.locator(".post-meta")).toContainText("Chỉ mình tôi");
+  await expect(
+    page.getByRole("article", { name: /^Bài viết của / }).getByText("Chỉ mình tôi", { exact: true }),
+  ).toBeVisible();
   await page.getByRole("button", { name: "Xóa bài viết", exact: true }).click();
   await page
     .getByRole("dialog")
@@ -73,7 +75,7 @@ test("creates, edits and deletes an owned post with confirmation and privacy", a
     .click();
   await expect(page).toHaveURL("/my-posts");
   await expect(
-    page.getByText("Bạn chưa có bài viết nào.", { exact: false }),
+    page.getByRole("heading", { name: "Chưa có bài viết", exact: true }),
   ).toBeVisible();
   expect(state.posts.has(100)).toBe(false);
 });
@@ -117,7 +119,7 @@ test("uploads a multipart attachment and sends only documented media fields", as
   await expect(page.getByAltText("lecture.png")).toBeVisible();
 });
 
-test("comment, reply, edit and delete use owner rules; reactions toggle with authoritative counts", async ({
+test("comment, reply, edit and delete use owner rules", async ({
   page,
 }) => {
   const state = socialState();
@@ -154,19 +156,6 @@ test("comment, reply, edit and delete use owner rules; reactions toggle with aut
   await expect(
     page.getByText("Đã bổ sung lời giải chi tiết.", { exact: true }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Thích", exact: true }).click();
-  await expect(page.getByRole("button", { name: /^Thích/ })).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
-  await expect(page.getByText("1 cảm xúc", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: /^Yêu thích/ }).click();
-  await expect(
-    page.getByRole("button", { name: /^Yêu thích/ }),
-  ).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByText("1 cảm xúc", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: /^Yêu thích/ }).click();
-  await expect(page.getByText("0 cảm xúc", { exact: true })).toBeVisible();
   await page
     .getByRole("button", { name: "Xóa bình luận", exact: true })
     .first()
@@ -178,6 +167,65 @@ test("comment, reply, edit and delete use owner rules; reactions toggle with aut
   await expect(
     page.getByText("Bình luận đã được xóa.", { exact: true }),
   ).toBeVisible();
+});
+
+test("reactions toggle with authoritative counts from one picker", async ({
+  page,
+  hasTouch,
+}) => {
+  const state = socialState();
+  await installSocialMock(page, state);
+  await signIn(page);
+  await goTo(page, "/posts/10");
+  const trigger = page.getByRole("button", { expanded: false, name: "Cảm xúc", exact: true });
+  const report = page.getByRole("button", { name: "Báo cáo", exact: true });
+  const actionCenters = await Promise.all(
+    [
+      page.getByRole("link", { name: "Bình luận", exact: true }),
+      trigger,
+      page.getByRole("button", { name: "Sao chép liên kết bài viết" }),
+      report,
+    ].map((action) =>
+      action.evaluate((element) => {
+        const { x, width } = element.getBoundingClientRect();
+        return x + width / 2;
+      }),
+    ),
+  );
+  const [commentX, reactionX, shareX, reportX] = actionCenters;
+  expect(shareX - reactionX).toBeCloseTo(reactionX - commentX, 1);
+  expect(reportX - shareX).toBeCloseTo(reactionX - commentX, 1);
+  await expect(report).toHaveText("");
+
+  const options = page.getByRole("group", { name: "Chọn cảm xúc" });
+  await expect(options).toBeHidden();
+  if (hasTouch) await trigger.tap();
+  else await trigger.hover();
+  const like = options.getByRole("button", { name: /^Thích/ });
+  await expect(like).toBeVisible();
+  await expect(options).toHaveText("");
+  if (hasTouch) await like.tap();
+  else await like.click();
+
+  const liked = page.getByRole("button", { name: "Thích", exact: true, expanded: false });
+  await expect(liked.getByText("Thích", { exact: true })).toHaveCount(0);
+  await expect(liked).toHaveAccessibleDescription("Tổng số cảm xúc 1");
+  await liked.click();
+  await expect(like).toHaveAttribute("aria-pressed", "true");
+  const love = options.getByRole("button", { name: /^Yêu thích/ });
+  await love.click();
+
+  const loved = page.getByRole("button", { name: "Yêu thích", exact: true, expanded: false });
+  await expect(loved).toHaveAccessibleDescription("Tổng số cảm xúc 1");
+  await loved.click();
+  await expect(love).toHaveAttribute("aria-pressed", "true");
+  await love.click();
+  await expect(trigger).toHaveAccessibleDescription("Tổng số cảm xúc 0");
+  await report.click();
+  const reportDialog = page.getByRole("dialog", { name: "Báo cáo vi phạm" });
+  await expect(reportDialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(reportDialog).toBeHidden();
 });
 
 test("hides edit/delete for another author and rejects direct edit routes", async ({
@@ -427,7 +475,7 @@ test("feed empty/error, search error and mutation draft preservation are recover
   await signIn(page);
   await goTo(page, "/");
   await expect(
-    page.getByRole("heading", { name: "Kết nối để khám phá thêm" }),
+    page.getByRole("heading", { name: "Bảng tin chưa có hoạt động" }),
   ).toBeVisible();
   await page.route("**/activity-feeds?**", (route) =>
     route.fulfill({ status: 503, json: { code: "ERROR" } }),
@@ -539,13 +587,20 @@ test("does not guess initial reaction type and prevents cross-role friend reques
   await installSocialMock(page, state);
   await signIn(page);
   await goTo(page, "/posts/10");
-  await expect(
-    page.getByText("Bạn đã bày tỏ cảm xúc", { exact: true }),
-  ).toBeVisible();
+  const trigger = page.getByRole("button", { name: "Đã bày tỏ", exact: true });
+  await expect(trigger).toHaveAccessibleDescription("Tổng số cảm xúc 1");
+  await trigger.press("Enter");
+  await expect(trigger).toHaveAttribute("aria-expanded", "true");
+  const options = page.getByRole("group", { name: "Chọn cảm xúc" });
   for (const label of ["Thích", "Yêu thích", "Wow"])
     await expect(
-      page.getByRole("button", { name: label, exact: true }),
+      options.getByRole("button", { name: label, exact: true }),
     ).toHaveAttribute("aria-pressed", "false");
+  await page.keyboard.press("Tab");
+  await expect(options.getByRole("button", { name: "Thích", exact: true })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(options).toBeHidden();
+  await expect(trigger).toBeFocused();
   await page.route("**/api/v1/users/202", (route) =>
     route.fulfill({
       json: { code: "1000", data: { ...peer, role: "LECTURER" } },

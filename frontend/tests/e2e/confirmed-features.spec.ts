@@ -1,4 +1,37 @@
-import { test, expect, ok, openNavigation, signIn } from "./fixtures";
+import { chooseOption, test, expect, ok, openNavigation, signIn } from "./fixtures";
+import { goTo } from "./social-fixture";
+
+test("only the selected link tab is highlighted in rewards, cosmetics and badges", async ({ page }) => {
+  await page.route("**/api/v1/games/**", (route) => route.fulfill({ json: ok({}) }));
+  await page.route("**/api/v1/cosmetics/**", (route) => route.fulfill({ json: ok({}) }));
+  await page.route("**/api/v1/badges**", (route) => route.fulfill({ json: ok([]) }));
+  await page.route("**/api/v1/subjects", (route) => route.fulfill({ json: ok([]) }));
+  await signIn(page);
+
+  const tabs = page.getByRole("tablist", { name: "Các mục trên trang" });
+  const highlighted = tabs.locator(".x-tab-indicator:visible");
+  for (const [path, defaultTab, nextTab] of [
+    ["/rewards", "Điểm danh", "Xếp hạng"],
+    ["/cosmetics", "Cửa hàng", "Kho của tôi"],
+    ["/badges", "Danh mục", "Huy hiệu của tôi"],
+  ]) {
+    await goTo(page, path);
+    const initial = tabs.getByRole("link", { name: defaultTab, exact: true });
+    const next = tabs.getByRole("link", { name: nextTab, exact: true });
+    await expect(highlighted).toHaveCount(1);
+    await expect(initial).toHaveAttribute("aria-current", "page");
+    await expect(initial.locator(".x-tab-indicator")).toBeVisible();
+
+    await next.click();
+    await expect(highlighted).toHaveCount(1);
+    await expect(next).toHaveAttribute("aria-current", "page");
+    await expect(next.locator(".x-tab-indicator")).toBeVisible();
+    await expect(initial).not.toHaveAttribute("aria-current", "page");
+    await page.goBack();
+    await expect(initial).toHaveAttribute("aria-current", "page");
+    await expect(highlighted).toHaveCount(1);
+  }
+});
 
 test("checks in and submits a prediction for an eligible class", async ({
   page,
@@ -26,7 +59,8 @@ test("checks in and submits a prediction for an eligible class", async ({
           {
             course_class_id: 9,
             class_code: "9001",
-            subject_name: "Lập trình",
+            subject_name: "Công nghệ Web và dịch vụ trực tuyến",
+            semester: "20261",
             already_predicted: predicted,
             predicted_count: predicted ? 5 : null,
           },
@@ -56,15 +90,27 @@ test("checks in and submits a prediction for an eligible class", async ({
     });
   });
   await signIn(page);
-  await openNavigation(page);
-  await page.getByRole("link", { name: "Hoạt động & thành tích" }).click();
+  await goTo(page, "/rewards");
   await page.getByRole("button", { name: "Điểm danh", exact: true }).click();
   await expect(page.getByText("Đã nhận 5 xu.")).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Đã điểm danh hôm nay" }),
   ).toBeDisabled();
   await page.getByRole("link", { name: "Dự đoán", exact: true }).click();
-  await page.getByLabel("Lớp học phần").selectOption("9");
+  const classPicker = page.getByRole("combobox", { name: "Lớp học phần" });
+  await classPicker.click();
+  const listbox = page.getByRole("listbox", { name: "Lớp học phần" });
+  await expect(listbox).toBeVisible();
+  const fitsViewport = await listbox.evaluate((element) => {
+    const bounds = element.getBoundingClientRect();
+    return bounds.left >= 0 && bounds.right <= document.documentElement.clientWidth &&
+      bounds.top >= 0 && bounds.bottom <= document.documentElement.clientHeight &&
+      element.scrollWidth <= element.clientWidth;
+  });
+  expect(fitsViewport).toBe(true);
+  await classPicker.press("ArrowDown");
+  await classPicker.press("Enter");
+  await expect(classPicker).toHaveText("9001 · Công nghệ Web và dịch vụ trực tuyến · 20261");
   await page.getByLabel("Số người dự đoán").fill("5");
   await page.getByRole("button", { name: "Gửi dự đoán" }).click();
   await expect(page.getByText("Đã dự đoán 5 người.")).toBeVisible();
@@ -110,16 +156,14 @@ test("views personal badge details and loads the ranking", async ({ page }) => {
   );
   await signIn(page);
   await page
-    .locator(".stats-card")
-    .getByRole("link", { name: "Huy hiệu" })
+    .getByRole("region", { name: "Hồ sơ cá nhân" })
+    .getByRole("link", { name: /huy hiệu/i })
     .click();
   await page.getByRole("link", { name: badge.name }).click();
   await expect(page.getByText("12 người đã nhận")).toBeVisible();
-  await openNavigation(page);
-  await page.getByRole("link", { name: "Hoạt động & thành tích" }).click();
-  await page.getByRole("link", { name: "Xếp hạng" }).click();
+  await goTo(page, "/rewards?tab=leaderboard");
   await expect(page.getByRole("link", { name: "Hạng học kỳ" })).toBeVisible();
-  await page.getByLabel("Phạm vi xếp hạng").selectOption("7");
+  await chooseOption(page, "Phạm vi xếp hạng", "Giải tích");
   await expect(page.getByRole("link", { name: "Hạng theo môn" })).toBeVisible();
 });
 
@@ -203,9 +247,8 @@ test("filters the practice catalog and preserves the filter when loading more", 
     },
   );
   await signIn(page);
-  await openNavigation(page);
-  await page.getByRole("link", { name: "Kho luyện tập" }).click();
-  await page.getByRole("combobox", { name: "Môn học", exact: true }).selectOption("7");
+  await goTo(page, "/practice-catalog");
+  await chooseOption(page, "Môn học", /Giải tích/);
   await expect(page.getByText("Tích phân")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Bộ cơ bản" })).toBeVisible();
   await page.getByRole("button", { name: "Xem thêm" }).click();

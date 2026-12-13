@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Star } from "lucide-react";
 import { ErrorNotice, Loading } from "../../components/Feedback";
 import { LoadMore, QueryError } from "../../components/SocialFeedback";
+import { SelectMenu } from "../../components/ui/SelectMenu";
 import { api, type ApiEnvelope, errorMessage, unwrap } from "../../lib/api";
 import { formatTime, validId } from "../../lib/cursor";
 import { useProfile } from "../profile/api";
@@ -116,18 +117,16 @@ export function QuestionInsights({
         >
           <label>
             Mức đánh giá
-            <select
-              aria-label="Mức đánh giá câu hỏi"
+            <SelectMenu
+              ariaLabel="Mức đánh giá câu hỏi"
               value={rating}
-              onChange={(event) => setRating(event.target.value)}
+              onChange={setRating}
               disabled={mutation.isPending}
-            >
-              {[0, 1, 2, 3, 4].map((value) => (
-                <option value={value} key={value}>
-                  {value} / 4
-                </option>
-              ))}
-            </select>
+              options={[0, 1, 2, 3, 4].map((value) => ({
+                value: String(value),
+                label: `${value} / 4`,
+              }))}
+            />
           </label>
           <label className="check-label">
             <input

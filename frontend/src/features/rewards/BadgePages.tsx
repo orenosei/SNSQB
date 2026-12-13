@@ -82,10 +82,7 @@ function BadgeList({ path }: { path: string }) {
       ))}
     </div>
   ) : (
-    <EmptyState
-      title="Chưa có huy hiệu"
-      description="Các huy hiệu hiển thị sẽ xuất hiện tại đây."
-    />
+    <EmptyState title="Chưa có huy hiệu" />
   );
 }
 

@@ -116,10 +116,7 @@ function ManageTopics({ subjectId }: { subjectId: number }) {
       {save.isError && <ErrorNotice message={errorMessage(save.error)} />}
       {save.isSuccess && <p role="status">Đã lưu chủ đề.</p>}
       {!topics.data?.length ? (
-        <EmptyState
-          title="Chưa có chủ đề"
-          description="Tạo chủ đề đầu tiên cho môn học này ở biểu mẫu phía trên."
-        />
+        <EmptyState title="Chưa có chủ đề" />
       ) : (
         <div className="rewards-grid">
           {topics.data.map((topic) => (

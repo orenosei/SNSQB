@@ -433,11 +433,6 @@ h1, h2 {
   background: var(--surface);
 }
 
-.question-map button {
-  min-width: 44px;
-  min-height: 44px;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .workspace-modal[open],
   .workspace-modal[open]::backdrop {

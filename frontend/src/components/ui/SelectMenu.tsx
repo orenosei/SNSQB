@@ -1,4 +1,5 @@
 import {
+  useCallback,
   useEffect,
   useId,
   useRef,
@@ -22,6 +23,7 @@ export function SelectMenu({
   placeholder = "Chọn…",
   ariaLabel,
   disabled = false,
+  required = false,
   variant = "default",
 }: {
   id?: string;
@@ -31,6 +33,7 @@ export function SelectMenu({
   placeholder?: string;
   ariaLabel?: string;
   disabled?: boolean;
+  required?: boolean;
   variant?: "default" | "pill";
 }) {
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -42,37 +45,42 @@ export function SelectMenu({
     top: number;
     left: number;
     width: number;
+    maxHeight: number;
     above: boolean;
-  }>({ top: 0, left: 0, width: 180, above: false });
+  }>({ top: 0, left: 0, width: 0, maxHeight: 0, above: false });
 
   const selected = options.find((opt) => opt.value === value);
 
-  function updatePosition() {
+  const updatePosition = useCallback(() => {
     const rect = triggerRef.current?.getBoundingClientRect();
     if (!rect) return;
-    const estHeight = Math.min(280, options.length * 42 + 12);
-    const above =
-      rect.bottom + estHeight + 12 > window.innerHeight && rect.top > estHeight;
-    const width = Math.max(rect.width, 168);
+    const viewportWidth = document.documentElement.clientWidth;
+    const viewportHeight = document.documentElement.clientHeight;
+    const targetHeight = Math.min(280, viewportHeight / 2, options.length * 42 + 10);
+    const spaceBelow = viewportHeight - rect.bottom - 18;
+    const spaceAbove = rect.top - 18;
+    const above = spaceBelow < targetHeight && spaceAbove > spaceBelow;
+    const maxHeight = Math.max(0, Math.min(280, viewportHeight / 2, above ? spaceAbove : spaceBelow));
+    const width = Math.min(Math.max(rect.width, 168), viewportWidth - 24);
     const left = Math.max(
       12,
-      Math.min(rect.left, window.innerWidth - width - 12),
+      Math.min(rect.left, viewportWidth - width - 12),
     );
     const top = above ? rect.top - 6 : rect.bottom + 6;
-    setCoords({ top, left, width, above });
-  }
+    setCoords({ top, left, width, maxHeight, above });
+  }, [options.length]);
 
   function openMenu() {
-    if (disabled) return;
+    if (disabled || !options.length) return;
     updatePosition();
     const idx = options.findIndex((o) => o.value === value && !o.disabled);
-    setActiveIndex(idx >= 0 ? idx : 0);
+    setActiveIndex(idx >= 0 ? idx : options.findIndex((option) => !option.disabled));
     setOpen(true);
   }
 
   useEffect(() => {
     if (!open) return;
-    const onPointerDown = (event: MouseEvent) => {
+    const onPointerDown = (event: PointerEvent) => {
       const target = event.target as Node;
       if (
         !triggerRef.current?.contains(target) &&
@@ -83,25 +91,42 @@ export function SelectMenu({
     };
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
       if (event.key === "Escape") {
+        event.preventDefault();
         event.stopPropagation();
         setOpen(false);
         triggerRef.current?.focus();
       }
     };
-    const onScroll = () => updatePosition();
-    document.addEventListener("mousedown", onPointerDown);
+    updatePosition();
+    document.addEventListener("pointerdown", onPointerDown);
     document.addEventListener("keydown", onKeyDown, true);
-    window.addEventListener("scroll", onScroll, { passive: true, capture: true });
+    window.addEventListener("scroll", updatePosition, { passive: true, capture: true });
+    window.addEventListener("resize", updatePosition);
     return () => {
-      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("pointerdown", onPointerDown);
       document.removeEventListener("keydown", onKeyDown, true);
-      window.removeEventListener("scroll", onScroll, true);
+      window.removeEventListener("scroll", updatePosition, true);
+      window.removeEventListener("resize", updatePosition);
     };
-  }, [open]);
+  }, [open, updatePosition]);
+
+  useEffect(() => {
+    if (!open || activeIndex < 0) return;
+    const menu = menuRef.current;
+    const option = menu?.children[activeIndex];
+    if (menu && option) {
+      const bounds = menu.getBoundingClientRect();
+      const item = option.getBoundingClientRect();
+      if (item.bottom > bounds.bottom) menu.scrollTop += item.bottom - bounds.bottom;
+      else if (item.top < bounds.top) menu.scrollTop -= bounds.top - item.top;
+    }
+  }, [open, activeIndex]);
 
   function handleTriggerKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
     if (disabled) return;
-    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+    if (event.key === "Tab") {
+      setOpen(false);
+    } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
       if (!open) {
         openMenu();
@@ -109,7 +134,7 @@ export function SelectMenu({
       }
       const step = event.key === "ArrowDown" ? 1 : -1;
       setActiveIndex((prev) => {
-        let next = prev;
+        let next = prev < 0 && step === -1 ? 0 : prev;
         for (let i = 0; i < options.length; i++) {
           next = (next + step + options.length) % options.length;
           if (!options[next]?.disabled) return next;
@@ -139,6 +164,8 @@ export function SelectMenu({
         role="combobox"
         aria-label={ariaLabel}
         aria-expanded={open}
+        aria-required={required || undefined}
+        aria-activedescendant={open && options[activeIndex] ? `${listboxId}-${activeIndex}` : undefined}
         aria-controls={open ? listboxId : undefined}
         aria-haspopup="listbox"
         disabled={disabled}
@@ -168,7 +195,8 @@ export function SelectMenu({
             style={{
               top: coords.top,
               left: coords.left,
-              minWidth: coords.width,
+              width: coords.width,
+              maxHeight: coords.maxHeight,
             }}
           >
             {options.map((opt, idx) => {
@@ -177,8 +205,10 @@ export function SelectMenu({
               return (
                 <button
                   key={`${opt.value}-${idx}`}
+                  id={`${listboxId}-${idx}`}
                   type="button"
                   role="option"
+                  tabIndex={-1}
                   aria-selected={isSelected}
                   disabled={opt.disabled}
                   className={`x-select-option ${isSelected ? "x-select-option-selected" : ""} ${isActive ? "x-select-option-active" : ""}`}

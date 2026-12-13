@@ -30,7 +30,6 @@ export function ClassesPage() {
     <div className="x-feed-page">
       <StickyHeader
         title="Lớp học phần"
-        subtitle="Quản lý lớp phụ trách và ghi danh sinh viên"
         rightAction={
           <button
             type="button"
@@ -74,11 +73,6 @@ export function ClassesPage() {
       ) : !classes.length ? (
         <EmptyState
           title={filter ? "Không tìm thấy lớp phù hợp" : "Chưa có lớp học phần"}
-          description={
-            filter
-              ? "Thử từ khóa khác hoặc xóa bộ lọc."
-              : "Tạo lớp học phần để bắt đầu ghi danh sinh viên."
-          }
           action={
             filter ? (
               <button
@@ -264,7 +258,7 @@ function ClassDetail({ id }: { id: number }) {
                   }
                   description={
                     filter
-                      ? "Thử từ khóa khác."
+                      ? undefined
                       : "Thêm sinh viên bằng danh sách mã số sinh viên."
                   }
                 />

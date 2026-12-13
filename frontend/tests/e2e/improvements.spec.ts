@@ -1,4 +1,4 @@
-import { test, expect, signIn, ok, profile, openNavigation } from "./fixtures";
+import { chooseOption, test, expect, signIn, ok, profile, openNavigation } from "./fixtures";
 import { goTo, socialState, installSocialMock } from "./social-fixture";
 import { academicState, installAcademicMock } from "./academic-fixture";
 import type { Page } from "@playwright/test";
@@ -130,7 +130,7 @@ test("report dialog contains keyboard focus, restores it, and submits contract e
   await expect(dialog).not.toBeVisible();
   await expect(trigger).toBeFocused();
   await trigger.click();
-  await dialog.getByLabel("Lý do").selectOption("HATE_STATEMENT");
+  await chooseOption(dialog, "Lý do", "Phát ngôn thù ghét");
   await dialog
     .getByRole("button", { name: "Gửi báo cáo", exact: true })
     .click();
@@ -277,7 +277,7 @@ test("lecturer creates a class, reads its roster and sees partial enrollment res
     .click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Mã lớp học phần").fill("171200");
-  await dialog.getByLabel("Môn học", { exact: true }).selectOption("10");
+  await chooseOption(dialog, "Môn học", "IT3070 · Hệ điều hành");
   await dialog.getByRole("button", { name: "Tạo lớp", exact: true }).click();
   await expect(page).toHaveURL("/lecturer/course-classes/120");
   await expect(
@@ -393,6 +393,9 @@ test("profile image uploads use the right purpose and apply only when the profil
   });
   await signIn(page);
   await goTo(page, "/settings/profile");
+  await expect(
+    page.getByText("Ảnh sẽ được áp dụng khi bạn lưu thay đổi hồ sơ.", { exact: true }),
+  ).toHaveCount(1);
   await page
     .getByLabel("Tải ảnh đại diện", { exact: true })
     .setInputFiles({
@@ -531,23 +534,23 @@ test("feed shows new count and safely opens session activities", async ({
   await goTo(page, "/");
   await expect(
     page.getByRole("button", {
-      name: "2 hoạt động mới · Cập nhật bảng tin",
+      name: "Xem 2 hoạt động mới",
       exact: true,
     }),
   ).toBeVisible();
   await expect(
     page.getByRole("link", { name: "Khám phá bộ câu hỏi →", exact: true }),
   ).toHaveAttribute("href", "/practice/70");
-  await page.getByRole("button", { name: "Video", exact: true }).click();
-  await expect(
-    page.getByText("Đang lọc trong các hoạt động đã tải.", { exact: false }),
-  ).toBeVisible();
+  await page.getByRole("tab", { name: "Video", exact: true }).click();
   await expect(
     page.getByRole("heading", {
       name: "Chưa có hoạt động phù hợp trong phần đã tải",
       exact: true,
     }),
   ).toBeVisible();
+  await expect(
+    page.getByText("Đang lọc trong các hoạt động đã tải.", { exact: false }),
+  ).toHaveCount(0);
 });
 
 test("chat keeps drafts per conversation and supports mobile list-to-thread navigation", async ({

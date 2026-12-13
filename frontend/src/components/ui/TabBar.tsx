@@ -1,4 +1,4 @@
-import { NavLink } from "react-router";
+import { Link, NavLink } from "react-router";
 
 export interface TabItem {
   id: string;
@@ -22,7 +22,32 @@ export function TabBar({
   return (
     <nav className="x-tabs" aria-label={ariaLabel} role="tablist">
       {tabs.map((tab) => {
+        const isActive = activeId === tab.id;
+        const className = `x-tab ${isActive ? "x-tab-active" : ""}`;
+        const content = (
+          <span className="x-tab-inner">
+            <span>{tab.label}</span>
+            {tab.badge !== undefined && tab.badge !== 0 && (
+              <span className="x-tab-badge">{tab.badge}</span>
+            )}
+            <span className="x-tab-indicator" aria-hidden="true" />
+          </span>
+        );
+
         if (tab.to) {
+          if (activeId !== undefined) {
+            return (
+              <Link
+                key={tab.id}
+                to={tab.to}
+                aria-current={isActive ? "page" : undefined}
+                className={className}
+              >
+                {content}
+              </Link>
+            );
+          }
+
           return (
             <NavLink
               key={tab.id}
@@ -32,34 +57,21 @@ export function TabBar({
                 `x-tab ${isActive ? "x-tab-active" : ""}`
               }
             >
-              <span className="x-tab-inner">
-                <span>{tab.label}</span>
-                {tab.badge !== undefined && tab.badge !== 0 && (
-                  <span className="x-tab-badge">{tab.badge}</span>
-                )}
-                <span className="x-tab-indicator" aria-hidden="true" />
-              </span>
+              {content}
             </NavLink>
           );
         }
 
-        const isActive = activeId === tab.id;
         return (
           <button
             key={tab.id}
             type="button"
             role="tab"
             aria-selected={isActive}
-            className={`x-tab ${isActive ? "x-tab-active" : ""}`}
+            className={className}
             onClick={() => onChange?.(tab.id)}
           >
-            <span className="x-tab-inner">
-              <span>{tab.label}</span>
-              {tab.badge !== undefined && tab.badge !== 0 && (
-                <span className="x-tab-badge">{tab.badge}</span>
-              )}
-              <span className="x-tab-indicator" aria-hidden="true" />
-            </span>
+            {content}
           </button>
         );
       })}

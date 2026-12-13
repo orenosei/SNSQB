@@ -100,10 +100,7 @@ function ProfileForm({ profile }: { profile: Profile }) {
   }
 
   return (
-    <SettingsShell
-      title="Chỉnh sửa hồ sơ"
-      subtitle="Một vài thông tin để mọi người hiểu bạn hơn"
-    >
+    <SettingsShell title="Chỉnh sửa hồ sơ">
       <form
         className="x-settings-panel"
         onSubmit={submit}
@@ -190,8 +187,8 @@ function ProfileForm({ profile }: { profile: Profile }) {
             <h2 style={{ fontSize: 16, fontWeight: 800, margin: "8px 0 4px" }}>
               Ảnh hồ sơ
             </h2>
-            <p className="x-post-meta">
-              Chọn ảnh từ thiết bị hoặc sử dụng đường dẫn ảnh có sẵn.
+            <p className="field-hint">
+              Ảnh sẽ được áp dụng khi bạn lưu thay đổi hồ sơ.
             </p>
           </div>
 

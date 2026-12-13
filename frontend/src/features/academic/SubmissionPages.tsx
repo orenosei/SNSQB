@@ -9,6 +9,7 @@ import {
   LoadMore,
   QueryError,
 } from "../../components/SocialFeedback";
+import { SelectMenu } from "../../components/ui/SelectMenu";
 import { errorMessage } from "../../lib/api";
 import { formatTime, routeId, validId } from "../../lib/cursor";
 import type {
@@ -90,21 +91,22 @@ export function SubmissionsPage() {
         />
         <label className="academic-select">
           Trạng thái
-          <select
-            aria-label="Trạng thái"
+          <SelectMenu
+            ariaLabel="Trạng thái"
             value={status}
-            onChange={(event) =>
+            onChange={(value) =>
               setParams({
                 ...(subject ? { subject } : {}),
-                ...(event.target.value ? { status: event.target.value } : {}),
+                ...(value ? { status: value } : {}),
               })
             }
-          >
-            <option value="">Tất cả trạng thái</option>
-            <option value="PENDING">Chờ duyệt</option>
-            <option value="REVIEWING">Đang duyệt</option>
-            <option value="RESOLVED">Đã xử lý</option>
-          </select>
+            options={[
+              { value: "", label: "Tất cả trạng thái" },
+              { value: "PENDING", label: "Chờ duyệt" },
+              { value: "REVIEWING", label: "Đang duyệt" },
+              { value: "RESOLVED", label: "Đã xử lý" },
+            ]}
+          />
         </label>
       </div>
       {subjects.error && (
@@ -118,10 +120,7 @@ export function SubmissionsPage() {
       ) : (
         <>
           {!items.length && !query.isError && (
-            <EmptyState
-              title="Ý tưởng mới đang chờ bạn"
-              description="Bạn chưa có bộ câu hỏi phù hợp với bộ lọc. Tạo một bộ để bắt đầu đóng góp nhé."
-            />
+            <EmptyState title="Chưa có bộ câu hỏi phù hợp" />
           )}
           <div className="bank-grid">
             {items.map((session, index) => (
@@ -167,8 +166,7 @@ export function SubmissionsPage() {
         </>
       )}
       <p className="academic-help">
-        Chỉ bộ câu hỏi đang chờ duyệt mới được chỉnh sửa hoặc xóa. Trạng thái
-        lọc do máy chủ quyết định.
+        Chỉ bộ câu hỏi đang chờ duyệt mới được chỉnh sửa hoặc xóa.
       </p>
     </AcademicPage>
   );
@@ -479,7 +477,6 @@ function SubmissionForm({
       <div className="academic-heading">
         <div>
           <h1>{id ? "Chỉnh sửa bộ câu hỏi" : "Tạo bộ câu hỏi"}</h1>
-          <p className="muted">Biên soạn rõ ràng, chia sẻ có trách nhiệm.</p>
         </div>
       </div>
       {classes.error && (
@@ -517,40 +514,33 @@ function SubmissionForm({
           </div>
           <label className="academic-select">
             <span>Lớp học phần</span>
-            <select
-              aria-label="Lớp học phần"
+            <SelectMenu
+              ariaLabel="Lớp học phần"
               required={!id || !!initial?.course_class_id}
               value={courseClass}
               disabled={classes.isPending || classes.isError}
-              onChange={(event) => setCourseClass(event.target.value)}
-            >
-              <option value="">
-                {id && !initial?.course_class_id
-                  ? "Giữ nguyên lớp hiện tại"
-                  : "Chọn lớp học phần"}
-              </option>
-              {choices
-                .filter((item) => validId(item.course_class_id))
-                .map((item) => (
-                  <option
-                    key={item.course_class_id}
-                    value={item.course_class_id}
-                    disabled={
+              onChange={setCourseClass}
+              options={[
+                {
+                  value: "",
+                  label: id && !initial?.course_class_id
+                    ? "Giữ nguyên lớp hiện tại"
+                    : "Chọn lớp học phần",
+                },
+                ...choices.filter((item) => validId(item.course_class_id)).map((item) => ({
+                  value: String(item.course_class_id),
+                  label: [
+                    item.class_code || `Lớp ${item.course_class_id}`,
+                    item.subject_code || item.subject_name || "Chưa có tên môn",
+                    item.semester_name || "Chưa rõ học kỳ",
+                    item.can_propose !== true ? "Không thể gửi đề xuất mới" : undefined,
+                  ].filter(Boolean).join(" · "),
+                  disabled:
                       item.can_propose !== true &&
-                      item.course_class_id !== initial?.course_class_id
-                    }
-                  >
-                    {item.class_code || `Lớp ${item.course_class_id}`} ·{" "}
-                    {item.subject_code ||
-                      item.subject_name ||
-                      "Chưa có tên môn"}{" "}
-                    · {item.semester_name || "Chưa rõ học kỳ"}
-                    {item.can_propose !== true
-                      ? " · Không thể gửi đề xuất mới"
-                      : ""}
-                  </option>
-                ))}
-            </select>
+                      item.course_class_id !== initial?.course_class_id,
+                })),
+              ]}
+            />
           </label>
           <div className="field">
             <label htmlFor="session-description">Mô tả bộ câu hỏi</label>

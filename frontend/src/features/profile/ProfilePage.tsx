@@ -50,7 +50,6 @@ function MyProfilePosts() {
       {posts.length === 0 && !query.isError && (
         <EmptyState
           title="Chưa có bài viết"
-          description="Chia sẻ điều vừa học cùng mọi người trên bảng tin."
           action={
             <Link to="/posts/new" className="button button-primary">
               Viết bài đầu tiên
@@ -175,10 +174,7 @@ export function ProfilePage() {
             {profile.class_name ? ` · ${profile.class_name}` : ""}
           </p>
 
-          <p className="x-profile-bio">
-            {profile.bio ||
-              "Một vài dòng giới thiệu sẽ giúp mọi người hiểu bạn hơn. Bắt đầu bằng điều bạn yêu thích nhé!"}
-          </p>
+          {profile.bio && <p className="x-profile-bio">{profile.bio}</p>}
 
           <div className="x-profile-meta-inline">
             {profile.email && (

@@ -9,6 +9,7 @@ import {
   LoadMore,
   QueryError,
 } from "../../components/SocialFeedback";
+import { SelectMenu } from "../../components/ui/SelectMenu";
 import { errorMessage } from "../../lib/api";
 import { routeId, validId } from "../../lib/cursor";
 import {
@@ -46,9 +47,6 @@ export function ReviewListPage() {
       <div className="academic-heading">
         <div>
           <h1>Duyệt câu hỏi</h1>
-          <p className="muted">
-            Góp ý để mỗi câu hỏi trở nên chính xác và hữu ích hơn.
-          </p>
         </div>
         <span className="welcome-icon">
           <ClipboardCheck size={26} />
@@ -57,17 +55,18 @@ export function ReviewListPage() {
       <div className="surface academic-filters">
         <label>
           Lớp học phần
-          <select
+          <SelectMenu
+            ariaLabel="Lớp học phần"
             value={courseClass}
-            onChange={(event) => setCourseClass(event.target.value)}
-          >
-            <option value="">Tất cả lớp được phân công</option>
-            {classes.data?.map((item) => (
-              <option key={item.course_class_id} value={item.course_class_id}>
-                {item.class_code} · {item.subject_name}
-              </option>
-            ))}
-          </select>
+            onChange={setCourseClass}
+            options={[
+              { value: "", label: "Tất cả lớp được phân công" },
+              ...(classes.data ?? []).map((item) => ({
+                value: String(item.course_class_id),
+                label: `${item.class_code} · ${item.subject_name}`,
+              })),
+            ]}
+          />
         </label>
       </div>
       {classes.error && (
@@ -81,10 +80,7 @@ export function ReviewListPage() {
       ) : (
         <>
           {!sessions.length && !query.error && (
-            <EmptyState
-              title="Chưa có phiên chờ duyệt"
-              description="Các phiên phù hợp sẽ xuất hiện tại đây khi sinh viên gửi đề xuất."
-            />
+            <EmptyState title="Chưa có phiên chờ duyệt" />
           )}
           <div className="bank-grid">
             {sessions.map((session, index) => (
@@ -617,29 +613,25 @@ function LecturerQuestionEditor({
       {subjectId && (
         <label>
           Chủ đề câu hỏi
-          <select
+          <SelectMenu
+            ariaLabel="Chủ đề câu hỏi"
             value={topic}
             disabled={topics.isPending || topics.isError || mutation.isPending}
-            onChange={(event) => setTopic(event.target.value)}
-          >
-            <option value="">Chưa phân loại</option>
-            {question.topic_id &&
-              !topics.data?.some(
-                (item) =>
-                  item.id === question.topic_id && item.active !== false,
-              ) && (
-                <option value={question.topic_id}>
-                  {question.topic_name || "Chủ đề hiện tại"}
-                </option>
-              )}
-            {topics.data
-              ?.filter((item) => item.active !== false)
-              .map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.name}
-                </option>
-              ))}
-          </select>
+            onChange={setTopic}
+            options={[
+              { value: "", label: "Chưa phân loại" },
+              ...(question.topic_id &&
+              !topics.data?.some((item) => item.id === question.topic_id && item.active !== false)
+                ? [{
+                    value: String(question.topic_id),
+                    label: question.topic_name || "Chủ đề hiện tại",
+                  }]
+                : []),
+              ...(topics.data ?? [])
+                .filter((item) => item.active !== false)
+                .map((item) => ({ value: String(item.id), label: item.name })),
+            ]}
+          />
         </label>
       )}
       {topics.isError && (

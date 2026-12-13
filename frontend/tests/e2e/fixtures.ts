@@ -1,4 +1,4 @@
-import { test as base, expect, type Page } from "@playwright/test";
+import { test as base, expect, type Locator, type Page } from "@playwright/test";
 
 export const profile = {
   user_id: 101,
@@ -105,4 +105,17 @@ export async function openNavigation(page: Page) {
     ).toBeVisible();
   }
 }
+
+export async function chooseOption(
+  scope: Page | Locator,
+  label: string,
+  option: string | RegExp,
+) {
+  await scope.getByRole("combobox", { name: label, exact: true }).click();
+  await scope
+    .getByRole("listbox", { name: label, exact: true })
+    .getByRole("option", { name: option, exact: true })
+    .click();
+}
+
 export { expect };

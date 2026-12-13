@@ -33,9 +33,6 @@ export function LecturerNoteEditor({
       pending={save.isPending}
       onClose={onClose}
     >
-      <p className="muted">
-        Góp ý của giảng viên giúp cộng đồng hiểu rõ nội dung hơn.
-      </p>
       <form className="workspace-form" onSubmit={submit}>
         <fieldset disabled={save.isPending}>
           <label className="field">

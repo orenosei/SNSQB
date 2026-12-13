@@ -74,10 +74,7 @@ function PushSettingsForm({ initial }: { initial: PushSettings }) {
   }
 
   return (
-    <SettingsShell
-      title="Cài đặt thông báo"
-      subtitle="Quản lý thông báo đẩy, âm thanh và khung giờ yên tĩnh"
-    >
+    <SettingsShell title="Cài đặt thông báo">
       <div className="x-settings-panel">
         <form onSubmit={submit}>
           <fieldset

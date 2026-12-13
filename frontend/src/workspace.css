@@ -509,31 +509,11 @@ input[type="radio"] {
   color: var(--text-secondary);
   background: var(--surface-quiet);
 }
-.practice-question,
 .question-detail {
   padding: 28px;
 }
-.question-content,
-.practice-instruction {
+.question-content {
   font-size: 1rem;
-}
-.practice-choice {
-  border-radius: 8px;
-  min-height: 60px;
-  font-size: 1rem;
-}
-.choice-selected {
-  background: var(--brand-wash);
-  border-color: var(--brand-primary);
-}
-.question-map {
-  align-self: start;
-  position: sticky;
-  top: 100px;
-}
-.question-map button {
-  min-width: 40px;
-  min-height: 40px;
 }
 .academic-form .form-actions {
   position: sticky;
@@ -1037,7 +1017,6 @@ input[type="radio"] {
   .post-card,
   .post-composer,
   .question-draft-card,
-  .practice-question,
   .question-detail {
     padding: 18px;
   }
@@ -1054,9 +1033,6 @@ input[type="radio"] {
   }
   .navigation-modal {
     width: min(340px, 92vw);
-  }
-  .question-map {
-    position: static;
   }
   .academic-form .form-actions {
     bottom: 8px;
@@ -1225,7 +1201,6 @@ input[type="radio"] {
   border: 1px solid #ffffff30;
   border-radius: 8px;
 }
-.search-form > svg,
 .subject-card > svg {
   color: var(--brand-primary);
 }
@@ -1233,8 +1208,7 @@ input[type="radio"] {
 .collection-footer,
 .question-tags,
 .academic-help,
-.field-hint,
-.question-map > p {
+.field-hint {
   font-size: 0.8125rem;
 }
 .collection-card > p,

@@ -2,6 +2,7 @@ import { useId, useRef } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { ImagePlus, Plus, Trash2 } from "lucide-react";
 import { ErrorNotice } from "../../components/Feedback";
+import { SelectMenu } from "../../components/ui/SelectMenu";
 import { errorMessage } from "../../lib/api";
 import { uploadMedia } from "../media/api";
 import type { MySubmissionQuestionDto, QuestionOption } from "./types";
@@ -242,19 +243,21 @@ export function QuestionEditor({
           <div className="academic-form-grid">
             <label>
               Nguồn câu {index + 1}
-              <select
-                aria-label={`Nguồn câu ${index + 1}`}
+              <SelectMenu
+                ariaLabel={`Nguồn câu ${index + 1}`}
                 value={value.source}
-                onChange={(event) =>
+                disabled={disabled}
+                onChange={(source) =>
                   onChange({
                     ...value,
-                    source: event.target.value as QuestionDraft["source"],
+                    source: source as QuestionDraft["source"],
                   })
                 }
-              >
-                <option value="HOMO_SAPIENS">Tự biên soạn</option>
-                <option value="LLM">Do AI/LLM tạo</option>
-              </select>
+                options={[
+                  { value: "HOMO_SAPIENS", label: "Tự biên soạn" },
+                  { value: "LLM", label: "Do AI/LLM tạo" },
+                ]}
+              />
             </label>
             <label>
               Mức tự tin câu {index + 1} (0–4)

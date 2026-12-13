@@ -34,7 +34,6 @@ export function VideoPage() {
     <div className="x-feed-page">
       <StickyHeader
         title="Video bài giảng"
-        subtitle="Nội dung do giảng viên chia sẻ"
         backTo="/question-bank"
         rightAction={
           me.data?.role === "LECTURER" ? (
@@ -51,7 +50,6 @@ export function VideoPage() {
       ) : !items.length && !query.isError ? (
         <EmptyState
           title="Chưa có video bài giảng"
-          description="Video bài giảng từ giảng viên sẽ xuất hiện tại đây."
           action={
             <Link to="/question-bank" className="button button-secondary">
               Khám phá câu hỏi

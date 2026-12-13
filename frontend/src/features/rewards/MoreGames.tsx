@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ErrorNotice, Loading } from "../../components/Feedback";
 import { LoadMore, QueryError } from "../../components/SocialFeedback";
+import { SelectMenu } from "../../components/ui/SelectMenu";
 import {
   api,
   ApiError,
@@ -111,23 +112,21 @@ function CountPrediction({
       >
         <label>
           {approved ? "Bộ câu hỏi đã gửi" : "Môn học"}
-          <select
+          <SelectMenu
+            ariaLabel={approved ? "Bộ câu hỏi đã gửi" : "Môn học"}
             required
             value={target}
-            onChange={(event) => {
-              setTarget(event.target.value);
+            onChange={(value) => {
+              setTarget(value);
               prediction.reset();
             }}
-          >
-            <option value="">Chọn {approved ? "bộ câu hỏi" : "môn học"}</option>
-            {options
-              ?.filter((item) => validId(item.id))
-              .map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.label || `#${item.id}`}
-                </option>
-              ))}
-          </select>
+            options={[
+              { value: "", label: approved ? "Chọn bộ câu hỏi" : "Chọn môn học" },
+              ...(options ?? [])
+                .filter((item) => validId(item.id))
+                .map((item) => ({ value: String(item.id), label: item.label || `#${item.id}` })),
+            ]}
+          />
         </label>
         {approved && (
           <LoadMore
@@ -278,14 +277,16 @@ export function MoreGames() {
     <>
       <label className="rewards-filter">
         Chọn minigame
-        <select
+        <SelectMenu
+          ariaLabel="Chọn minigame"
           value={game}
-          onChange={(event) => setGame(event.target.value as typeof game)}
-        >
-          <option value="approved-questions">Số câu được duyệt</option>
-          <option value="bank-size">Quy mô ngân hàng</option>
-          <option value="ai">Nhận diện câu hỏi AI</option>
-        </select>
+          onChange={(value) => setGame(value as typeof game)}
+          options={[
+            { value: "approved-questions", label: "Số câu được duyệt" },
+            { value: "bank-size", label: "Quy mô ngân hàng" },
+            { value: "ai", label: "Nhận diện câu hỏi AI" },
+          ]}
+        />
       </label>
       {game === "ai" ? (
         <IdentifyAI />

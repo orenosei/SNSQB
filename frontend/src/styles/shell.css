@@ -402,22 +402,6 @@
   font-size: 13px;
   color: var(--x-text-muted);
 }
-.x-theme-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  align-self: flex-start;
-  padding: 6px 12px;
-  border-radius: var(--x-radius-pill);
-  border: 1px solid var(--x-border-strong);
-  background: transparent;
-  color: var(--x-text);
-  font-size: 13px;
-  font-weight: 700;
-}
-.x-theme-chip:hover {
-  background: var(--x-nav-hover);
-}
 .x-right-links {
   display: flex;
   flex-wrap: wrap;

@@ -13,35 +13,35 @@ const settingsNav = [
 
 export function SettingsShell({
   title,
-  subtitle,
   rightAction,
   children,
 }: {
   title: string;
-  subtitle?: string;
   rightAction?: ReactNode;
   children: ReactNode;
 }) {
   return (
     <div className="x-settings-shell">
-      <nav className="x-settings-nav" aria-label="Danh mục cài đặt">
-        <StickyHeader title="Cài đặt" backTo="/me" />
-        {settingsNav.map((item) => (
-          <NavLink
-            key={item.to}
-            to={item.to}
-            className={({ isActive }) =>
-              `x-settings-link ${isActive ? "x-settings-link-active" : ""}`
-            }
-          >
-            <span>{item.label}</span>
-            <ChevronRight size={18} aria-hidden="true" />
-          </NavLink>
-        ))}
-      </nav>
-      <div className="x-settings-content">
-        <StickyHeader title={title} subtitle={subtitle} rightAction={rightAction} />
-        {children}
+      <div className="x-settings-layout">
+        <nav className="x-settings-nav" aria-label="Danh mục cài đặt">
+          <StickyHeader title="Cài đặt" backTo="/me" />
+          {settingsNav.map((item) => (
+            <NavLink
+              key={item.to}
+              to={item.to}
+              className={({ isActive }) =>
+                `x-settings-link ${isActive ? "x-settings-link-active" : ""}`
+              }
+            >
+              <span>{item.label}</span>
+              <ChevronRight size={18} aria-hidden="true" />
+            </NavLink>
+          ))}
+        </nav>
+        <div className="x-settings-content">
+          <StickyHeader title={title} rightAction={rightAction} />
+          {children}
+        </div>
       </div>
     </div>
   );

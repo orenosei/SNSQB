@@ -139,8 +139,7 @@ export function MyPostsPage() {
         <>
           {posts.length === 0 && !query.isError && (
             <EmptyState
-              title="Trang mới cho ý tưởng mới"
-              description="Bạn chưa có bài viết nào. Chia sẻ điều vừa học cùng mọi người nhé."
+              title="Chưa có bài viết"
               action={
                 <Link to="/posts/new" className="button button-primary">
                   Viết bài đầu tiên

@@ -9,7 +9,7 @@ export function EmptyState({
   action,
 }: {
   title: string;
-  description: string;
+  description?: string;
   action?: ReactNode;
 }) {
   return (
@@ -18,7 +18,7 @@ export function EmptyState({
         <BookOpen size={25} />
       </span>
       <h2>{title}</h2>
-      <p>{description}</p>
+      {description && <p>{description}</p>}
       {action && <div className="empty-state-action">{action}</div>}
     </div>
   );

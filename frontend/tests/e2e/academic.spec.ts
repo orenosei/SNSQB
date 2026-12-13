@@ -1,4 +1,4 @@
-import { test, expect, signIn } from "./fixtures";
+import { chooseOption, test, expect, signIn } from "./fixtures";
 import { goTo } from "./social-fixture";
 import {
   academicState,
@@ -93,8 +93,8 @@ test("question search and own collections follow only documented pagination and 
       new URL(request.url()).searchParams.get("subject_id") === "10" &&
       new URL(request.url()).searchParams.get("status") === "PENDING",
   );
-  await page.getByLabel("Môn học", { exact: true }).selectOption("10");
-  await page.getByLabel("Trạng thái", { exact: true }).selectOption("PENDING");
+  await chooseOption(page, "Môn học", "IT3070 · Hệ điều hành");
+  await chooseOption(page, "Trạng thái", "Chờ duyệt");
   await filter;
   await expect(
     page.getByRole("heading", {
@@ -112,9 +112,9 @@ test("creates, edits and deletes a pending owned collection with correct create/
   await signIn(page);
   await goTo(page, "/submissions/new");
   await page.getByLabel("Tiêu đề bộ câu hỏi").fill("Bộ câu hỏi đóng góp mới");
-  await page.getByLabel("Lớp học phần", { exact: true }).selectOption("100");
+  await chooseOption(page, "Lớp học phần", /^171146 ·/);
   await fillQuestion(page);
-  await page.getByLabel("Nguồn câu 1", { exact: true }).selectOption("LLM");
+  await chooseOption(page, "Nguồn câu 1", "Do AI/LLM tạo");
   await page.getByLabel("Mức tự tin câu 1 (0–4)").fill("3.5");
   const create = page.waitForRequest("**/sessions/propose");
   await page.getByRole("button", { name: "Gửi đề xuất", exact: true }).click();
@@ -134,7 +134,7 @@ test("creates, edits and deletes a pending owned collection with correct create/
   await page
     .getByLabel("Nội dung câu hỏi 1", { exact: true })
     .fill("Nội dung đã được sửa lại");
-  await page.getByLabel("Lớp học phần", { exact: true }).selectOption("101");
+  await chooseOption(page, "Lớp học phần", /^171147 ·/);
   const update = page.waitForRequest(
     (request) =>
       request.url().endsWith("/sessions/my-submissions/100") &&
@@ -184,7 +184,7 @@ test("validates question choices and preserves proposal drafts on server rejecti
   await signIn(page);
   await goTo(page, "/submissions/new");
   await page.getByLabel("Tiêu đề bộ câu hỏi").fill("Bản nháp cần giữ");
-  await page.getByLabel("Lớp học phần", { exact: true }).selectOption("100");
+  await chooseOption(page, "Lớp học phần", /^171146 ·/);
   await fillQuestion(page);
   await page.getByLabel("Đúng", { exact: true }).first().uncheck();
   await page.getByRole("button", { name: "Gửi đề xuất", exact: true }).click();
@@ -237,7 +237,7 @@ test("keeps a proposal draft on enrolled-course-classes 500 and retries without 
   ).toHaveCount(0);
   await page.unroute("**/sessions/my-enrolled-course-classes");
   await page.getByRole("button", { name: "Thử lại", exact: true }).click();
-  await page.getByLabel("Lớp học phần", { exact: true }).selectOption("101");
+  await chooseOption(page, "Lớp học phần", /^171147 ·/);
   await expect(page.getByLabel("Tiêu đề bộ câu hỏi")).toHaveValue(
     "Giữ bản soạn khi lỗi lớp học",
   );
@@ -316,33 +316,18 @@ test("shows historical classes but only enables explicitly permitted classes for
   await installAcademicMock(page, state);
   await signIn(page);
   await goTo(page, "/submissions/new");
-  const select = page.getByLabel("Lớp học phần", { exact: true });
-  await expect(select.locator("option[value='100']")).toHaveJSProperty(
-    "disabled",
-    false,
-  );
-  await expect(select.locator("option[value='101']")).toHaveJSProperty(
-    "disabled",
-    false,
-  );
-  await expect(select.locator("option[value='200']")).toHaveJSProperty(
-    "disabled",
-    true,
-  );
-  await expect(select.locator("option[value='300']")).toHaveJSProperty(
-    "disabled",
-    true,
-  );
-  await expect(select.locator("option[value='200']")).toContainText("20252");
+  const select = page.getByRole("combobox", { name: "Lớp học phần", exact: true });
+  await select.click();
+  const menu = page.getByRole("listbox", { name: "Lớp học phần", exact: true });
+  await expect(menu.getByRole("option", { name: /^171146 ·/ })).toBeEnabled();
+  await expect(menu.getByRole("option", { name: /^171147 ·/ })).toBeEnabled();
+  const historicalClass = menu.getByRole("option", { name: /^161146 ·/ });
+  await expect(historicalClass).toBeDisabled();
+  await expect(historicalClass).toContainText("20252");
+  await expect(menu.getByRole("option", { name: /^171300 ·/ })).toBeDisabled();
+  await select.press("Escape");
   await page.getByLabel("Tiêu đề bộ câu hỏi").fill("Không gửi vào lớp lịch sử");
   await fillQuestion(page);
-  // Even a DOM change cannot turn a disabled historical option into permission.
-  await select
-    .locator("option[value='200']")
-    .evaluate((option: HTMLOptionElement) => {
-      option.disabled = false;
-    });
-  await select.selectOption("200");
   await page.getByRole("button", { name: "Gửi đề xuất", exact: true }).click();
   await expect(page.getByRole("alert")).toContainText(
     "Chọn lớp học phần được phép đề xuất",
@@ -362,8 +347,8 @@ test("preserves an existing historical class on a content edit even when enrollm
   await signIn(page);
   await goTo(page, "/submissions/60/edit");
   await expect(page.getByRole("alert")).toBeVisible();
-  await expect(page.getByLabel("Lớp học phần", { exact: true })).toHaveValue(
-    "200",
+  await expect(page.getByRole("combobox", { name: "Lớp học phần" })).toContainText(
+    "161146",
   );
   await page
     .getByLabel("Tiêu đề bộ câu hỏi")
@@ -395,7 +380,7 @@ test("uploads question images as URL arrays and blocks submission while uploadin
   await signIn(page);
   await goTo(page, "/submissions/new");
   await page.getByLabel("Tiêu đề bộ câu hỏi").fill("Bộ câu hỏi có ảnh");
-  await page.getByLabel("Lớp học phần", { exact: true }).selectOption("100");
+  await chooseOption(page, "Lớp học phần", /^171146 ·/);
   await fillQuestion(page);
   let release!: () => void;
   const pending = new Promise<void>((resolve) => {
@@ -504,6 +489,14 @@ test("practices single/multiple answers and reviews only server grading", async 
   await installAcademicMock(page, state);
   await signIn(page);
   await goTo(page, "/practice/50");
+  await expect(page.getByRole("link", { name: "Luyện tập", exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(
+    page.locator(".x-mobile-bar").getByText("Luyện tập", { exact: true }),
+  ).toHaveCount(0);
+  await expect(page.getByText("Tiến độ từ trạng thái máy chủ")).toHaveCount(0);
+  await expect(page.getByText(/Các câu đã trả lời được giữ theo tài khoản/)).toHaveCount(0);
+  const questionNav = page.getByRole("navigation", { name: "Chuyển câu hỏi" });
+  await expect(questionNav.getByRole("button", { name: "Đến câu 1", exact: true })).toHaveAttribute("aria-current", "step");
   await expect(
     page.getByText("Giải thích học thuật cho câu 501.", { exact: true }),
   ).toHaveCount(0);
@@ -521,9 +514,10 @@ test("practices single/multiple answers and reviews only server grading", async 
     question_updated_at: "2026-10-27T03:00:00Z",
   });
   await expect(
-    page.getByText("Chính xác! Kết quả từ máy chủ.", { exact: true }),
+    page.getByText("Chính xác!", { exact: true }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Câu tiếp", exact: true }).click();
+  await expect(questionNav.getByRole("button", { name: "Đến câu 2", exact: true })).toHaveAttribute("aria-current", "step");
   const options = page
     .getByRole("form", { name: "Trả lời câu hỏi" })
     .getByRole("checkbox");
@@ -540,7 +534,7 @@ test("practices single/multiple answers and reviews only server grading", async 
     page.getByRole("heading", { name: "Kết quả luyện tập", exact: true }),
   ).toBeVisible();
   await expect(
-    page.getByText("Chính xác! Kết quả từ máy chủ.", { exact: true }),
+    page.getByText("Chính xác!", { exact: true }),
   ).toHaveCount(2);
   await expect(
     page.getByText("Lựa chọn trong lượt này: A, C", { exact: true }),
@@ -569,7 +563,7 @@ test("restores answered state without fabricating an old selection or score", as
     ),
   ).toBeVisible();
   await expect(
-    page.getByText("Chính xác! Kết quả từ máy chủ.", { exact: true }),
+    page.getByText("Chính xác!", { exact: true }),
   ).toHaveCount(0);
   await expect(
     page.getByRole("button", { name: "Gửi đáp án", exact: true }),
@@ -617,7 +611,7 @@ test("412 requires explicit reload, resets choices and sends the fresh timestamp
     "2026-10-27T04:00:00Z",
   );
   await expect(
-    page.getByText("Chính xác! Kết quả từ máy chủ.", { exact: true }),
+    page.getByText("Chính xác!", { exact: true }),
   ).toBeVisible();
 });
 
@@ -662,9 +656,7 @@ test("question ratings use 0–4 and render server statistics/results", async ({
     .getByRole("button", { name: "Xem thống kê và đánh giá", exact: true })
     .click();
   await expect(page.getByText("75%", { exact: true })).toBeVisible();
-  await page
-    .getByLabel("Mức đánh giá câu hỏi", { exact: true })
-    .selectOption("0");
+  await chooseOption(page, "Mức đánh giá câu hỏi", "0 / 4");
   await page.getByLabel("Báo câu hỏi có lỗi", { exact: false }).check();
   await page
     .getByLabel("Nhận xét", { exact: true })
@@ -838,7 +830,7 @@ test("lecturer generates an exam with classes/distribution and exports a server 
   await installAcademicMock(page, state, "LECTURER");
   await signIn(page);
   await goTo(page, "/lecturer/exams/new");
-  await page.getByLabel("Môn học", { exact: true }).selectOption("10");
+  await chooseOption(page, "Môn học", "IT3070 · Hệ điều hành");
   await page.getByLabel("Tiêu đề đề thi (tùy chọn)").fill("Đề ôn tập mới");
   await page.getByLabel("Số câu hỏi (tùy chọn)").fill("2");
   await page.getByLabel("171146 · Hệ điều hành", { exact: true }).check();
@@ -850,7 +842,7 @@ test("lecturer generates an exam with classes/distribution and exports a server 
   await page
     .getByRole("button", { name: "Thêm trọng số chủ đề", exact: true })
     .click();
-  await page.getByRole("combobox", { name: "Chủ đề 1", exact: true }).selectOption("11");
+  await chooseOption(page, "Chủ đề 1", /Tiến trình/);
   await page.getByLabel("Trọng số 1", { exact: true }).fill("1");
   const request = page.waitForRequest("**/exams/generate");
   await page.getByRole("button", { name: "Tạo đề thi", exact: true }).click();
@@ -872,7 +864,7 @@ test("lecturer generates an exam with classes/distribution and exports a server 
   await expect(
     page.getByRole("heading", { name: "Đề ôn tập mới", exact: true }),
   ).toBeVisible();
-  await page.getByLabel("Định dạng", { exact: true }).selectOption("xlsx");
+  await chooseOption(page, "Định dạng", "Excel (.xlsx)");
   await page.getByLabel("Kèm đáp án", { exact: true }).check();
   const exported = page.waitForRequest((request) =>
     request.url().includes("/exams/900/export?"),
@@ -895,7 +887,7 @@ test("lecturer exports a selected subject bank without inventing topic APIs", as
   await installAcademicMock(page, state, "LECTURER");
   await signIn(page);
   await goTo(page, "/lecturer/exams");
-  await page.getByLabel("Môn học", { exact: true }).selectOption("10");
+  await chooseOption(page, "Môn học", "IT3070 · Hệ điều hành");
   await page.getByLabel("Kèm đáp án và lời giải", { exact: true }).check();
   const request = page.waitForRequest((request) =>
     request.url().includes("/lecturer/questions/export?"),
@@ -936,7 +928,7 @@ test("academic errors and empty lists expose recovery, without a fabricated prac
   ).toBeVisible();
   await goTo(page, "/submissions?status=RESOLVED");
   await expect(
-    page.getByRole("heading", { name: "Ý tưởng mới đang chờ bạn" }),
+    page.getByRole("heading", { name: "Chưa có bộ câu hỏi phù hợp" }),
   ).toBeVisible();
   expect(
     state.operations.some((operation) =>
@@ -949,12 +941,14 @@ test("academic pages remain responsive across bank, editor, practice, review and
   page,
 }) => {
   const state = academicState();
+  const longPracticeTitle = "Bộ câu hỏi ôn tập Chương 2: RESTful API & Bảo mật Ứng dụng Web";
+  state.sessions.get(50)!.title = longPracticeTitle;
   await installAcademicMock(page, state, "LECTURER");
   await signIn(page);
   for (const [path, heading] of [
     ["/question-bank", "Ngân hàng câu hỏi"],
     ["/submissions/new", "Tạo bộ câu hỏi"],
-    ["/practice/50", "Ôn tập bộ lập lịch CPU"],
+    ["/practice/50", longPracticeTitle],
     ["/lecturer/reviews/70", "Duyệt phiên #70"],
     ["/lecturer/exams/new", "Tạo đề thi tự động"],
     ["/lecturer/exams/80", "Đề thi ôn tập học phần"],

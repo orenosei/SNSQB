@@ -482,7 +482,7 @@ export function ChatPage() {
           <Loading label="Đang tải hội thoại…" />
         ) : !entries.length && !conversations.isError ? (
           <p className="x-post-meta" style={{ padding: "24px 16px" }}>
-            Chưa có hội thoại. Chọn “Soạn mới” để bắt đầu.
+            Chưa có hội thoại
           </p>
         ) : (
           entries.map((c) => (
@@ -675,7 +675,7 @@ export function ChatPage() {
 
                   {!unique.length && !messages.isError && (
                     <p className="x-post-meta" style={{ alignSelf: "center", padding: "24px 0" }}>
-                      Chưa có tin nhắn. Hãy gửi lời chào!
+                      Chưa có tin nhắn
                     </p>
                   )}
 

@@ -206,19 +206,19 @@ export function PostCard({
         )}
 
         {validId(id) && (
-          <div className="x-action-bar">
-            <Link className="x-action-btn" to={`/posts/${id}`} aria-label="Bình luận">
-              <MessageCircle size={17} />
-              <span>{post.comment_count ?? 0}</span>
-            </Link>
+          <>
+            <div className="x-action-bar">
+              <Link className="x-action-btn" to={`/posts/${id}`} aria-label="Bình luận">
+                <MessageCircle size={17} />
+                <span>{post.comment_count ?? 0}</span>
+              </Link>
 
-            <ReactionPicker
-              postId={id}
-              count={post.react_count}
-              reacted={post.reacted_by_me}
-            />
+              <ReactionPicker
+                postId={id}
+                count={post.react_count}
+                reacted={post.reacted_by_me}
+              />
 
-            <div className="x-action-group">
               <button
                 type="button"
                 className="x-action-btn"
@@ -232,20 +232,20 @@ export function PostCard({
                   );
                 }}
               >
-                <Share2 size={16} />
+                <Share2 size={17} />
               </button>
-              {!owner && <ReportButton targetType="POST" targetId={id} />}
-              {me.data?.role === "LECTURER" && (
-                <button
-                  type="button"
-                  className="x-action-btn"
-                  onClick={() => setNoting(true)}
-                >
-                  {post.lecturer_note ? "Sửa nhận xét" : "Nhận xét"}
-                </button>
-              )}
+              {!owner && <ReportButton targetType="POST" targetId={id} iconOnly />}
             </div>
-          </div>
+            {me.data?.role === "LECTURER" && (
+              <button
+                type="button"
+                className="x-action-btn self-end"
+                onClick={() => setNoting(true)}
+              >
+                {post.lecturer_note ? "Sửa nhận xét" : "Nhận xét"}
+              </button>
+            )}
+          </>
         )}
       </div>
 

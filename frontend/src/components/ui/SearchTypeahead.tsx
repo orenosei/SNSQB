@@ -200,6 +200,7 @@ export function SearchTypeahead({
   }
 
   const showLiveSkeleton = !!trimmed && (trimmed !== debounced || live.isFetching);
+  const showPopover = open && (!!trimmed || saved.isPending || suggestions.length > 0);
 
   return (
     <div className="x-typeahead-wrap" ref={wrapRef}>
@@ -217,7 +218,7 @@ export function SearchTypeahead({
           autoComplete="off"
           data-global-search-input="true"
           aria-label={ariaLabel}
-          aria-expanded={open}
+          aria-expanded={showPopover}
           aria-autocomplete="list"
           placeholder={placeholder}
           value={value}
@@ -244,7 +245,7 @@ export function SearchTypeahead({
         )}
       </form>
 
-      {open && (
+      {showPopover && (
         <div
           className="x-typeahead-popover"
           role="listbox"
@@ -257,10 +258,6 @@ export function SearchTypeahead({
                   <span className="x-shimmer-line" />
                   <span className="x-shimmer-line short" />
                 </div>
-              ) : !suggestions.length ? (
-                <p className="x-typeahead-empty">
-                  Thử tìm bạn học, bài viết hoặc câu hỏi môn học.
-                </p>
               ) : (
                 <>
                   {suggestions.some((s) => s.kind === "recent") && (

@@ -11,6 +11,7 @@ import { useProfile } from "../profile/api";
 import type { QuestionOption, SubjectResponse } from "./types";
 
 function academicHeaderTitle(pathname: string) {
+  if (pathname.startsWith("/question-bank")) return "Ngân hàng câu hỏi";
   if (pathname.startsWith("/practice-catalog")) return "Kho luyện tập";
   if (pathname.startsWith("/practice/")) return "Luyện tập";
   if (pathname.startsWith("/submissions")) return "Bộ câu hỏi của tôi";
@@ -21,9 +22,11 @@ function academicHeaderTitle(pathname: string) {
 }
 
 export function AcademicPage({
+  backTo,
   rightAction,
   children,
 }: {
+  backTo?: string;
   rightAction?: ReactNode;
   children: ReactNode;
 }) {
@@ -51,8 +54,12 @@ export function AcademicPage({
 
   return (
     <div className="academic-page">
-      <StickyHeader title={academicHeaderTitle(pathname)} rightAction={rightAction}>
-        <TabBar tabs={tabs} ariaLabel="Không gian học tập" />
+      <StickyHeader title={academicHeaderTitle(pathname)} backTo={backTo} rightAction={rightAction}>
+        <TabBar
+          tabs={tabs}
+          activeId={pathname.startsWith("/practice/") ? "practice" : undefined}
+          ariaLabel="Không gian học tập"
+        />
       </StickyHeader>
       {children}
     </div>

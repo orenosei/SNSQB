@@ -441,7 +441,7 @@ function DiscussionContent({ postId }: { postId: number }) {
           {!query.isError &&
             !query.data?.pages.some((page) => page.items?.length) && (
               <p className="x-post-meta" style={{ padding: "24px 16px" }}>
-                Chưa có bình luận. Hãy bắt đầu cuộc thảo luận!
+                Chưa có bình luận
               </p>
             )}
           {query.data?.pages

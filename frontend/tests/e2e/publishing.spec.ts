@@ -1,4 +1,4 @@
-import { test, expect, signIn, ok, profile } from "./fixtures";
+import { chooseOption, test, expect, signIn, ok, profile } from "./fixtures";
 import { goTo, socialState, installSocialMock } from "./social-fixture";
 
 test("lecturer publishing requires a subject and video and uses the documented post contract", async ({
@@ -49,8 +49,8 @@ test("lecturer publishing requires a subject and video and uses the documented p
   );
   await signIn(page);
   await goTo(page, "/posts/new?type=video");
-  await expect(page.getByLabel("Loại nội dung")).toHaveValue("LEARNING_VIDEO");
-  await page.getByLabel("Môn học của video").selectOption("10");
+  await expect(page.getByRole("combobox", { name: "Loại nội dung" })).toHaveText("Video bài giảng");
+  await chooseOption(page, "Môn học của video", "IT3070 · Hệ điều hành");
   await page
     .getByLabel("Nội dung bài viết", { exact: true })
     .fill("Giới thiệu thuật toán");
@@ -314,6 +314,20 @@ test("representative routes have no runtime exceptions or horizontal overflow at
     await goTo(page, path);
     for (const width of [320, 375, 768, 1280]) {
       await page.setViewportSize({ width, height: 900 });
+      if (path === "/search") {
+        const search = page.getByRole("search", { name: "Tra cứu nội dung" });
+        await search.getByLabel("Từ khóa tìm kiếm").focus();
+        const iconFits = await search.evaluate((form) => {
+          const field = form.querySelector(".search-form-field")!;
+          const bounds = field.getBoundingClientRect();
+          const icon = field.querySelector("svg")!.getBoundingClientRect();
+          const input = field.querySelector("input")!.getBoundingClientRect();
+          return icon.left >= bounds.left && icon.right <= input.left &&
+            icon.top >= bounds.top && icon.bottom <= bounds.bottom &&
+            input.right <= bounds.right;
+        });
+        expect(iconFits, `search controls at ${width}px`).toBe(true);
+      }
       await expect
         .poll(
           () =>

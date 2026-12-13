@@ -4,6 +4,7 @@ import { useNavigate } from "react-router";
 import { Modal } from "../../components/Modal";
 import { ErrorNotice } from "../../components/Feedback";
 import { QueryError } from "../../components/SocialFeedback";
+import { SelectMenu } from "../../components/ui/SelectMenu";
 import { errorMessage } from "../../lib/api";
 import { validId } from "../../lib/cursor";
 import { useSubjects } from "../academic/api";
@@ -54,20 +55,18 @@ export function CreateClassDialog({ onClose }: { onClose: () => void }) {
           </label>
           <label className="field">
             Môn học
-            <select
-              aria-label="Môn học"
+            <SelectMenu
+              ariaLabel="Môn học"
+              placeholder="Chọn môn học"
               required
               value={subject}
               disabled={subjects.isPending || subjects.isError}
-              onChange={(e) => setSubject(e.target.value)}
-            >
-              <option value="">Chọn môn học</option>
-              {subjects.data?.map((item) => (
-                <option key={item.subject_id} value={item.subject_id}>
-                  {item.code} · {item.name}
-                </option>
-              ))}
-            </select>
+              onChange={setSubject}
+              options={(subjects.data ?? []).map((item) => ({
+                value: String(item.subject_id),
+                label: `${item.code} · ${item.name}`,
+              }))}
+            />
           </label>
           {subjects.isError && (
             <QueryError
@@ -90,7 +89,7 @@ export function CreateClassDialog({ onClose }: { onClose: () => void }) {
             <button
               className="button button-primary"
               disabled={
-                subjects.isPending || subjects.isError || !subjects.data?.length
+                subjects.isPending || subjects.isError || !subject
               }
             >
               {save.isPending ? "Đang tạo…" : "Tạo lớp"}

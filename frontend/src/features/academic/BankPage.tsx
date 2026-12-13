@@ -149,10 +149,7 @@ export function BankPage() {
       ) : (
         <>
           {!items.length && !query.isError && (
-            <EmptyState
-              title="Chưa có kết quả phù hợp"
-              description="Thử một từ khóa khác hoặc đóng góp bộ câu hỏi của bạn."
-            />
+            <EmptyState title="Chưa có kết quả phù hợp" />
           )}
           <div className="x-post-list">
             {items.map((item, index) =>
@@ -263,10 +260,7 @@ export function BankPage() {
             retry={() => void subjects.refetch()}
           />
         ) : !subjects.data?.length ? (
-          <EmptyState
-            title="Chưa có môn học"
-            description="Danh mục môn học sẽ hiển thị tại đây khi được cập nhật."
-          />
+          <EmptyState title="Chưa có môn học" />
         ) : (
           <div className="x-chip-wrap">
             {subjects.data.map((subject) => (

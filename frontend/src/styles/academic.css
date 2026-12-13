@@ -233,7 +233,7 @@
 }
 
 /* Form Controls inside Academic & Course Classes */
-.x-shell .academic-page input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+.x-shell .academic-page input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not(.search-form-input),
 .x-shell .academic-page select,
 .x-shell .academic-page textarea,
 .x-shell .workspace-page input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),

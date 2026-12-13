@@ -56,9 +56,11 @@ const reasonOptions: Array<{ value: Reason; label: string }> = [
 export function ReportButton({
   targetType,
   targetId,
+  iconOnly = false,
 }: {
   targetType: Target;
   targetId: number;
+  iconOnly?: boolean;
 }) {
   const toast = useToast();
   const [open, setOpen] = useState(false);
@@ -109,6 +111,7 @@ export function ReportButton({
       <button
         type="button"
         className="x-action-btn"
+        aria-label={iconOnly ? "Báo cáo" : undefined}
         onClick={() => {
           report.reset();
           setEvidence(undefined);
@@ -117,8 +120,8 @@ export function ReportButton({
           setOpen(true);
         }}
       >
-        <Flag size={15} />
-        <span>Báo cáo</span>
+        <Flag size={17} aria-hidden="true" />
+        {!iconOnly && <span>Báo cáo</span>}
       </button>
 
       {open && (
@@ -128,9 +131,6 @@ export function ReportButton({
           pending={report.isPending}
           onClose={() => setOpen(false)}
         >
-          <p className="x-post-meta" style={{ marginBottom: 12 }}>
-            Cho chúng tôi biết lý do bạn báo cáo nội dung này.
-          </p>
           <form onSubmit={submit} className="x-modal-stack">
             <fieldset
               disabled={report.isPending}

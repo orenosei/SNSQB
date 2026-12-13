@@ -165,12 +165,7 @@ export function SearchPage() {
         <QueryError error={saved.error} retry={() => void saved.refetch()} />
       )}
 
-      {!term.trim() ? (
-        <EmptyState
-          title="Một kết nối mới bắt đầu từ tìm kiếm"
-          description="Nhập từ khóa để tìm người dùng, bài viết hoặc bộ câu hỏi trong cộng đồng SNSQB."
-        />
-      ) : query.isPending ? (
+      {!term.trim() ? null : query.isPending ? (
         <Loading label="Đang tìm kiếm…" />
       ) : (
         <>
@@ -181,10 +176,7 @@ export function SearchPage() {
               : ""}
           </p>
           {!items.length && !query.isError && (
-            <EmptyState
-              title="Chưa tìm thấy kết quả"
-              description="Thử một từ khóa khác hoặc chuyển loại kết quả tìm kiếm."
-            />
+            <EmptyState title="Chưa tìm thấy kết quả" />
           )}
           <div className={type === "USER" ? "people-grid" : "x-post-list"}>
             {items.map((item, index) =>

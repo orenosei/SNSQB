@@ -13,6 +13,7 @@ import {
   LoadMore,
   QueryError,
 } from "../../components/SocialFeedback";
+import { SelectMenu } from "../../components/ui/SelectMenu";
 import { StickyHeader } from "../../components/ui/StickyHeader";
 import { TabBar } from "../../components/ui/TabBar";
 import { api, type ApiEnvelope, errorMessage, unwrap } from "../../lib/api";
@@ -111,13 +112,7 @@ export function RewardResults({
   if (query.isPending) return <Loading label="Đang tải dữ liệu…" />;
   return (
     <>
-      {children ||
-        (!query.isError && (
-          <EmptyState
-            title={empty}
-            description="Kết quả sẽ xuất hiện tại đây khi có dữ liệu."
-          />
-        ))}
+      {children || (!query.isError && <EmptyState title={empty} />)}
       {query.isError && (
         <QueryError
           error={query.error}
@@ -213,19 +208,20 @@ function Leaderboard() {
     <>
       <label className="rewards-filter">
         Phạm vi xếp hạng
-        <select
+        <SelectMenu
+          ariaLabel="Phạm vi xếp hạng"
           value={subject}
-          onChange={(event) => setSubject(event.target.value)}
-        >
-          <option value="">Toàn học kỳ</option>
-          {subjects.data
-            ?.filter((item) => validId(item.subject_id))
-            .map((item) => (
-              <option key={item.subject_id} value={item.subject_id}>
-                {item.name}
-              </option>
-            ))}
-        </select>
+          onChange={setSubject}
+          options={[
+            { value: "", label: "Toàn học kỳ" },
+            ...(subjects.data ?? [])
+              .filter((item) => validId(item.subject_id))
+              .map((item) => ({
+                value: String(item.subject_id),
+                label: item.name || `Môn học #${item.subject_id}`,
+              })),
+          ]}
+        />
       </label>
       {subjects.isError && (
         <QueryError
@@ -344,27 +340,25 @@ function Predictions() {
           >
             <label>
               Lớp học phần
-              <select
+              <SelectMenu
+                ariaLabel="Lớp học phần"
                 value={selected}
                 disabled={prediction.isPending}
-                onChange={(event) => {
-                  setSelected(event.target.value);
+                onChange={(value) => {
+                  setSelected(value);
                   setCount("");
                   prediction.reset();
                 }}
-              >
-                <option value="">Chọn lớp</option>
-                {classes.data.map((item) => (
-                  <option
-                    key={item.course_class_id}
-                    value={item.course_class_id}
-                  >
-                    {[item.class_code, item.subject_name, item.semester]
+                options={[
+                  { value: "", label: "Chọn lớp" },
+                  ...classes.data.map((item) => ({
+                    value: String(item.course_class_id),
+                    label: [item.class_code, item.subject_name, item.semester]
                       .filter(Boolean)
-                      .join(" · ") || `Lớp ${item.course_class_id}`}
-                  </option>
-                ))}
-              </select>
+                      .join(" · ") || `Lớp ${item.course_class_id}`,
+                  })),
+                ]}
+              />
             </label>
             {selectedClass?.already_predicted ? (
               <p>

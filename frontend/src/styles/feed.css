@@ -365,17 +365,13 @@
 
 /* X Action Bar */
 .x-action-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  align-items: start;
+  justify-items: center;
   gap: 6px;
   margin-top: 4px;
-}
-.x-action-group {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
 }
 .x-action-btn {
   display: inline-flex;
@@ -402,7 +398,8 @@
   color: var(--x-like);
   background-color: var(--x-like-tint);
 }
-.x-action-btn.x-action-like.x-action-selected {
+.x-action-btn.x-action-like.x-action-selected,
+.x-action-btn.x-reaction-trigger[aria-expanded="true"]:not(.x-action-selected) {
   color: var(--x-accent);
   background-color: var(--x-accent-tint);
 }
@@ -413,6 +410,57 @@
 }
 .x-action-btn.x-action-selected {
   font-weight: 700;
+}
+
+.x-reaction-picker {
+  position: relative;
+}
+.x-action-bar > .x-action-btn,
+.x-action-btn.x-reaction-trigger {
+  min-width: 44px;
+  min-height: 44px;
+  justify-content: center;
+  white-space: nowrap;
+}
+.x-reaction-trigger[aria-disabled="true"] {
+  cursor: wait;
+}
+.x-reaction-count {
+  min-width: 1ch;
+  text-align: center;
+}
+.x-reaction-flyout {
+  position: absolute;
+  z-index: 5;
+  bottom: 100%;
+  left: 50%;
+  width: max-content;
+  padding-bottom: 4px;
+  transform: translateX(-50%);
+}
+.x-reaction-options {
+  display: flex;
+  gap: 3px;
+  padding: 5px;
+  border: 1px solid var(--x-border);
+  border-radius: var(--x-radius-menu);
+  background: var(--x-surface-elevated);
+  box-shadow: var(--x-shadow-float);
+}
+.x-action-btn.x-reaction-option {
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--x-radius-control);
+}
+.x-reaction-option.x-action-like svg {
+  color: var(--x-accent);
+}
+.x-reaction-option.x-action-love svg {
+  color: var(--x-like);
+}
+.x-reaction-option.x-action-wow svg {
+  color: var(--x-repost);
 }
 
 /* Activity Row */

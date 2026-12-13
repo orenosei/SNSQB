@@ -9,6 +9,7 @@ import {
   LoadMore,
   QueryError,
 } from "../../components/SocialFeedback";
+import { SelectMenu } from "../../components/ui/SelectMenu";
 import { errorMessage } from "../../lib/api";
 import { formatTime, routeId, validId } from "../../lib/cursor";
 import { AcademicPage, QuestionContent, SubjectSelect } from "./components";
@@ -47,23 +48,24 @@ function ExportPanel({
       <p className="academic-help">
         {examId
           ? "Tạo liên kết tải tài liệu đề thi PDF hoặc Excel."
-          : "Chọn môn học ở bộ lọc phía trên để xuất các câu hỏi của môn."}
+          : "Chọn môn học để xuất."}
       </p>
       <div className="export-controls">
         <label>
           Định dạng
-          <select
-            aria-label="Định dạng"
+          <SelectMenu
+            ariaLabel="Định dạng"
             value={format}
             disabled={mutation.isPending}
-            onChange={(event) => {
-              setFormat(event.target.value as typeof format);
+            onChange={(value) => {
+              setFormat(value as typeof format);
               mutation.reset();
             }}
-          >
-            <option value="pdf">PDF</option>
-            <option value="xlsx">Excel (.xlsx)</option>
-          </select>
+            options={[
+              { value: "pdf", label: "PDF" },
+              { value: "xlsx", label: "Excel (.xlsx)" },
+            ]}
+          />
         </label>
         <label className="check-label">
           <input
@@ -518,7 +520,7 @@ export function ExamCreatePage() {
           <div className="class-selection">
             <h2>Lớp học phần áp dụng</h2>
             {!subject ? (
-              <p>Chọn môn học để xem các lớp bạn phụ trách.</p>
+              <p>Chọn môn học để xem lớp.</p>
             ) : !available.length ? (
               <p>Chưa có lớp phù hợp. Cần lớp học phần hiện hành để tạo đề.</p>
             ) : (
@@ -608,26 +610,24 @@ export function ExamCreatePage() {
               <div key={index} className="topic-weight-row">
                 <label>
                   Chủ đề {index + 1}
-                  <select
+                  <SelectMenu
+                    ariaLabel={`Chủ đề ${index + 1}`}
                     value={item.topic}
-                    onChange={(event) =>
+                    onChange={(value) =>
                       setTopics((items) =>
                         items.map((topic, position) =>
                           position === index
-                            ? { ...topic, topic: event.target.value }
+                            ? { ...topic, topic: value }
                             : topic,
                         ),
                       )
                     }
-                  >
-                    <option value="">Chọn chủ đề</option>
-                    {topicOptions.map((topic) => (
-                      <option key={topic.value} value={topic.value}>
-                        {topic.label}
-                      </option>
-                    ))}
-                    <option value="untagged">Chưa phân loại</option>
-                  </select>
+                    options={[
+                      { value: "", label: "Chọn chủ đề" },
+                      ...topicOptions,
+                      { value: "untagged", label: "Chưa phân loại" },
+                    ]}
+                  />
                 </label>
                 <label>
                   Trọng số {index + 1}

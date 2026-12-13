@@ -339,6 +339,9 @@
 
 /* 2-Column Settings Shell */
 .x-settings-shell {
+  container: settings / inline-size;
+}
+.x-settings-layout {
   display: grid;
   grid-template-columns: 300px minmax(0, 1fr);
   min-height: 100vh;
@@ -352,11 +355,15 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
   padding: 14px 16px;
   border-bottom: 1px solid var(--x-border);
   font-size: 15px;
   color: var(--x-text);
   transition: background-color var(--x-motion-fast) var(--x-motion-ease);
+}
+.x-settings-link > svg {
+  flex-shrink: 0;
 }
 .x-settings-link:hover {
   background-color: var(--x-surface-hover);
@@ -401,8 +408,8 @@
   border-bottom: 1px solid var(--x-border);
   flex-wrap: wrap;
 }
-@media (max-width: 820px) {
-  .x-settings-shell {
+@container settings (max-width: 740px) {
+  .x-settings-layout {
     grid-template-columns: 1fr;
     min-height: auto;
   }

@@ -341,13 +341,6 @@ dialog.confirm-dialog p {
   font-weight: 800;
   color: var(--x-text);
 }
-.x-typeahead-empty {
-  margin: 0;
-  padding: 20px 16px;
-  text-align: center;
-  font-size: 14px;
-  color: var(--x-text-muted);
-}
 .x-typeahead-item {
   display: flex;
   align-items: center;
@@ -778,6 +771,8 @@ dialog.confirm-dialog p {
   justify-content: space-between;
   gap: 8px;
   width: 100%;
+  min-width: 0;
+  max-width: 100%;
   min-height: 40px;
   padding: 0 12px;
   border-radius: var(--x-radius-control);
@@ -798,6 +793,7 @@ dialog.confirm-dialog p {
 .x-select-trigger:focus-visible {
   border-color: var(--x-accent);
   outline: none;
+  box-shadow: inset 0 0 0 1px var(--x-accent);
 }
 .x-select-trigger:disabled {
   opacity: 0.55;
@@ -834,18 +830,16 @@ dialog.confirm-dialog p {
 @keyframes x-menu-in {
   from {
     opacity: 0;
-    transform: scale(0.96);
   }
   to {
     opacity: 1;
-    transform: scale(1);
   }
 }
 .x-select-menu {
   position: fixed;
   z-index: 150;
-  max-height: min(280px, 50vh);
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 4px 0;
   border-radius: var(--x-radius-menu);
   background-color: var(--x-surface-elevated);
@@ -870,7 +864,14 @@ dialog.confirm-dialog p {
   font-size: 14px;
   font-weight: 600;
   text-align: left;
+  overflow-wrap: anywhere;
   transition: background-color var(--x-motion-fast) var(--x-motion-ease);
+}
+.x-select-option > span {
+  min-width: 0;
+}
+.x-select-option:disabled {
+  opacity: 0.55;
 }
 .x-select-option:hover:not(:disabled),
 .x-select-option-active {

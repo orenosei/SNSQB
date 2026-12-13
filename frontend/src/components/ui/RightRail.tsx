@@ -29,7 +29,6 @@ export function RightRail() {
             </span>
             <div className="x-widget-meta">
               <strong>Ngân hàng câu hỏi</strong>
-              <span>Khám phá bộ đề &amp; câu hỏi cộng đồng</span>
             </div>
           </Link>
           <Link to="/practice-catalog" className="x-widget-row">
@@ -38,7 +37,6 @@ export function RightRail() {
             </span>
             <div className="x-widget-meta">
               <strong>Kho luyện tập</strong>
-              <span>Chọn môn học và luyện đề ngay</span>
             </div>
           </Link>
           <Link to="/videos" className="x-widget-row">
@@ -47,7 +45,6 @@ export function RightRail() {
             </span>
             <div className="x-widget-meta">
               <strong>Video bài giảng</strong>
-              <span>Bài giảng chọn lọc từ giảng viên</span>
             </div>
           </Link>
           <Link to="/submissions" className="x-widget-row">
@@ -56,7 +53,6 @@ export function RightRail() {
             </span>
             <div className="x-widget-meta">
               <strong>Đóng góp của tôi</strong>
-              <span>Đề xuất bộ câu hỏi mới cho lớp</span>
             </div>
           </Link>
         </section>
@@ -69,7 +65,6 @@ export function RightRail() {
             </span>
             <div className="x-widget-meta">
               <strong>Bạn bè &amp; Theo dõi</strong>
-              <span>Kết nối sinh viên &amp; giảng viên</span>
             </div>
           </Link>
           <Link to="/rewards" className="x-widget-row">
@@ -78,7 +73,6 @@ export function RightRail() {
             </span>
             <div className="x-widget-meta">
               <strong>Điểm danh &amp; Xếp hạng</strong>
-              <span>Giữ chuỗi học tập mỗi ngày</span>
             </div>
           </Link>
           <Link to="/cosmetics" className="x-widget-row">
@@ -87,7 +81,6 @@ export function RightRail() {
             </span>
             <div className="x-widget-meta">
               <strong>Cửa hàng trang bị</strong>
-              <span>Đổi khung avatar &amp; bong bóng chat</span>
             </div>
           </Link>
         </section>
@@ -95,12 +88,11 @@ export function RightRail() {
         <div className="x-right-footer">
           <button
             type="button"
-            className="x-theme-chip"
+            className="x-icon-btn self-start"
             onClick={toggleTheme}
-            aria-label={isDark ? "Chuyển sang giao diện Sáng" : "Chuyển sang giao diện Tối"}
+            aria-label={isDark ? "Chuyển sang chế độ sáng" : "Chuyển sang chế độ tối"}
           >
-            {isDark ? <Sun size={15} /> : <Moon size={15} />}
-            <span>{isDark ? "Giao diện Sáng" : "Lights Out"}</span>
+            {isDark ? <Sun size={18} aria-hidden="true" /> : <Moon size={18} aria-hidden="true" />}
           </button>
           <div className="x-right-links">
             <Link to="/settings/devices">Thiết bị</Link>

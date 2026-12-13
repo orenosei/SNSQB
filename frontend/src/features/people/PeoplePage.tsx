@@ -190,7 +190,6 @@ export function PeoplePage() {
     <div className="x-feed-page">
       <StickyHeader
         title="Kết nối của bạn"
-        subtitle="Học cùng bạn bè, mở rộng những góc nhìn mới"
         rightAction={
           <Link className="button button-secondary" to="/search">
             <Search size={16} />
@@ -211,10 +210,7 @@ export function PeoplePage() {
       ) : (
         <>
           {entries.length === 0 && !query.isError && (
-            <EmptyState
-              title="Danh sách đang trống"
-              description="Các kết nối và lời mời của bạn sẽ xuất hiện tại đây."
-            />
+            <EmptyState title="Danh sách đang trống" />
           )}
           <div className="x-user-list">
             {entries.map((entry, index) => (

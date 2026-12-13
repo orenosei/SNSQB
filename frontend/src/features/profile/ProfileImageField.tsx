@@ -79,9 +79,6 @@ export function ProfileImageField({
         </label>
         {upload.isPending && <p role="status">Đang tải ảnh…</p>}
         {upload.isError && <ErrorNotice message={errorMessage(upload.error)} />}
-        <p className="field-hint">
-          Ảnh sẽ được áp dụng khi bạn lưu thay đổi hồ sơ.
-        </p>
       </div>
     </div>
   );

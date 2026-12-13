@@ -157,10 +157,7 @@ export function PracticeCatalogPage() {
       ) : (
         <>
           {!sets.length && !practice.isError && (
-            <EmptyState
-              title="Chưa tìm thấy bộ luyện tập"
-              description="Thử đổi môn học hoặc từ khóa."
-            />
+            <EmptyState title="Chưa tìm thấy bộ luyện tập" />
           )}
           <div className="x-post-list">
             {sets.map((item) => (

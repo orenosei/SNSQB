@@ -45,13 +45,11 @@ export function NotificationsPage() {
       <StickyHeader
         title="Thông báo"
         subtitle={
-          query.isPending
-            ? "Đang cập nhật thông báo…"
-            : query.isError && !query.data
-              ? "Chưa thể cập nhật thông báo"
-              : unread
-                ? `${unread} thông báo chưa đọc`
-                : "Bạn đã xem hết thông báo"
+          unread
+            ? `${unread} thông báo chưa đọc`
+            : items.length
+              ? "Bạn đã xem hết thông báo"
+              : undefined
         }
         rightAction={
           <div className="inline-actions">
@@ -85,10 +83,7 @@ export function NotificationsPage() {
       {query.isPending ? (
         <Loading label="Đang tải thông báo…" />
       ) : !items.length && !query.isError ? (
-        <EmptyState
-          title="Chưa có thông báo"
-          description="Hoạt động mới từ bạn bè, bài viết và bộ câu hỏi sẽ xuất hiện tại đây."
-        />
+        <EmptyState title="Chưa có thông báo" />
       ) : (
         <div className="x-post-list">
           {items.map((item, index) => (

@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Link, useParams } from "react-router";
+import { useParams } from "react-router";
 import { ArrowLeft, ArrowRight, CheckCircle2, RefreshCw } from "lucide-react";
 import axios from "axios";
 import { imageUrl } from "../../components/Avatar";
@@ -39,9 +39,9 @@ function AnswerFeedback({
     >
       <strong>
         {result?.is_correct === true
-          ? "Chính xác! Kết quả từ máy chủ."
+          ? "Chính xác!"
           : result?.is_correct === false
-            ? "Chưa chính xác. Cùng xem lại lời giải nhé."
+            ? "Chưa chính xác."
             : "Bạn đã trả lời câu hỏi này."}
       </strong>
       {answer ? (
@@ -69,7 +69,7 @@ export function PracticePage() {
   const { sessionId } = useParams();
   const id = routeId(sessionId);
   return (
-    <AcademicPage>
+    <AcademicPage backTo="/question-bank">
       {id ? (
         <PracticeSession key={id} id={id} />
       ) : (
@@ -213,18 +213,12 @@ function PracticeSession({ id }: { id: number }) {
       ? answers[item.question_id]
       : undefined;
   return (
-    <>
-      <Link className="back-link" to="/question-bank">
-        <ArrowLeft size={17} />
-        Khám phá bộ câu hỏi khác
-      </Link>
-      <div className="academic-heading">
-        <div>
-          <p className="eyebrow text-brand">
-            {query.data.subject_name || "KHÔNG GIAN LUYỆN TẬP"}
-          </p>
-          <h1>{query.data.title || "Bộ câu hỏi luyện tập"}</h1>
-          <p className="muted">{query.data.session_code}</p>
+    <div className="practice-session">
+      <header className="practice-session-heading">
+        <div className="practice-session-identity">
+          {query.data.subject_name && <p>{query.data.subject_name}</p>}
+          <h2>{query.data.title || "Bộ câu hỏi luyện tập"}</h2>
+          {query.data.session_code && <p className="practice-code">{query.data.session_code}</p>}
         </div>
         <button
           className="button button-secondary"
@@ -236,14 +230,9 @@ function PracticeSession({ id }: { id: number }) {
         >
           {results ? "Trở lại câu hỏi" : "Xem kết quả"}
         </button>
-      </div>
-      <div className="surface practice-progress">
-        <div>
-          <strong>
-            Đã trả lời {completed}/{questions.length} câu
-          </strong>
-          <span>Tiến độ từ trạng thái máy chủ</span>
-        </div>
+      </header>
+      <div className="practice-progress">
+        <strong>Đã trả lời {completed}/{questions.length} câu</strong>
         <progress
           value={completed}
           max={questions.length}
@@ -256,10 +245,7 @@ function PracticeSession({ id }: { id: number }) {
             <CheckCircle2 size={27} />
             <div>
               <h2>Kết quả luyện tập</h2>
-              <p>
-                Kết quả từng câu do máy chủ trả về. Chưa có điểm tổng cho bộ câu
-                hỏi.
-              </p>
+              <p>Bộ câu hỏi chưa có điểm tổng.</p>
             </div>
           </div>
           <div className="question-stack">
@@ -294,13 +280,29 @@ function PracticeSession({ id }: { id: number }) {
         </section>
       ) : (
         question && (
-          <div className="practice-layout">
-            <section className="surface practice-question">
+          <>
+            <nav className="question-map" aria-label="Chuyển câu hỏi">
+              {questions.map((item, position) => (
+                <button
+                  key={item.question_id || position}
+                  type="button"
+                  aria-label={`Đến câu ${position + 1}${item.my_interaction?.answered ? ", đã trả lời" : ""}`}
+                  aria-current={index === position ? "step" : undefined}
+                  className={item.my_interaction?.answered ? "question-done" : ""}
+                  disabled={mutation.isPending}
+                  onClick={() => move(position)}
+                >
+                  {position + 1}
+                  {item.my_interaction?.answered && <CheckCircle2 size={12} aria-hidden="true" />}
+                </button>
+              ))}
+            </nav>
+            <section className="practice-question">
               <div className="section-title">
                 <span className="academic-badge">
                   Câu {index + 1} / {questions.length}
                 </span>
-                <span className="muted text-sm">{question.question_code}</span>
+                {question.question_code && <span className="practice-code">{question.question_code}</span>}
               </div>
               <QuestionContent
                 content={question.content}
@@ -316,7 +318,7 @@ function PracticeSession({ id }: { id: number }) {
                   }
                 >
                   <legend className="practice-instruction">
-                    Chọn một hoặc nhiều phương án phù hợp
+                    Chọn một hoặc nhiều đáp án
                   </legend>
                   {question.options?.map((option, position) => (
                     <label
@@ -433,34 +435,9 @@ function PracticeSession({ id }: { id: number }) {
               )}
               {validId(question.question_id) && <DiscussionToggle key={question.question_id} id={question.question_id} type="QUESTION"/>}
             </section>
-            <aside className="surface question-map">
-              <h2>Lộ trình của bạn</h2>
-              <div>
-                {questions.map((item, position) => (
-                  <button
-                    key={item.question_id || position}
-                    aria-label={`Đến câu ${position + 1}${item.my_interaction?.answered ? ", đã trả lời" : ""}`}
-                    aria-current={index === position ? "step" : undefined}
-                    className={
-                      item.my_interaction?.answered ? "question-done" : ""
-                    }
-                    disabled={mutation.isPending}
-                    onClick={() => move(position)}
-                  >
-                    {position + 1}
-                    {item.my_interaction?.answered && (
-                      <CheckCircle2 size={10} />
-                    )}
-                  </button>
-                ))}
-              </div>
-              <p>
-                Các câu đã trả lời được giữ theo tài khoản của bạn trên máy chủ.
-              </p>
-            </aside>
-          </div>
+          </>
         )
       )}
-    </>
+    </div>
   );
 }

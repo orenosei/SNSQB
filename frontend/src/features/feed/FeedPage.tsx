@@ -172,13 +172,6 @@ export function FeedPage() {
         </div>
       )}
 
-      {filter !== "ALL" && (
-        <p className="x-filter-hint">
-          Đang lọc trong các hoạt động đã tải. Chọn “Xem thêm” để tìm trong các
-          hoạt động cũ hơn.
-        </p>
-      )}
-
       {query.isPending ? (
         <PostSkeletons />
       ) : (
@@ -187,13 +180,8 @@ export function FeedPage() {
             <EmptyState
               title={
                 filter === "ALL"
-                  ? "Kết nối để khám phá thêm"
+                  ? "Bảng tin chưa có hoạt động"
                   : "Chưa có hoạt động phù hợp trong phần đã tải"
-              }
-              description={
-                filter === "ALL"
-                  ? "Bảng tin chưa có hoạt động. Hãy tìm bạn học, kết bạn hoặc theo dõi để mở rộng không gian học tập."
-                  : "Tải thêm hoạt động hoặc quay lại tất cả để khám phá cộng đồng."
               }
               action={
                 filter === "ALL" ? (

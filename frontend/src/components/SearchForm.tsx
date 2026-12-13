@@ -24,17 +24,20 @@ export function SearchForm({
       role="search"
       aria-label="Tra cứu nội dung"
     >
-      <Search size={21} />
-      <label className="sr-only" htmlFor={id}>
-        {label}
-      </label>
-      <input
-        id={id}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        placeholder={placeholder}
-        required={required}
-      />
+      <div className="search-form-field">
+        <Search size={20} aria-hidden="true" />
+        <label className="sr-only" htmlFor={id}>
+          {label}
+        </label>
+        <input
+          id={id}
+          className="search-form-input"
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          placeholder={placeholder}
+          required={required}
+        />
+      </div>
       <button className="button button-primary" type="submit">
         Tìm kiếm
       </button>
