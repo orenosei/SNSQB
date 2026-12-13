@@ -26,12 +26,14 @@ export function AcademicPage({
   backTo,
   onBack,
   rightAction,
+  tabsOnly = false,
   children,
 }: {
   title?: string;
   backTo?: string;
   onBack?: () => void;
   rightAction?: ReactNode;
+  tabsOnly?: boolean;
   children: ReactNode;
 }) {
   const me = useProfile();
@@ -42,7 +44,7 @@ export function AcademicPage({
     { id: "bank", label: "Ngân hàng", to: "/question-bank" },
     { id: "practice", label: "Luyện tập", to: "/practice-catalog" },
     { id: "submissions", label: "Đóng góp", to: "/submissions" },
-    ...(isLecturer
+    ...(isLecturer && !tabsOnly
       ? [
           { id: "reviews", label: "Duyệt", to: "/lecturer/reviews" },
           { id: "exams", label: "Đề thi", to: "/lecturer/exams" },
@@ -63,6 +65,7 @@ export function AcademicPage({
         backTo={backTo}
         onBack={onBack}
         rightAction={rightAction}
+        tabsOnly={tabsOnly}
       >
         {!backTo && !onBack && (
           <TabBar tabs={tabs} ariaLabel="Không gian học tập" />
@@ -118,6 +121,7 @@ export function SubjectSelect({
   required = false,
   label = "Môn học",
   disabled = false,
+  compact = false,
 }: {
   subjects?: SubjectResponse[];
   value: string;
@@ -125,11 +129,13 @@ export function SubjectSelect({
   required?: boolean;
   label?: string;
   disabled?: boolean;
+  compact?: boolean;
 }) {
   return (
-    <div className="academic-select">
-      <span>{label}</span>
+    <div className={compact ? "x-academic-filter" : "academic-select"}>
+      {!compact && <span>{label}</span>}
       <SelectMenu
+        variant={compact ? "pill" : "default"}
         ariaLabel={label}
         value={value}
         onChange={onChange}
@@ -137,9 +143,13 @@ export function SubjectSelect({
         placeholder={required ? "Chọn môn học" : "Tất cả môn học"}
         options={[
           { value: "", label: required ? "Chọn môn học" : "Tất cả môn học" },
+          ...(compact && value && !subjects?.some((subject) => String(subject.subject_id) === value)
+            ? [{ value, label: "Môn học đã chọn" }] : []),
           ...(subjects?.map((subject) => ({
             value: String(subject.subject_id),
-            label: `${subject.code} · ${subject.name}`,
+            label: subject.code && subject.name
+              ? `${subject.code} · ${subject.name}`
+              : subject.name || subject.code || "Môn học",
           })) || []),
         ]}
       />

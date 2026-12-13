@@ -35,8 +35,7 @@
   color: var(--x-text-muted);
   font-size: 13px;
 }
-.x-shell .academic-filters,
-.x-bank-toolbar {
+.x-shell .academic-filters {
   padding: 12px 16px;
   border-bottom: 1px solid var(--x-border);
   display: flex;
@@ -74,24 +73,73 @@
   margin-inline: 16px;
 }
 
-.x-bank-toolbar {
-  flex-direction: column;
-}
-.x-bank-toolbar .search-form {
-  margin: 0;
-}
-.x-bank-filter {
+.x-academic-toolbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  color: var(--x-text-muted);
-  font-size: 14px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--x-border);
 }
-.x-bank-filter > div {
+.x-academic-toolbar > .button {
+  margin-inline-start: auto;
+}
+.x-search-form-compact {
+  flex: 1 1 156px;
+  min-width: 0;
+  gap: 4px;
+  padding-inline: 4px 12px;
+}
+.x-search-form-compact > .x-icon-btn {
+  flex: none;
+}
+.x-search-form-compact .search-form-input {
+  min-width: 0;
+  box-shadow: none;
+  padding: 0;
+}
+.x-search-form-compact .search-form-input:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+.x-academic-filter-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.x-academic-toolbar > .x-academic-filter-group {
+  flex-basis: 100%;
+}
+.x-academic-filter,
+.x-academic-filter-pill {
+  max-width: 100%;
   min-width: 0;
 }
-.x-bank-subtabs {
-  border-bottom: 1px solid var(--x-border);
+.x-academic-filter-pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  border: 1px solid var(--x-border-strong);
+  border-radius: var(--x-radius-pill);
+  padding: 4px 12px;
+  background: transparent;
+  color: var(--x-text);
+  font-size: 13px;
+  font-weight: 600;
+}
+button.x-academic-filter-pill:hover,
+button.x-academic-filter-pill[aria-pressed="true"] {
+  background: var(--x-surface-hover);
+}
+button.x-academic-filter-pill[aria-pressed="true"] {
+  border-color: var(--x-accent);
+  color: var(--x-accent);
+}
+.x-academic-topics .x-academic-filter-pill {
+  min-height: 28px;
+  color: var(--x-text-muted);
+  font-weight: 400;
+  overflow-wrap: anywhere;
 }
 
 /* Flush 1-Column X Timeline Row for Question Bank */

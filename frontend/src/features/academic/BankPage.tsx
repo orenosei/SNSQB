@@ -8,7 +8,6 @@ import {
   LoadMore,
   QueryError,
 } from "../../components/SocialFeedback";
-import { TabBar } from "../../components/ui/TabBar";
 import { validId } from "../../lib/cursor";
 import { DiscussionToggle } from "../posts/DiscussionToggle";
 import type { QuestionSearchResultDto } from "../social/types";
@@ -51,39 +50,39 @@ export function BankPage() {
     <AcademicPage
       title={selected ? "Chi tiết câu hỏi" : undefined}
       onBack={selected ? closeQuestion : undefined}
-      rightAction={
-        !selected && (
-          <Link className="button button-primary" to="/submissions/new">
-            <Plus size={16} />
-            <span>Đóng góp</span>
-          </Link>
-        )
-      }
+      tabsOnly={!selected}
     >
       {!selected && (
         <>
-          <div className="x-bank-toolbar">
+          <div className="x-academic-toolbar">
             <SearchForm
+              compact
               label="Tìm câu hỏi hoặc bộ câu hỏi"
               value={draft}
               onChange={setDraft}
               onSubmit={submit}
-              placeholder="Tìm theo từ khóa, nội dung hoặc mã câu hỏi…"
+              placeholder="Tìm câu hỏi hoặc bộ"
             />
-          </div>
-          <div className="x-bank-subtabs">
-            <TabBar
-              tabs={[
-                { id: "SESSION", label: "Bộ câu hỏi" },
-                { id: "QUESTION", label: "Câu hỏi" },
-              ]}
-              activeId={type}
-              onChange={(value) => {
-                setSelected(undefined);
-                setParams({ type: value, ...(term ? { query: term } : {}) });
-              }}
-              ariaLabel="Loại nội dung học tập"
-            />
+            <Link className="button button-primary" to="/submissions/new">
+              <Plus size={16} aria-hidden="true" />
+              Đóng góp
+            </Link>
+            <div className="x-academic-filter-group" role="group" aria-label="Loại nội dung học tập">
+              {([
+                { value: "SESSION", label: "Bộ câu hỏi" },
+                { value: "QUESTION", label: "Câu hỏi" },
+              ] as const).map(({ value, label }) => (
+                <button
+                  key={value}
+                  type="button"
+                  className="x-academic-filter-pill"
+                  aria-pressed={value === type}
+                  onClick={() => setParams({ type: value, ...(term ? { query: term } : {}) })}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
           </div>
         </>
       )}

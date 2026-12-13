@@ -8,6 +8,7 @@ export function StickyHeader({
   backTo,
   onBack,
   rightAction,
+  tabsOnly = false,
   children,
 }: {
   title: string;
@@ -15,10 +16,19 @@ export function StickyHeader({
   backTo?: string;
   onBack?: () => void;
   rightAction?: ReactNode;
+  tabsOnly?: boolean;
   children?: ReactNode;
 }) {
   const navigate = useNavigate();
   const showBack = Boolean(backTo || onBack);
+  if (tabsOnly && !showBack && !rightAction) {
+    return (
+      <header className="x-sticky-header">
+        <h1 className="sr-only">{title}</h1>
+        {children}
+      </header>
+    );
+  }
 
   return (
     <header className="x-sticky-header">

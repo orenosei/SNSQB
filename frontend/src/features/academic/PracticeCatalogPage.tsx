@@ -4,7 +4,6 @@ import { ArrowRight, Layers } from "lucide-react";
 import { Link, useLocation, useSearchParams } from "react-router";
 import { Loading } from "../../components/Feedback";
 import { SearchForm } from "../../components/SearchForm";
-import { SelectMenu } from "../../components/ui/SelectMenu";
 import {
   EmptyState,
   LoadMore,
@@ -14,7 +13,7 @@ import { nextCursor, routeId, validId } from "../../lib/cursor";
 import { useBackTarget } from "../../lib/useBackTarget";
 import type { CursorPaginationDto } from "../social/types";
 import { getAcademic, useSubjects } from "./api";
-import { AcademicPage } from "./components";
+import { AcademicPage, SubjectSelect } from "./components";
 
 interface PracticeSet {
   session_id: number;
@@ -75,13 +74,15 @@ export function PracticeCatalogPage() {
     <AcademicPage
       title={subject ? subjectName || "Bộ luyện tập theo môn" : undefined}
       backTo={subject ? backTo : undefined}
+      tabsOnly={!subject}
     >
-      <div className="x-bank-toolbar">
+      <div className="x-academic-toolbar">
         <SearchForm
+          compact
           label="Tìm bộ luyện tập"
           value={draft}
           onChange={setDraft}
-          placeholder="Tiêu đề hoặc mã bộ câu hỏi…"
+          placeholder="Tiêu đề hoặc mã bộ"
           onSubmit={(event) => {
             event.preventDefault();
             setParams(
@@ -93,38 +94,20 @@ export function PracticeCatalogPage() {
             );
           }}
         />
-        <div className="x-bank-filter">
-          <span>Môn học</span>
-          <div>
-            <SelectMenu
-              variant="pill"
-              ariaLabel="Môn học"
-              value={subject ? String(subject) : ""}
-              onChange={(val) => {
-                setParams(
-                  {
-                    ...(val ? { subject: val } : {}),
-                    ...(term ? { q: term } : {}),
-                  },
-                  { state: val ? state : undefined },
-                );
-              }}
-              options={[
-                { value: "", label: "Tất cả môn học" },
-                ...(subject &&
-                !subjects.data?.some((item) => item.subject_id === subject)
-                  ? [{ value: String(subject), label: `Môn học #${subject}` }]
-                  : []),
-                ...(subjects.data
-                  ?.filter((item) => validId(item.subject_id))
-                  .map((item) => ({
-                    value: String(item.subject_id),
-                    label: item.name || `Môn học #${item.subject_id}`,
-                  })) || []),
-              ]}
-            />
-          </div>
-        </div>
+        <SubjectSelect
+          compact
+          subjects={subjects.data?.filter((item) => validId(item.subject_id))}
+          value={subject ? String(subject) : ""}
+          onChange={(value) => {
+            setParams(
+              {
+                ...(value ? { subject: value } : {}),
+                ...(term ? { q: term } : {}),
+              },
+              { state: value ? state : undefined },
+            );
+          }}
+        />
       </div>
 
       {subjects.isError && (
@@ -151,11 +134,11 @@ export function PracticeCatalogPage() {
           ) : topics.data?.some(
               (topic) => topic.active !== false && topic.name,
             ) ? (
-            <div className="x-chip-wrap">
+            <div className="x-academic-filter-group x-academic-topics">
               {topics.data
                 .filter((topic) => topic.active !== false && topic.name)
                 .map((topic) => (
-                  <span key={topic.id} className="x-subject-pill">
+                  <span key={topic.id} className="x-academic-filter-pill">
                     {topic.name}
                   </span>
                 ))}

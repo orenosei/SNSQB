@@ -66,14 +66,10 @@ export function SubmissionsPage() {
   );
   const items = query.data?.pages.flatMap((page) => page.contents || []) || [];
   return (
-    <AcademicPage rightAction={
-      <Link className="button button-primary" to="/submissions/new">
-        <Plus size={17} aria-hidden="true" />
-        Tạo bộ câu hỏi
-      </Link>
-    }>
-      <div className="academic-filters">
+    <AcademicPage tabsOnly>
+      <div className="x-academic-toolbar">
         <SubjectSelect
+          compact
           subjects={subjects.data}
           value={subject}
           onChange={(value) =>
@@ -83,9 +79,9 @@ export function SubmissionsPage() {
             })
           }
         />
-        <label className="academic-select">
-          Trạng thái
+        <div className="x-academic-filter">
           <SelectMenu
+            variant="pill"
             ariaLabel="Trạng thái"
             value={status}
             onChange={(value) =>
@@ -101,7 +97,11 @@ export function SubmissionsPage() {
               { value: "RESOLVED", label: "Đã xử lý" },
             ]}
           />
-        </label>
+        </div>
+        <Link className="button button-primary" to="/submissions/new">
+          <Plus size={17} aria-hidden="true" />
+          Tạo bộ câu hỏi
+        </Link>
       </div>
       {subjects.error && (
         <QueryError

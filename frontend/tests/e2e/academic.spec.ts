@@ -1,4 +1,4 @@
-import { chooseOption, test, expect, signIn } from "./fixtures";
+import { chooseOption, test, expect, signIn, ok } from "./fixtures";
 import { goTo } from "./social-fixture";
 import {
   academicState,
@@ -20,6 +20,63 @@ async function fillQuestion(
   await page.getByLabel("Đúng", { exact: true }).first().check();
 }
 
+test("learning hubs share sticky navigation and retain their search and filters", async ({ page }, info) => {
+  const state = academicState();
+  state.sessions.get(60)!.owner = 303;
+  await installAcademicMock(page, state, "LECTURER");
+  const theme = info.project.name === "ui-mobile" ? "dark" : "light";
+  await page.addInitScript((mode) => localStorage.setItem("snsqb.theme", mode), theme);
+  await page.route("**/api/v1/sessions/practice-catalog?**", (route) =>
+    route.fulfill({ json: ok({
+      contents: [{ session_id: 50, title: "Ôn tập bộ lập lịch CPU", question_counts: 2 }],
+      pagination: { has_next: false },
+    }) }),
+  );
+  await signIn(page);
+  await goTo(page, "/question-bank");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+
+  const header = page.locator(".academic-page > header");
+  const tabs = header.getByRole("tablist", { name: "Không gian học tập" });
+  const expectedTabs = ["Ngân hàng", "Luyện tập", "Đóng góp"];
+  async function checkHeader(active: string) {
+    await expect(header).toHaveCSS("position", "sticky");
+    await expect(header.locator(".x-sticky-header-row")).toHaveCount(0);
+    await expect(tabs.getByRole("link")).toHaveText(expectedTabs);
+    await expect(tabs.getByRole("link", { name: active, exact: true }))
+      .toHaveAttribute("aria-current", "page");
+  }
+
+  await checkHeader("Ngân hàng");
+  await expect(page.getByRole("button", { name: "Bộ câu hỏi", pressed: true })).toBeVisible();
+  await expect(page.locator(".x-academic-toolbar").getByRole("link", { name: "Đóng góp", exact: true })).toHaveAttribute("href", "/submissions/new");
+  await expect(page.getByRole("heading", { name: "Ôn tập bộ lập lịch CPU" })).toBeVisible();
+  await page.screenshot({ path: info.outputPath("phase1-bank.png") });
+
+  await tabs.getByRole("link", { name: "Luyện tập", exact: true }).click();
+  await checkHeader("Luyện tập");
+  await expect(page.getByRole("heading", { name: "Ôn tập bộ lập lịch CPU" })).toBeVisible();
+  await page.screenshot({ path: info.outputPath("phase1-catalog.png") });
+  const search = page.getByLabel("Tìm bộ luyện tập");
+  await search.fill("IT3070_demo_50");
+  const catalogRequest = page.waitForRequest((entry) => {
+    const request = new URL(entry.url());
+    return request.pathname.endsWith("/sessions/practice-catalog") &&
+      request.searchParams.get("q") === "IT3070_demo_50";
+  });
+  await search.press("Enter");
+  await catalogRequest;
+  await expect(page).toHaveURL("/practice-catalog?q=IT3070_demo_50");
+
+  await tabs.getByRole("link", { name: "Đóng góp", exact: true }).click();
+  await checkHeader("Đóng góp");
+  await expect(page.getByRole("link", { name: "Tạo bộ câu hỏi", exact: true })).toHaveAttribute("href", "/submissions/new");
+  await expect(page.getByRole("combobox", { name: "Môn học" })).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "Trạng thái" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Bộ câu hỏi đang soạn của tôi" })).toBeVisible();
+  await page.screenshot({ path: info.outputPath("phase1-submissions.png") });
+});
+
 test("browses collections, searches questions and opens server-backed details without inventing a question GET", async ({
   page,
 }, info) => {
@@ -34,7 +91,7 @@ test("browses collections, searches questions and opens server-backed details wi
     path: info.outputPath("question-bank.png"),
     fullPage: true,
   });
-  await page.getByRole("tab", { name: "Câu hỏi", exact: true }).click();
+  await page.getByRole("button", { name: "Câu hỏi", exact: true, pressed: false }).click();
   await page.getByLabel("Tìm câu hỏi hoặc bộ câu hỏi").fill("Bộ lập lịch");
   const request = page.waitForRequest(
     (request) =>
