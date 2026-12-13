@@ -205,7 +205,7 @@ export function ExamDetailPage() {
   const [showAnswers, setShowAnswers] = useState(false);
   if (!id)
     return (
-      <AcademicPage>
+      <AcademicPage backTo="/lecturer/exams">
         <ErrorNotice message="Mã đề thi không hợp lệ." />
       </AcademicPage>
     );

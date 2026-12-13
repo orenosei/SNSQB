@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { ArrowRight, Layers } from "lucide-react";
-import { Link, useSearchParams } from "react-router";
+import { Link, useLocation, useSearchParams } from "react-router";
 import { Loading } from "../../components/Feedback";
 import { SearchForm } from "../../components/SearchForm";
 import { SelectMenu } from "../../components/ui/SelectMenu";
@@ -11,6 +11,7 @@ import {
   QueryError,
 } from "../../components/SocialFeedback";
 import { nextCursor, routeId, validId } from "../../lib/cursor";
+import { useBackTarget } from "../../lib/useBackTarget";
 import type { CursorPaginationDto } from "../social/types";
 import { getAcademic, useSubjects } from "./api";
 import { AcademicPage } from "./components";
@@ -26,11 +27,15 @@ interface PracticeSet {
 
 export function PracticeCatalogPage() {
   const [params, setParams] = useSearchParams();
+  const { state } = useLocation();
   const term = params.get("q") || "";
   const [draft, setDraft] = useState(term);
   useEffect(() => setDraft(term), [term]);
   const subject = routeId(params.get("subject") || undefined);
   const subjects = useSubjects();
+  const subjectName = subjects.data?.find((item) => item.subject_id === subject)?.name;
+  const catalogUrl = term ? `/practice-catalog?${new URLSearchParams({ q: term })}` : "/practice-catalog";
+  const backTo = useBackTarget(catalogUrl, ["/question-bank"]);
 
   const topics = useQuery({
     queryKey: ["academic", "topics", subject],
@@ -67,7 +72,10 @@ export function PracticeCatalogPage() {
     practice.data?.pages.flatMap((page) => page.contents || []) || [];
 
   return (
-    <AcademicPage>
+    <AcademicPage
+      title={subject ? subjectName || "Bộ luyện tập theo môn" : undefined}
+      backTo={subject ? backTo : undefined}
+    >
       <div className="x-bank-toolbar">
         <SearchForm
           label="Tìm bộ luyện tập"
@@ -76,10 +84,13 @@ export function PracticeCatalogPage() {
           placeholder="Tiêu đề hoặc mã bộ câu hỏi…"
           onSubmit={(event) => {
             event.preventDefault();
-            setParams({
-              ...(subject ? { subject: String(subject) } : {}),
-              ...(draft.trim() ? { q: draft.trim() } : {}),
-            });
+            setParams(
+              {
+                ...(subject ? { subject: String(subject) } : {}),
+                ...(draft.trim() ? { q: draft.trim() } : {}),
+              },
+              { state },
+            );
           }}
         />
         <div className="x-bank-filter">
@@ -90,10 +101,13 @@ export function PracticeCatalogPage() {
               ariaLabel="Môn học"
               value={subject ? String(subject) : ""}
               onChange={(val) => {
-                setParams({
-                  ...(val ? { subject: val } : {}),
-                  ...(term ? { q: term } : {}),
-                });
+                setParams(
+                  {
+                    ...(val ? { subject: val } : {}),
+                    ...(term ? { q: term } : {}),
+                  },
+                  { state: val ? state : undefined },
+                );
               }}
               options={[
                 { value: "", label: "Tất cả môn học" },

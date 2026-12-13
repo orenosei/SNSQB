@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { ArrowRight, BookOpen, HelpCircle, Layers, Plus, X } from "lucide-react";
+import { ArrowRight, BookOpen, HelpCircle, Layers, Plus } from "lucide-react";
 import { Link, useSearchParams } from "react-router";
 import { Loading } from "../../components/Feedback";
 import { SearchForm } from "../../components/SearchForm";
@@ -33,6 +33,7 @@ export function BankPage() {
   const query = useBankSearch(term, type);
   const subjects = useSubjects();
   const items = query.data?.pages.flatMap((page) => page.items || []) || [];
+  const backToBank = params.size ? `/question-bank?${params}` : "/question-bank";
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -41,39 +42,51 @@ export function BankPage() {
     setParams({ type, ...(draft.trim() ? { query: draft.trim() } : {}) });
   }
 
+  function closeQuestion() {
+    setSelected(undefined);
+    setInsights(false);
+  }
+
   return (
     <AcademicPage
+      title={selected ? "Chi tiết câu hỏi" : undefined}
+      onBack={selected ? closeQuestion : undefined}
       rightAction={
-        <Link className="button button-primary" to="/submissions/new">
-          <Plus size={16} />
-          <span>Đóng góp</span>
-        </Link>
+        !selected && (
+          <Link className="button button-primary" to="/submissions/new">
+            <Plus size={16} />
+            <span>Đóng góp</span>
+          </Link>
+        )
       }
     >
-      <div className="x-bank-toolbar">
-        <SearchForm
-          label="Tìm câu hỏi hoặc bộ câu hỏi"
-          value={draft}
-          onChange={setDraft}
-          onSubmit={submit}
-          placeholder="Tìm theo từ khóa, nội dung hoặc mã câu hỏi…"
-        />
-      </div>
-
-      <div className="x-bank-subtabs">
-        <TabBar
-          tabs={[
-            { id: "SESSION", label: "Bộ câu hỏi" },
-            { id: "QUESTION", label: "Câu hỏi" },
-          ]}
-          activeId={type}
-          onChange={(value) => {
-            setSelected(undefined);
-            setParams({ type: value, ...(term ? { query: term } : {}) });
-          }}
-          ariaLabel="Loại nội dung học tập"
-        />
-      </div>
+      {!selected && (
+        <>
+          <div className="x-bank-toolbar">
+            <SearchForm
+              label="Tìm câu hỏi hoặc bộ câu hỏi"
+              value={draft}
+              onChange={setDraft}
+              onSubmit={submit}
+              placeholder="Tìm theo từ khóa, nội dung hoặc mã câu hỏi…"
+            />
+          </div>
+          <div className="x-bank-subtabs">
+            <TabBar
+              tabs={[
+                { id: "SESSION", label: "Bộ câu hỏi" },
+                { id: "QUESTION", label: "Câu hỏi" },
+              ]}
+              activeId={type}
+              onChange={(value) => {
+                setSelected(undefined);
+                setParams({ type: value, ...(term ? { query: term } : {}) });
+              }}
+              ariaLabel="Loại nội dung học tập"
+            />
+          </div>
+        </>
+      )}
 
       {selected ? (
         <section
@@ -84,17 +97,6 @@ export function BankPage() {
             <h2>
               Câu hỏi {selected.question_code || `#${selected.question_id}`}
             </h2>
-            <button
-              type="button"
-              className="x-icon-btn"
-              aria-label="Đóng chi tiết câu hỏi"
-              onClick={() => {
-                setSelected(undefined);
-                setInsights(false);
-              }}
-            >
-              <X size={20} />
-            </button>
           </div>
           <div className="x-bank-tags">
             <StatusBadge value={selected.status} />
@@ -181,7 +183,7 @@ export function BankPage() {
                       <Link
                         className="x-activity-link"
                         to={`/practice/${item.session.session_id}`}
-                        state={{ backTo: params.size ? `/question-bank?${params}` : "/question-bank" }}
+                        state={{ backTo: backToBank }}
                       >
                         Mở bộ &amp; luyện tập <ArrowRight size={15} style={{ display: "inline", verticalAlign: "text-bottom" }} />
                       </Link>
@@ -248,35 +250,38 @@ export function BankPage() {
         </>
       )}
 
-      <section className="x-bank-subjects">
-        <div className="x-bank-subjects-head">
-          <h2>Danh mục môn học</h2>
-          <span className="x-post-meta">{subjects.data?.length ?? "—"} môn học</span>
-        </div>
-        {subjects.isPending ? (
-          <Loading label="Đang tải môn học…" />
-        ) : subjects.error ? (
-          <QueryError
-            error={subjects.error}
-            retry={() => void subjects.refetch()}
-          />
-        ) : !subjects.data?.length ? (
-          <EmptyState title="Chưa có môn học" />
-        ) : (
-          <div className="x-chip-wrap">
-            {subjects.data.map((subject) => (
-              <Link
-                to={`/practice-catalog?subject=${subject.subject_id}`}
-                className="x-chip"
-                key={subject.subject_id}
-              >
-                <BookOpen size={14} />
-                <span>{subject.code ? `${subject.code} · ` : ""}{subject.name}</span>
-              </Link>
-            ))}
+      {!selected && (
+        <section className="x-bank-subjects">
+          <div className="x-bank-subjects-head">
+            <h2>Danh mục môn học</h2>
+            <span className="x-post-meta">{subjects.data?.length ?? "—"} môn học</span>
           </div>
-        )}
-      </section>
+          {subjects.isPending ? (
+            <Loading label="Đang tải môn học…" />
+          ) : subjects.error ? (
+            <QueryError
+              error={subjects.error}
+              retry={() => void subjects.refetch()}
+            />
+          ) : !subjects.data?.length ? (
+            <EmptyState title="Chưa có môn học" />
+          ) : (
+            <div className="x-chip-wrap">
+              {subjects.data.map((subject) => (
+                <Link
+                  to={`/practice-catalog?subject=${subject.subject_id}`}
+                  state={{ backTo: backToBank }}
+                  className="x-chip"
+                  key={subject.subject_id}
+                >
+                  <BookOpen size={14} />
+                  <span>{subject.code ? `${subject.code} · ` : ""}{subject.name}</span>
+                </Link>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
     </AcademicPage>
   );
 }

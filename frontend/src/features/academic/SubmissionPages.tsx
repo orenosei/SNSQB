@@ -184,7 +184,7 @@ export function SubmissionDetailPage() {
   });
   if (!id)
     return (
-      <AcademicPage>
+      <AcademicPage backTo={backTo}>
         <ErrorNotice message="Mã bộ câu hỏi không hợp lệ." />
       </AcademicPage>
     );
@@ -299,17 +299,23 @@ export function SubmissionEditorPage() {
   const { sessionId } = useParams();
   const id = routeId(sessionId);
   const query = useSubmission(id);
+  const title = sessionId ? "Chỉnh sửa bộ câu hỏi" : "Tạo bộ câu hỏi";
+  const backTo = id ? `/submissions/${id}` : "/submissions";
   if (sessionId && !id)
     return (
-      <AcademicPage>
+      <AcademicPage title={title} backTo={backTo}>
         <ErrorNotice message="Mã bộ câu hỏi không hợp lệ." />
       </AcademicPage>
     );
   if (id && query.isPending)
-    return <Loading label="Đang kiểm tra bộ câu hỏi…" />;
+    return (
+      <AcademicPage title={title} backTo={backTo}>
+        <Loading label="Đang kiểm tra bộ câu hỏi…" />
+      </AcademicPage>
+    );
   if (id && query.error)
     return (
-      <AcademicPage>
+      <AcademicPage title={title} backTo={backTo}>
         <QueryError
           error={query.error}
           retry={() => {
@@ -320,15 +326,12 @@ export function SubmissionEditorPage() {
     );
   if (id && query.data?.status !== "PENDING")
     return (
-      <AcademicPage>
+      <AcademicPage title={title} backTo={backTo}>
         <ErrorNotice message="Chỉ bộ câu hỏi đang chờ duyệt của chính bạn mới được chỉnh sửa." />
       </AcademicPage>
     );
   return (
-    <AcademicPage
-      title={id ? "Chỉnh sửa bộ câu hỏi" : "Tạo bộ câu hỏi"}
-      backTo={id ? `/submissions/${id}` : "/submissions"}
-    >
+    <AcademicPage title={title} backTo={backTo}>
       <SubmissionForm key={id || "new"} initial={query.data} id={id} />
     </AcademicPage>
   );

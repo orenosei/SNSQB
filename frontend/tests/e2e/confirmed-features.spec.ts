@@ -251,7 +251,11 @@ test("preserves the practice catalog filter when loading more and returning from
   );
   await signIn(page);
   await goTo(page, "/practice-catalog");
+  const sectionTabs = page.getByRole("tablist", { name: "Không gian học tập" });
+  await expect(sectionTabs).toBeVisible();
   await chooseOption(page, "Môn học", /Giải tích/);
+  await expect(page.getByRole("heading", { name: "Giải tích", exact: true })).toBeVisible();
+  await expect(sectionTabs).toHaveCount(0);
   await expect(page.getByText("Tích phân")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Bộ cơ bản" })).toBeVisible();
   await page.getByRole("button", { name: "Xem thêm" }).click();
@@ -264,6 +268,10 @@ test("preserves the practice catalog filter when loading more and returning from
   await expect(page).toHaveURL("/practice/32");
   await page.getByRole("link", { name: "Quay lại", exact: true }).click();
   await expect(page).toHaveURL("/practice-catalog?subject=7");
+  await expect(sectionTabs).toHaveCount(0);
+  await page.getByRole("link", { name: "Quay lại", exact: true }).click();
+  await expect(page).toHaveURL("/practice-catalog");
+  await expect(sectionTabs).toBeVisible();
 });
 
 test("displays presence and accepts a chat group invitation", async ({

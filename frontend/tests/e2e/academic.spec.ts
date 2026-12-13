@@ -34,7 +34,7 @@ test("browses collections, searches questions and opens server-backed details wi
     path: info.outputPath("question-bank.png"),
     fullPage: true,
   });
-  await page.getByRole("button", { name: "Câu hỏi", exact: true }).click();
+  await page.getByRole("tab", { name: "Câu hỏi", exact: true }).click();
   await page.getByLabel("Tìm câu hỏi hoặc bộ câu hỏi").fill("Bộ lập lịch");
   const request = page.waitForRequest(
     (request) =>
@@ -56,12 +56,29 @@ test("browses collections, searches questions and opens server-backed details wi
       /^GET \/questions\/\d+$/.test(operation),
     ),
   ).toBe(false);
-  await page.getByRole("button", { name: "Đóng chi tiết câu hỏi" }).click();
+  const sectionTabs = page.getByRole("tablist", { name: "Không gian học tập" });
+  await expect(sectionTabs).toHaveCount(0);
+  await page.getByRole("button", { name: "Quay lại", exact: true }).click();
+  await expect(sectionTabs).toBeVisible();
+  await expect(page.getByLabel("Tìm câu hỏi hoặc bộ câu hỏi")).toHaveValue("Bộ lập lịch");
   await page.getByLabel("Tìm câu hỏi hoặc bộ câu hỏi").fill("không-có-kết-quả");
   await page.getByRole("button", { name: "Tìm kiếm", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "Chưa có kết quả phù hợp" }),
   ).toBeVisible();
+  await page.route("**/api/v1/sessions/practice-catalog?**", (route) =>
+    route.fulfill({ json: { code: "1000", data: { contents: [] } } }),
+  );
+  await page.route("**/api/v1/subjects/10/topics", (route) =>
+    route.fulfill({ json: { code: "1000", data: [] } }),
+  );
+  const bankUrl = page.url();
+  await page.getByRole("link", { name: "IT3070 · Hệ điều hành", exact: true }).click();
+  await expect(page).toHaveURL("/practice-catalog?subject=10");
+  await expect(sectionTabs).toHaveCount(0);
+  await page.getByRole("link", { name: "Quay lại", exact: true }).click();
+  await expect(page).toHaveURL(bankUrl);
+  await expect(sectionTabs).toBeVisible();
 });
 
 test("question search and own collections follow only documented pagination and filters", async ({
@@ -489,7 +506,7 @@ test("practices single/multiple answers and reviews only server grading", async 
   await installAcademicMock(page, state);
   await signIn(page);
   await goTo(page, "/practice/50");
-  await expect(page.getByRole("link", { name: "Luyện tập", exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("tablist", { name: "Không gian học tập" })).toHaveCount(0);
   await expect(
     page.locator(".x-mobile-bar").getByText("Luyện tập", { exact: true }),
   ).toHaveCount(0);
@@ -530,6 +547,7 @@ test("practices single/multiple answers and reviews only server grading", async 
     page.getByText("Đã trả lời 2/2 câu", { exact: true }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Xem kết quả", exact: true }).click();
+  await expect(page.getByRole("tablist", { name: "Không gian học tập" })).toHaveCount(0);
   await expect(
     page.getByRole("heading", { name: "Kết quả luyện tập", exact: true }),
   ).toBeVisible();
@@ -945,18 +963,19 @@ test("academic pages remain responsive across bank, editor, practice, review and
   state.sessions.get(50)!.title = longPracticeTitle;
   await installAcademicMock(page, state, "LECTURER");
   await signIn(page);
-  for (const [path, heading] of [
-    ["/question-bank", "Ngân hàng câu hỏi"],
-    ["/submissions/new", "Tạo bộ câu hỏi"],
-    ["/practice/50", longPracticeTitle],
-    ["/lecturer/reviews/70", "Duyệt phiên #70"],
-    ["/lecturer/exams/new", "Tạo đề thi tự động"],
-    ["/lecturer/exams/80", "Đề thi ôn tập học phần"],
-  ]) {
+  for (const [path, heading, showsTabs] of [
+    ["/question-bank", "Ngân hàng câu hỏi", true],
+    ["/submissions/new", "Tạo bộ câu hỏi", false],
+    ["/practice/50", longPracticeTitle, false],
+    ["/lecturer/reviews/70", "Duyệt phiên #70", false],
+    ["/lecturer/exams/new", "Tạo đề thi tự động", false],
+    ["/lecturer/exams/80", "Đề thi ôn tập học phần", false],
+  ] as const) {
     await goTo(page, path);
     await expect(
       page.getByRole("heading", { name: heading, exact: true }),
     ).toBeVisible();
+    await expect(page.getByRole("tablist", { name: "Không gian học tập" })).toHaveCount(showsTabs ? 1 : 0);
     for (const width of [320, 375, 768, 1280]) {
       await page.setViewportSize({ width, height: 900 });
       await expect

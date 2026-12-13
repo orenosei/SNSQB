@@ -437,7 +437,7 @@ test("question discussion uses QUESTION targets and has a separate comment cache
   await signIn(page);
   await goTo(page, "/question-bank?type=QUESTION");
   await page
-    .getByRole("button", { name: "Xem chi tiết câu hỏi", exact: true })
+    .getByRole("button", { name: /^Xem chi tiết câu hỏi/ })
     .first()
     .click();
   await page
@@ -447,7 +447,8 @@ test("question discussion uses QUESTION targets and has a separate comment cache
     .getByLabel("Nội dung bình luận", { exact: true })
     .fill("Mình muốn trao đổi cách giải.");
   await page
-    .getByRole("button", { name: "Gửi bình luận", exact: true })
+    .getByRole("form", { name: "Viết bình luận", exact: true })
+    .getByRole("button", { name: "Trả lời", exact: true })
     .click();
   await expect.poll(() => bodies.length).toBe(1);
   expect(bodies[0]).toMatchObject({

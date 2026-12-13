@@ -121,7 +121,7 @@ export function ReviewDetailPage() {
   return id ? (
     <ReviewSession key={id} id={id} />
   ) : (
-    <AcademicPage>
+    <AcademicPage backTo="/lecturer/reviews">
       <ErrorNotice message="Mã phiên duyệt không hợp lệ." />
     </AcademicPage>
   );
@@ -180,7 +180,7 @@ function ReviewSession({ id }: { id: number }) {
   });
   if (!id)
     return (
-      <AcademicPage>
+      <AcademicPage backTo="/lecturer/reviews">
         <ErrorNotice message="Mã phiên duyệt không hợp lệ." />
       </AcademicPage>
     );
