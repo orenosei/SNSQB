@@ -7,6 +7,7 @@ export interface TabItem {
   to?: string;
   end?: boolean;
   badge?: number | string;
+  panelId?: string;
 }
 
 export function TabBar({
@@ -95,6 +96,7 @@ export function TabBar({
             type="button"
             role="tab"
             aria-selected={isActive}
+            aria-controls={tab.panelId}
             tabIndex={isActive || activeId === undefined ? 0 : -1}
             className={className}
             onClick={() => onChange?.(tab.id)}

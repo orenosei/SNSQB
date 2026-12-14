@@ -262,11 +262,15 @@ test("preserves the practice catalog filter when loading more and returning from
   await expect(
     page.getByRole("heading", { name: "Bộ nâng cao" }),
   ).toBeVisible();
-  const openSet = page.getByRole("link", { name: "Mở bộ & luyện tập" }).last();
+  const openSet = page.getByRole("link", { name: "Mở bộ & luyện tập Bộ nâng cao" });
   await expect(openSet).toHaveAttribute("href", "/practice/32");
-  await openSet.click();
+  await openSet.focus();
+  await expect(openSet).toBeFocused();
+  await openSet.press("Enter");
   await expect(page).toHaveURL("/practice/32");
-  await page.getByRole("link", { name: "Quay lại", exact: true }).click();
+  const backToSubject = page.getByRole("link", { name: "Quay lại", exact: true });
+  await expect(backToSubject).toHaveAttribute("href", "/practice-catalog?subject=7");
+  await backToSubject.press("Enter");
   await expect(page).toHaveURL("/practice-catalog?subject=7");
   await expect(sectionTabs).toHaveCount(0);
   await page.getByRole("link", { name: "Quay lại", exact: true }).click();

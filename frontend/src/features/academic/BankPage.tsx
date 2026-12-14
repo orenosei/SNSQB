@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { ArrowRight, BookOpen, HelpCircle, Layers, Plus } from "lucide-react";
+import { BookOpen, Plus } from "lucide-react";
 import { Link, useSearchParams } from "react-router";
 import { Loading } from "../../components/Feedback";
 import { SearchForm } from "../../components/SearchForm";
@@ -12,8 +12,12 @@ import { validId } from "../../lib/cursor";
 import { DiscussionToggle } from "../posts/DiscussionToggle";
 import type { QuestionSearchResultDto } from "../social/types";
 import { useBankSearch, useSubjects } from "./api";
-import { AcademicPage, QuestionContent, StatusBadge } from "./components";
+import { AcademicPage, QuestionContent, questionStatus, sessionStatus, StatusBadge } from "./components";
+import { QuestionSetRow } from "./QuestionSetRow";
 import { QuestionInsights } from "./QuestionInsights";
+
+const bankSessionStatus: Record<string, string> = sessionStatus;
+const bankQuestionStatus: Record<string, string> = questionStatus;
 
 export function BankPage() {
   const [params, setParams] = useSearchParams();
@@ -155,83 +159,42 @@ export function BankPage() {
           <div className="x-post-list">
             {items.map((item, index) =>
               item.type === "SESSION" && item.session ? (
-                <article
-                  className="x-bank-row"
+                <QuestionSetRow
                   key={item.session.session_id || index}
-                >
-                  <span className="x-bank-row-icon" aria-hidden="true">
-                    <Layers size={19} />
-                  </span>
-                  <div className="x-bank-row-body">
-                    <div className="x-bank-tags">
-                      <span className="x-subject-pill">
-                        {item.session.subject_name || "Bộ câu hỏi"}
-                      </span>
-                      <StatusBadge value={item.session.status} />
-                      <span className="x-post-meta">
-                        · {item.session.question_count ?? "—"} câu hỏi
-                      </span>
-                    </div>
-                    <h2 className="x-bank-row-title">
-                      {item.session.title || "Bộ câu hỏi chưa có tiêu đề"}
-                    </h2>
-                    {item.session.content && (
-                      <p className="x-bank-row-desc">{item.session.content}</p>
-                    )}
-                    {validId(item.session.session_id) && (
-                      <Link
-                        className="x-activity-link"
-                        to={`/practice/${item.session.session_id}`}
-                        state={{ backTo: backToBank }}
-                      >
-                        Mở bộ &amp; luyện tập <ArrowRight size={15} style={{ display: "inline", verticalAlign: "text-bottom" }} />
-                      </Link>
-                    )}
-                  </div>
-                </article>
+                  title={item.session.title || "Bộ câu hỏi chưa có tiêu đề"}
+                  description={item.session.content}
+                  subject={item.session.subject_name}
+                  questionCount={item.session.question_count}
+                  metadata={[
+                    item.session.status && item.session.status !== "RESOLVED"
+                      ? bankSessionStatus[item.session.status] || item.session.status
+                      : undefined,
+                  ]}
+                  action={validId(item.session.session_id) ? {
+                    to: `/practice/${item.session.session_id}`,
+                    backTo: backToBank,
+                    label: "Mở bộ & luyện tập",
+                  } : undefined}
+                />
               ) : item.type === "QUESTION" && item.question ? (
-                <article
-                  className="x-bank-row"
+                <QuestionSetRow
                   key={item.question.question_id || index}
-                >
-                  <span className="x-bank-row-icon" aria-hidden="true">
-                    <HelpCircle size={19} />
-                  </span>
-                  <div className="x-bank-row-body">
-                    <div className="x-bank-tags">
-                      {item.question.subject_name && (
-                        <span className="x-subject-pill">
-                          {item.question.subject_name}
-                        </span>
-                      )}
-                      <StatusBadge value={item.question.status} />
-                      {item.question.question_code && (
-                        <span className="x-post-meta">
-                          · {item.question.question_code}
-                        </span>
-                      )}
-                      {item.question.topic_name && (
-                        <span className="x-post-meta">
-                          · {item.question.topic_name}
-                        </span>
-                      )}
-                    </div>
-                    <h2 className="x-bank-row-title">
-                      {item.question.content || "Câu hỏi"}
-                    </h2>
-                    <button
-                      type="button"
-                      className="x-activity-link"
-                      style={{ border: "none", background: "transparent", padding: 0 }}
-                      onClick={() => {
-                        setSelected(item.question);
-                        setInsights(false);
-                      }}
-                    >
-                      Xem chi tiết câu hỏi →
-                    </button>
-                  </div>
-                </article>
+                  kind="question"
+                  title={item.question.content || "Câu hỏi"}
+                  subject={item.question.subject_name}
+                  metadata={[
+                    item.question.topic_name,
+                    item.question.question_code,
+                    item.question.status ? bankQuestionStatus[item.question.status] || item.question.status : undefined,
+                  ]}
+                  action={{
+                    label: "Xem chi tiết câu hỏi",
+                    onClick: () => {
+                      setSelected(item.question);
+                      setInsights(false);
+                    },
+                  }}
+                />
               ) : null,
             )}
           </div>
@@ -250,7 +213,7 @@ export function BankPage() {
       )}
 
       {!selected && (
-        <section className="x-bank-subjects">
+        <section className="x-bank-subjects x-bank-subjects-mobile">
           <div className="x-bank-subjects-head">
             <h2>Danh mục môn học</h2>
             <span className="x-post-meta">{subjects.data?.length ?? "—"} môn học</span>

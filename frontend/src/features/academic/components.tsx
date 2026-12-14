@@ -101,14 +101,14 @@ export const questionStatus = {
   APPROVED: "Đã duyệt",
   REJECTED: "Từ chối",
 };
-export function StatusBadge({ value }: { value?: string }) {
+export function StatusBadge({ value, inline = false }: { value?: string; inline?: boolean }) {
   const labels: Record<string, string> = {
     ...sessionStatus,
     ...questionStatus,
   };
   return (
     <span
-      className={`academic-badge status-${value?.toLowerCase() || "unknown"}`}
+      className={`academic-badge${inline ? " academic-badge-inline" : ""} status-${value?.toLowerCase() || "unknown"}`}
     >
       {value ? labels[value] || value : "Chưa có trạng thái"}
     </span>

@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
-import { Layers, Pencil, Plus, Trash2 } from "lucide-react";
+import { Pencil, Plus, Trash2 } from "lucide-react";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { ErrorNotice, Loading } from "../../components/Feedback";
 import {
@@ -9,6 +9,7 @@ import {
   LoadMore,
   QueryError,
 } from "../../components/SocialFeedback";
+import { OverflowActions } from "../../components/ui/OverflowActions";
 import { SelectMenu } from "../../components/ui/SelectMenu";
 import { errorMessage } from "../../lib/api";
 import { formatTime, routeId, validId } from "../../lib/cursor";
@@ -29,7 +30,8 @@ import {
   deleteSubmission,
   refreshAcademic,
 } from "./api";
-import { AcademicPage, QuestionContent, SubjectSelect } from "./components";
+import { AcademicPage, QuestionContent, StatusBadge, SubjectSelect } from "./components";
+import { QuestionSetRow } from "./QuestionSetRow";
 import { DiscussionToggle } from "../posts/DiscussionToggle";
 import {
   emptyQuestion,
@@ -40,16 +42,10 @@ import {
   type QuestionDraft,
 } from "./QuestionEditor";
 
-const submissionStatuses = {
-  PENDING: "Chờ duyệt",
-  REVIEWING: "Đang duyệt",
-  RESOLVED: "Đã xử lý",
-};
 function submissionContext(session: SubmissionSessionSummaryDto) {
   return [
     session.class_code ? `Lớp ${session.class_code}` : undefined,
     session.semester_name ? `Học kỳ ${session.semester_name}` : undefined,
-    session.status ? submissionStatuses[session.status] : "Chưa có trạng thái",
   ]
     .filter(Boolean)
     .join(" · ");
@@ -116,35 +112,21 @@ export function SubmissionsPage() {
           {!items.length && !query.isError && (
             <EmptyState title="Chưa có bộ câu hỏi phù hợp" />
           )}
-          <div className="bank-grid">
+          <div className="x-post-list">
             {items.map((session, index) => (
-              <article
-                className="surface collection-card"
+              <QuestionSetRow
                 key={session.session_id || index}
-              >
-                <span className="collection-icon">
-                  <Layers size={23} />
-                </span>
-                <span className="muted text-sm">{session.subject_name}</span>
-                <h2>{session.title || session.session_code}</h2>
-                <p>{session.content}</p>
-                <p className="muted text-sm">{submissionContext(session)}</p>
-                <div className="collection-footer">
-                  <span>
-                    {session.question_counts ?? "—"} câu ·{" "}
-                    {formatTime(session.created_at)}
-                  </span>
-                  {validId(session.session_id) && (
-                    <Link
-                      className="text-button"
-                      to={`/submissions/${session.session_id}`}
-                      state={{ backTo: params.size ? `/submissions?${params}` : "/submissions" }}
-                    >
-                      Xem bộ câu hỏi →
-                    </Link>
-                  )}
-                </div>
-              </article>
+                title={session.title || session.session_code || "Bộ câu hỏi"}
+                description={session.content}
+                subject={session.subject_name}
+                questionCount={session.question_counts}
+                metadata={[submissionContext(session), <StatusBadge value={session.status} inline />, formatTime(session.created_at)]}
+                action={validId(session.session_id) ? {
+                  to: `/submissions/${session.session_id}`,
+                  backTo: params.size ? `/submissions?${params}` : "/submissions",
+                  label: "Xem bộ câu hỏi",
+                } : undefined}
+              />
             ))}
           </div>
           {query.isError && (
@@ -171,6 +153,7 @@ export function SubmissionDetailPage() {
   const id = routeId(sessionId);
   const backTo = useBackTarget("/submissions");
   const query = useSubmission(id);
+  const context = query.data ? submissionContext(query.data) : "";
   const [confirm, setConfirm] = useState(false);
   const client = useQueryClient();
   const navigate = useNavigate();
@@ -202,41 +185,48 @@ export function SubmissionDetailPage() {
               <h2>{query.data.title || "Bộ câu hỏi"}</h2>
               <p className="muted">{query.data.session_code}</p>
             </div>
-            <Link className="button button-primary" to={`/practice/${id}`}>
-              Mở luyện tập
-            </Link>
+            <div className="x-submission-actions">
+              <Link className="button button-primary" to={`/practice/${id}`}>
+                Mở luyện tập
+              </Link>
+              {query.data.status === "PENDING" && (
+                <OverflowActions label="Tùy chọn bộ câu hỏi">
+                  {(close) => (
+                    <>
+                      <Link to={`/submissions/${id}/edit`} onClick={close}>
+                        <Pencil size={16} aria-hidden="true" />
+                        Chỉnh sửa bộ câu hỏi
+                      </Link>
+                      <button
+                        type="button"
+                        className="x-overflow-danger"
+                        onClick={() => {
+                          close();
+                          mutation.reset();
+                          setConfirm(true);
+                        }}
+                      >
+                        <Trash2 size={16} aria-hidden="true" />
+                        Xóa bộ câu hỏi
+                      </button>
+                    </>
+                  )}
+                </OverflowActions>
+              )}
+            </div>
           </div>
           <div className="surface submission-summary">
             <p>{query.data.content}</p>
-            <p className="muted text-sm">{submissionContext(query.data)}</p>
+            <p className="muted text-sm">
+              {context && <>{context} · </>}
+              <StatusBadge value={query.data.status} inline />
+            </p>
             <p className="muted text-sm">
               {query.data.reviewed_by_lecturer
                 ? `Giảng viên duyệt: ${query.data.reviewed_by_lecturer}`
                 : "Chưa có thông tin người duyệt"}{" "}
               · {formatTime(query.data.created_at)}
             </p>
-            {query.data.status === "PENDING" && (
-              <div className="inline-actions">
-                <span className="academic-badge status-pending">Chờ duyệt</span>
-                <Link
-                  className="button button-secondary"
-                  to={`/submissions/${id}/edit`}
-                >
-                  <Pencil size={15} />
-                  Chỉnh sửa bộ câu hỏi
-                </Link>
-                <button
-                  className="button button-secondary"
-                  onClick={() => {
-                    mutation.reset();
-                    setConfirm(true);
-                  }}
-                >
-                  <Trash2 size={15} />
-                  Xóa bộ câu hỏi
-                </button>
-              </div>
-            )}
             {query.data.status !== "PENDING" && (
               <p className="academic-help">
                 Bộ câu hỏi không ở trạng thái chờ duyệt hoặc chưa có thông tin

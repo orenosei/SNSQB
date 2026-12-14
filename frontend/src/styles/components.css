@@ -942,3 +942,48 @@ dialog.confirm-dialog p {
   outline: 2px solid var(--x-accent);
   outline-offset: 2px;
 }
+
+
+.x-overflow-actions {
+  position: relative;
+  flex: none;
+}
+.x-overflow-actions summary {
+  list-style: none;
+}
+.x-overflow-actions summary::-webkit-details-marker {
+  display: none;
+}
+.x-overflow-actions-panel {
+  position: absolute;
+  inset-inline-end: 0;
+  inset-block-start: 100%;
+  z-index: 6;
+  min-width: max-content;
+  border: 1px solid var(--x-border);
+  border-radius: var(--x-radius-menu);
+  background: var(--x-surface-elevated);
+  box-shadow: var(--x-shadow-float);
+  overflow: hidden;
+}
+.x-overflow-actions-panel > :is(a, button) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 14px;
+  border: 0;
+  background: transparent;
+  color: var(--x-text);
+  text-align: start;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.x-overflow-actions-panel > :is(a, button):hover,
+.x-overflow-actions-panel > :is(a, button):focus-visible {
+  background: var(--x-surface-hover);
+}
+.x-overflow-actions-panel > .x-overflow-danger {
+  color: var(--x-like);
+}

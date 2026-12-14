@@ -372,7 +372,6 @@
 .academic-form label,
 .exam-create-form label,
 .lecturer-question-editor label,
-.rating-form label,
 .review-actions > label,
 .export-controls > label {
   font-size: 12px;
@@ -635,9 +634,9 @@
   color: var(--x-text-muted);
 }
 .practice-navigation {
-  padding-top: 12px;
+  margin: 24px 0;
+  padding-top: 16px;
   border-top: 1px solid var(--x-border);
-  margin-bottom: 12px;
 }
 .question-map {
   display: flex;
@@ -748,51 +747,156 @@
   margin-top: 7px;
 }
 .question-insights {
-  padding-top: 25px;
-  margin-top: 25px;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--x-border);
 }
-.question-insights h3 {
+.question-insights-header,
+.question-stats,
+.question-rating-options,
+.question-rating-meta,
+.question-rating-value {
+  display: flex;
+  align-items: center;
+}
+.question-insights-header {
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 8px;
+}
+.question-insights-header h3 {
+  margin: 0;
   font-size: 16px;
-  font-weight: var(--weight-h3);
+}
+.question-rating-options label:hover {
+  background: var(--x-surface-hover);
+}
+.question-stats {
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  padding: 4px 0 12px;
+  font-size: 13px;
+  color: var(--x-text-muted);
+}
+.question-stats > div {
+  display: flex;
+  gap: 5px;
+}
+.question-stats strong {
+  color: var(--x-text);
+}
+.question-insights > [role="tabpanel"] {
+  border-bottom: 1px solid var(--x-border);
 }
 .question-insights .loading-state {
-  min-height: 100px;
-  font-size: 12px;
+  min-height: 64px;
 }
 .rating-form {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  margin-top: 25px;
+  display: grid;
+  gap: 12px;
+  padding: 14px 0;
 }
-.rating-form > label:not(.check-label) {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+.rating-form > label {
+  display: grid;
+  gap: 6px;
+  color: var(--x-text-muted);
 }
-.rating-form select,
 .rating-form textarea {
-  font-size: 12px;
+  width: 100%;
+  font-size: 15px;
+  resize: vertical;
 }
 .rating-form > .button {
-  align-self: start;
+  justify-self: end;
 }
-.rating-list > div:not(.query-error) {
-  border-top: 1px solid #eef0f4;
-  padding: 17px 0;
-  font-size: 12px;
+.question-rating-picker {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-inline-size: 0;
 }
-.rating-list p {
-  line-height: 1.8;
+.question-rating-picker legend {
+  padding: 0;
+  font-size: 13px;
+  color: var(--x-text-muted);
+}
+.question-rating-options {
+  flex-wrap: wrap;
+  gap: 2px;
+}
+.question-rating-options label {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  min-height: 44px;
+  border-radius: var(--x-radius-pill);
+  cursor: pointer;
+  color: var(--x-text-muted);
+}
+.question-rating-options label:has(input:disabled) {
+  opacity: .55;
+  cursor: default;
+}
+.question-rating-options input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: inherit;
+  margin: 0;
+}
+.question-rating-options label:has(input:focus-visible) {
+  outline: 2px solid var(--x-accent);
+  outline-offset: -2px;
+}
+.question-rating-options .rating-selected,
+.question-rating-value {
+  color: var(--x-accent);
+}
+.question-rating-options label:first-child:has(input:checked) {
+  background: var(--x-surface-hover);
+  color: var(--x-accent);
+  font-weight: 700;
+}
+.question-rating-score,
+.question-rating-status,
+.question-rating-meta {
+  font-size: 13px;
+  color: var(--x-text-muted);
+}
+.question-rating-status {
+  padding: 12px 0;
+  margin: 0;
+}
+.question-rating-reply {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 0;
+  border-top: 1px solid var(--x-border);
+}
+.question-rating-reply-body {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.question-rating-meta {
+  flex-wrap: wrap;
+  gap: 2px 8px;
+}
+.question-rating-meta strong {
+  color: var(--x-text);
+  font-size: 15px;
+}
+.question-rating-value {
+  display: inline-flex;
+  gap: 4px;
+  font-size: 13px;
+}
+.question-rating-reply p {
+  margin: 4px 0 0;
   white-space: pre-wrap;
-  margin-top: 6px;
-}
-.rating-list time {
-  color: #929dac;
-  font-size: 9px;
-  display: block;
-  margin-top: 7px;
+  font-size: 15px;
 }
 .review-start {
   text-align: center;

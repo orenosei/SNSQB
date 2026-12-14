@@ -28,9 +28,27 @@ test("learning hubs share sticky navigation and retain their search and filters"
   await page.addInitScript((mode) => localStorage.setItem("snsqb.theme", mode), theme);
   await page.route("**/api/v1/sessions/practice-catalog?**", (route) =>
     route.fulfill({ json: ok({
-      contents: [{ session_id: 50, title: "Ôn tập bộ lập lịch CPU", question_counts: 2 }],
+      contents: [
+        {
+          session_id: 50,
+          session_code: "IT3070_demo_50",
+          title: "Ôn tập bộ lập lịch CPU",
+          subject_name: "Hệ điều hành",
+          question_counts: 2,
+        },
+        {
+          session_id: 61,
+          title: "Ôn tập quản lý bộ nhớ, phân trang và bộ nhớ ảo",
+          subject_name: "Hệ điều hành",
+          question_counts: 12,
+          content: "Bộ câu hỏi ôn tập về cách hệ điều hành quản lý bộ nhớ. Nội dung bao gồm phân trang, địa chỉ ảo và cách xử lý lỗi trang khi tiến trình truy cập dữ liệu.",
+        },
+      ],
       pagination: { has_next: false },
     }) }),
+  );
+  await page.route("**/api/v1/subjects/10/topics", (route) =>
+    route.fulfill({ json: ok([{ id: 1, name: "Tiến trình", active: true }]) }),
   );
   await signIn(page);
   await goTo(page, "/question-bank");
@@ -47,16 +65,45 @@ test("learning hubs share sticky navigation and retain their search and filters"
       .toHaveAttribute("aria-current", "page");
   }
 
+  async function checkSidebar() {
+    if (info.project.name !== "ui-mobile") {
+      const sidebar = page.getByRole("region", { name: "Luyện tập theo môn học" });
+      await expect(sidebar.getByRole("link", { name: "IT3070 · Hệ điều hành", exact: true }))
+        .toHaveAttribute("href", /\/practice-catalog\?(?:.*&)?subject=10(?:&|$)/);
+      await expect(sidebar.getByRole("link", { name: "Video bài giảng" })).toHaveAttribute("href", "/videos");
+    }
+  }
+
   await checkHeader("Ngân hàng");
+  await checkSidebar();
   await expect(page.getByRole("button", { name: "Bộ câu hỏi", pressed: true })).toBeVisible();
   await expect(page.locator(".x-academic-toolbar").getByRole("link", { name: "Đóng góp", exact: true })).toHaveAttribute("href", "/submissions/new");
-  await expect(page.getByRole("heading", { name: "Ôn tập bộ lập lịch CPU" })).toBeVisible();
-  await page.screenshot({ path: info.outputPath("phase1-bank.png") });
+  const bankSet = page.getByRole("heading", { name: "Ôn tập bộ lập lịch CPU" });
+  await expect(bankSet).toBeVisible();
+  const bankRow = page.getByRole("link", { name: "Mở bộ & luyện tập Ôn tập bộ lập lịch CPU" });
+  await expect(bankRow.locator(".x-question-set-heading .x-question-set-meta")).toHaveText("Hệ điều hành");
+  await expect(bankRow.locator(".x-question-set-footer")).toContainText("2 câu hỏi");
+  await expect(bankRow.getByText("Đã xử lý", { exact: true })).toHaveCount(0);
+  await expect(bankRow.locator(".x-question-set-icon")).toHaveCSS("width", "42px");
+  await expect(bankRow.locator(".x-question-set-action")).toHaveText("");
+  await expect(bankRow.locator(".x-question-set-action svg")).toHaveAttribute("width", "24");
+  await expect(bankSet).toHaveCSS("line-height", "23px");
+  await expect(bankSet).toHaveCSS("text-wrap-style", "auto");
+  await page.screenshot({ path: info.outputPath("learning-final-bank.png") });
+  await bankSet.click();
+  await expect(page).toHaveURL("/practice/50");
+  await page.getByRole("link", { name: "Quay lại", exact: true }).click();
+  await expect(page).toHaveURL("/question-bank");
 
   await tabs.getByRole("link", { name: "Luyện tập", exact: true }).click();
   await checkHeader("Luyện tập");
+  await checkSidebar();
   await expect(page.getByRole("heading", { name: "Ôn tập bộ lập lịch CPU" })).toBeVisible();
-  await page.screenshot({ path: info.outputPath("phase1-catalog.png") });
+  const catalogRow = page.getByRole("link", { name: "Mở bộ & luyện tập Ôn tập bộ lập lịch CPU" });
+  await expect(catalogRow).not.toContainText("IT3070_demo_50");
+  await expect(catalogRow.locator(".x-question-set-description")).toHaveCount(0);
+  await expect(page.getByText(/Bộ câu hỏi ôn tập về cách hệ điều hành/)).toBeVisible();
+  await page.screenshot({ path: info.outputPath("learning-final-catalog.png") });
   const search = page.getByLabel("Tìm bộ luyện tập");
   await search.fill("IT3070_demo_50");
   const catalogRequest = page.waitForRequest((entry) => {
@@ -70,11 +117,31 @@ test("learning hubs share sticky navigation and retain their search and filters"
 
   await tabs.getByRole("link", { name: "Đóng góp", exact: true }).click();
   await checkHeader("Đóng góp");
+  await checkSidebar();
   await expect(page.getByRole("link", { name: "Tạo bộ câu hỏi", exact: true })).toHaveAttribute("href", "/submissions/new");
   await expect(page.getByRole("combobox", { name: "Môn học" })).toBeVisible();
   await expect(page.getByRole("combobox", { name: "Trạng thái" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Bộ câu hỏi đang soạn của tôi" })).toBeVisible();
-  await page.screenshot({ path: info.outputPath("phase1-submissions.png") });
+  const submission = page.getByRole("link", { name: "Xem bộ câu hỏi Bộ câu hỏi đang soạn của tôi" });
+  await expect(submission).toContainText("Lớp 171146 · Học kỳ 20261 · Chờ duyệt");
+  await expect(submission.locator(".x-question-set-footer")).toContainText("1 câu hỏi");
+  await page.screenshot({ path: info.outputPath("learning-final-submissions.png") });
+  if (info.project.name !== "ui-mobile") {
+    await page.getByRole("region", { name: "Luyện tập theo môn học" })
+      .getByRole("link", { name: "IT3070 · Hệ điều hành", exact: true }).click();
+    await expect(page).toHaveURL("/practice-catalog?subject=10");
+    const back = page.getByRole("link", { name: "Quay lại", exact: true });
+    await expect(back).toHaveAttribute("href", "/submissions");
+    await back.press("Enter");
+    await expect(page).toHaveURL("/submissions");
+  }
+  await submission.getByText("Câu hỏi do mình đóng góp.").click();
+  await expect(page).toHaveURL("/submissions/60");
+  await page.getByRole("button", { name: "Tùy chọn bộ câu hỏi" }).click();
+  await expect(page.getByRole("button", { name: "Xóa bộ câu hỏi", exact: true })).toBeVisible();
+  const menu = await page.locator(".x-overflow-actions-panel").boundingBox();
+  expect(menu?.x).toBeGreaterThanOrEqual(0);
+  expect(menu!.x + menu!.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+  await page.screenshot({ path: info.outputPath("learning-final-submission-menu.png") });
 });
 
 test("browses collections, searches questions and opens server-backed details without inventing a question GET", async ({
@@ -82,6 +149,8 @@ test("browses collections, searches questions and opens server-backed details wi
 }, info) => {
   const state = academicState();
   await installAcademicMock(page, state);
+  const theme = info.project.name === "ui-mobile" ? "dark" : "light";
+  await page.addInitScript((mode) => localStorage.setItem("snsqb.theme", mode), theme);
   await signIn(page);
   await goTo(page, "/question-bank");
   await expect(
@@ -102,9 +171,22 @@ test("browses collections, searches questions and opens server-backed details wi
   expect(new URL((await request).url()).searchParams.get("type")).toBe(
     "QUESTION",
   );
-  await page
-    .getByRole("button", { name: "Xem chi tiết câu hỏi", exact: false })
-    .click();
+  const questionRow = page.getByRole("article").filter({ hasText: "Bộ lập lịch CPU làm nhiệm vụ gì?" });
+  const questionAction = questionRow.getByRole("button", { name: /^Xem chi tiết câu hỏi/ });
+  await expect(questionRow.locator(".x-question-set-icon")).toHaveCSS("width", "42px");
+  await expect(questionRow.locator(".x-question-set-heading .x-question-set-meta")).toHaveText("Hệ điều hành");
+  await expect(questionRow.getByRole("heading")).toHaveCSS("line-height", "23px");
+  await expect(questionAction).toHaveText("");
+  await expect(questionAction.locator("svg")).toHaveAttribute("width", "24");
+  await page.screenshot({ path: info.outputPath("phase2-bank-questions.png") });
+
+  if (info.project.name === "ui-mobile") {
+    await questionAction.focus();
+    await expect(questionAction).toBeFocused();
+    await questionAction.press("Enter");
+  } else {
+    await questionRow.click({ position: { x: 22, y: 22 } });
+  }
   await expect(
     page.getByRole("region", { name: "Chi tiết câu hỏi" }),
   ).toContainText("Phương án thứ nhất");
@@ -202,9 +284,14 @@ test("creates, edits and deletes a pending owned collection with correct create/
   expect(created.questions[0]).not.toHaveProperty("source");
   expect(created.questions[0]).not.toHaveProperty("question_id");
   await expect(page).toHaveURL("/submissions/100");
-  await page
-    .getByRole("link", { name: "Chỉnh sửa bộ câu hỏi", exact: true })
-    .click();
+  const actions = page.getByRole("button", { name: "Tùy chọn bộ câu hỏi", exact: true });
+  await actions.press("Enter");
+  await expect(page.getByRole("link", { name: "Chỉnh sửa bộ câu hỏi", exact: true })).toBeVisible();
+  await actions.press("Escape");
+  await expect(actions).toBeFocused();
+  await expect(page.getByRole("link", { name: "Chỉnh sửa bộ câu hỏi", exact: true })).toBeHidden();
+  await actions.click();
+  await page.getByRole("link", { name: "Chỉnh sửa bộ câu hỏi", exact: true }).click();
   await page
     .getByLabel("Nội dung câu hỏi 1", { exact: true })
     .fill("Nội dung đã được sửa lại");
@@ -231,6 +318,7 @@ test("creates, edits and deletes a pending owned collection with correct create/
   await expect(
     page.getByText("Nội dung đã được sửa lại", { exact: true }),
   ).toBeVisible();
+  await actions.click();
   await page
     .getByRole("button", { name: "Xóa bộ câu hỏi", exact: true })
     .click();
@@ -239,6 +327,8 @@ test("creates, edits and deletes a pending owned collection with correct create/
     .getByRole("button", { name: "Hủy", exact: true })
     .click();
   expect(state.sessions.has(100)).toBe(true);
+  await expect(actions).toBeFocused();
+  await actions.click();
   await page
     .getByRole("button", { name: "Xóa bộ câu hỏi", exact: true })
     .click();
@@ -509,9 +599,7 @@ test("does not expose edits for processed collections or another owner", async (
       { exact: false },
     ),
   ).toBeVisible();
-  await expect(
-    page.getByRole("link", { name: "Chỉnh sửa bộ câu hỏi", exact: true }),
-  ).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Tùy chọn bộ câu hỏi" })).toHaveCount(0);
   await goTo(page, "/submissions/60/edit");
   await expect(page.getByRole("alert")).toContainText(
     "đang chờ duyệt của chính bạn",
@@ -543,9 +631,7 @@ test("does not grant edit/delete when owner detail omits status", async ({
   await expect(
     page.getByText("Chưa có trạng thái", { exact: true }),
   ).toBeVisible();
-  await expect(
-    page.getByRole("link", { name: "Chỉnh sửa bộ câu hỏi", exact: true }),
-  ).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Tùy chọn bộ câu hỏi" })).toHaveCount(0);
   await expect(
     page.getByRole("button", { name: "Xóa bộ câu hỏi", exact: true }),
   ).toHaveCount(0);
@@ -725,25 +811,38 @@ test("question ratings use 0–4 and render server statistics/results", async ({
 }) => {
   const state = academicState();
   await installAcademicMock(page, state);
+  await page.route("**/api/v1/comments?**", (route) =>
+    route.fulfill({ json: ok({ items: [], pagination: { has_next: false } }) }),
+  );
+  await page.addInitScript((theme) => localStorage.setItem("snsqb.theme", theme),
+    test.info().project.name === "ui-mobile" ? "dark" : "light",
+  );
   await signIn(page);
   await goTo(page, "/practice/50");
-  await page
-    .getByRole("button", { name: "Xem thống kê và đánh giá", exact: true })
-    .click();
   await expect(page.getByText("75%", { exact: true })).toBeVisible();
-  await chooseOption(page, "Mức đánh giá câu hỏi", "0 / 4");
-  await page.getByLabel("Báo câu hỏi có lỗi", { exact: false }).check();
+  const tabs = page.getByRole("tablist", { name: "Trao đổi về câu hỏi" });
+  await tabs.getByRole("tab", { name: "Thảo luận" }).click();
+  await expect(page.getByRole("tabpanel", { name: "Thảo luận" })).toBeVisible();
+  await tabs.getByRole("tab", { name: "Nhận xét" }).click();
+  await page.getByRole("button", { name: "Tùy chọn câu hỏi" }).click();
+  await expect(page.getByRole("button", { name: "Báo lỗi câu hỏi" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  const four = page.getByRole("radio", { name: "4 / 4", exact: true });
+  await expect(four).toBeChecked();
+  await four.press("ArrowLeft");
+  await expect(page.getByRole("radio", { name: "3 / 4", exact: true })).toBeChecked();
+  await page.getByRole("radio", { name: "0 / 4", exact: true }).check();
   await page
-    .getByLabel("Nhận xét", { exact: true })
+    .getByLabel("Nhận xét (tùy chọn)", { exact: true })
     .fill("Cần kiểm tra cách diễn đạt.");
   const request = page.waitForRequest("**/questions/501/rate");
   await page.getByRole("button", { name: "Gửi đánh giá", exact: true }).click();
   expect((await request).postDataJSON()).toEqual({
     rating: 0,
-    is_error: true,
     comment: "Cần kiểm tra cách diễn đạt.",
   });
-  await expect(page.getByRole("status")).toContainText("Trung bình mới: 3.75");
+  await expect(page.getByRole("status")).toContainText("Đã gửi đánh giá.");
+  await expect(page.getByText("Bạn đã đánh giá câu hỏi này.")).toBeVisible();
 });
 
 for (const path of [

@@ -20,12 +20,15 @@ export function ConfirmDialog({
   onClose: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const cancelButton = useRef<HTMLButtonElement>(null);
   useEffect(() => {
+    const dialog = ref.current;
     const previous = document.activeElement as HTMLElement | null;
-    ref.current?.showModal();
+    dialog?.showModal();
+    cancelButton.current?.focus();
     return () => {
-      ref.current?.close();
-      previous?.focus();
+      dialog?.close();
+      if (previous?.isConnected) previous.focus();
     };
   }, []);
   return (
@@ -59,7 +62,7 @@ export function ConfirmDialog({
       <div className="form-actions">
         <button
           type="button"
-          autoFocus
+          ref={cancelButton}
           className="button button-secondary"
           disabled={pending}
           onClick={onClose}

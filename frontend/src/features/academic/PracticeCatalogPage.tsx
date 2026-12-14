@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { ArrowRight, Layers } from "lucide-react";
-import { Link, useLocation, useSearchParams } from "react-router";
+import { useLocation, useSearchParams } from "react-router";
 import { Loading } from "../../components/Feedback";
 import { SearchForm } from "../../components/SearchForm";
 import {
@@ -14,6 +13,7 @@ import { useBackTarget } from "../../lib/useBackTarget";
 import type { CursorPaginationDto } from "../social/types";
 import { getAcademic, useSubjects } from "./api";
 import { AcademicPage, SubjectSelect } from "./components";
+import { QuestionSetRow } from "./QuestionSetRow";
 
 interface PracticeSet {
   session_id: number;
@@ -34,7 +34,7 @@ export function PracticeCatalogPage() {
   const subjects = useSubjects();
   const subjectName = subjects.data?.find((item) => item.subject_id === subject)?.name;
   const catalogUrl = term ? `/practice-catalog?${new URLSearchParams({ q: term })}` : "/practice-catalog";
-  const backTo = useBackTarget(catalogUrl, ["/question-bank"]);
+  const backTo = useBackTarget(catalogUrl, ["/question-bank", "/submissions"]);
 
   const topics = useQuery({
     queryKey: ["academic", "topics", subject],
@@ -158,43 +158,18 @@ export function PracticeCatalogPage() {
           )}
           <div className="x-post-list">
             {sets.map((item) => (
-              <article className="x-bank-row" key={item.session_id}>
-                <span className="x-bank-row-icon" aria-hidden="true">
-                  <Layers size={19} />
-                </span>
-                <div className="x-bank-row-body">
-                  <div className="x-bank-tags">
-                    {item.subject_name && (
-                      <span className="x-subject-pill">{item.subject_name}</span>
-                    )}
-                    {item.session_code && (
-                      <span className="x-post-meta">{item.session_code}</span>
-                    )}
-                    <span className="x-post-meta">
-                      · {item.question_counts ?? "—"} câu hỏi
-                    </span>
-                  </div>
-                  <h2 className="x-bank-row-title">
-                    {item.title || "Bộ câu hỏi luyện tập"}
-                  </h2>
-                  {item.content && (
-                    <p className="x-bank-row-desc">{item.content}</p>
-                  )}
-                  {validId(item.session_id) && (
-                    <Link
-                      className="x-activity-link"
-                      to={`/practice/${item.session_id}`}
-                      state={{ backTo: params.size ? `/practice-catalog?${params}` : "/practice-catalog" }}
-                    >
-                      Mở bộ &amp; luyện tập{" "}
-                      <ArrowRight
-                        size={15}
-                        style={{ display: "inline", verticalAlign: "text-bottom" }}
-                      />
-                    </Link>
-                  )}
-                </div>
-              </article>
+              <QuestionSetRow
+                key={item.session_id}
+                title={item.title || "Bộ câu hỏi luyện tập"}
+                description={item.content}
+                subject={item.subject_name}
+                questionCount={item.question_counts}
+                action={validId(item.session_id) ? {
+                  to: `/practice/${item.session_id}`,
+                  backTo: params.size ? `/practice-catalog?${params}` : "/practice-catalog",
+                  label: "Mở bộ & luyện tập",
+                } : undefined}
+              />
             ))}
           </div>
           {practice.isError && (

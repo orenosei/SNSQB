@@ -17,7 +17,6 @@ import type {
   SessionQuestionsResponse,
 } from "./types";
 import { QuestionInsights } from "./QuestionInsights";
-import { DiscussionToggle } from "../posts/DiscussionToggle";
 
 interface SavedAnswer {
   selected: string[];
@@ -91,7 +90,6 @@ function PracticeSession({ id }: { id: number }) {
   const [selected, setSelected] = useState<string[]>([]);
   const [results, setResults] = useState(false);
   const [validation, setValidation] = useState("");
-  const [insights, setInsights] = useState(false);
   const [reloadRequired, setReloadRequired] = useState(new Set<number>());
   const questions = query.data?.questions || [];
   const question =
@@ -162,7 +160,6 @@ function PracticeSession({ id }: { id: number }) {
     setIndex(position);
     setSelected([]);
     setValidation("");
-    setInsights(false);
     mutation.reset();
   }
   async function reload() {
@@ -224,10 +221,7 @@ function PracticeSession({ id }: { id: number }) {
         </div>
         <button
           className="button button-secondary"
-          onClick={() => {
-            setResults(!results);
-            setInsights(false);
-          }}
+          onClick={() => setResults(!results)}
           disabled={mutation.isPending}
         >
           {results ? "Trở lại câu hỏi" : "Xem kết quả"}
@@ -420,22 +414,13 @@ function PracticeSession({ id }: { id: number }) {
                 </button>
               </div>
               {validId(question.question_id) && (
-                <button
-                  className="text-button"
-                  onClick={() => setInsights(!insights)}
-                >
-                  {insights
-                    ? "Ẩn đánh giá cộng đồng"
-                    : "Xem thống kê và đánh giá"}
-                </button>
-              )}
-              {insights && validId(question.question_id) && (
                 <QuestionInsights
+                  key={question.question_id}
                   questionId={question.question_id}
                   canRate={!question.my_interaction?.rated}
+                  withDiscussion
                 />
               )}
-              {validId(question.question_id) && <DiscussionToggle key={question.question_id} id={question.question_id} type="QUESTION"/>}
             </section>
           </>
         )

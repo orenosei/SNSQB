@@ -183,7 +183,6 @@ export interface AnswerQuestionResponse {
 
 export interface RateQuestionRequest {
   rating: number;
-  is_error?: boolean;
   comment?: string;
 }
 
@@ -207,6 +206,9 @@ export interface QuestionStatisticsResponse {
 
 export interface RatingItemDto {
   user_id?: number;
+  full_name?: string;
+  username?: string;
+  avatar_url?: string;
   rating?: number;
   is_error?: boolean;
   comment?: string;

@@ -1,6 +1,9 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Flag } from "lucide-react";
 import { Modal } from "../../components/Modal";
+import { OverflowActions } from "../../components/ui/OverflowActions";
+import { useToast } from "../../components/ui/Toast";
 import { ErrorNotice, Loading } from "../../components/Feedback";
 import { QueryError } from "../../components/SocialFeedback";
 import { api, type ApiEnvelope, errorMessage, unwrap } from "../../lib/api";
@@ -28,6 +31,7 @@ type Proposal = {
 };
 
 export function QuestionReport({ questionId }: { questionId: number }) {
+  const toast = useToast();
   const [open, setOpen] = useState(false);
   const [description, setDescription] = useState("");
   const report = useMutation({
@@ -37,21 +41,28 @@ export function QuestionReport({ questionId }: { questionId: number }) {
           description: description.trim(),
         }),
       ),
-    onSuccess: () => setOpen(false),
+    onSuccess: () => {
+      setOpen(false);
+      toast.success("Đã lưu báo lỗi.");
+    },
   });
   return (
     <>
-      <button
-        type="button"
-        className="button button-secondary"
-        onClick={() => {
-          report.reset();
-          setOpen(true);
-        }}
-      >
-        Báo lỗi câu hỏi
-      </button>
-      {report.isSuccess && <p role="status">Đã lưu báo lỗi.</p>}
+      <OverflowActions label="Tùy chọn câu hỏi">
+        {(close) => (
+          <button
+            type="button"
+            onClick={() => {
+              close();
+              report.reset();
+              setOpen(true);
+            }}
+          >
+            <Flag size={16} aria-hidden="true" />
+            Báo lỗi câu hỏi
+          </button>
+        )}
+      </OverflowActions>
       {open && (
         <Modal
           title="Báo lỗi câu hỏi"

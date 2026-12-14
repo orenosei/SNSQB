@@ -440,7 +440,7 @@ test.describe("Real academic API", () => {
     ).toBe(400);
     const rated = await result(
       await student.post(`${base}/questions/${answerId}/rate`, {
-        data: { rating: 3, is_error: false, comment: marker },
+        data: { rating: 3, comment: marker },
       }),
     );
     expect(typeof rated.new_avg_rating).toBe("number");

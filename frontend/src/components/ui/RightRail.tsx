@@ -10,12 +10,14 @@ import {
   Video,
 } from "lucide-react";
 import { Link, useLocation } from "react-router";
+import { LearningSubjects } from "../../features/academic/LearningSubjects";
 import { useTheme } from "../../lib/theme";
 import { SearchTypeahead } from "./SearchTypeahead";
 
 export function RightRail() {
   const { isDark, toggleTheme } = useTheme();
   const { pathname } = useLocation();
+  const learningContext = ["/question-bank", "/practice-catalog", "/submissions"].includes(pathname.replace(/\/$/, ""));
   const communityContext = /^\/(friends|users|me|rewards|badges|cosmetics)(\/|$)/.test(pathname);
 
   return (
@@ -23,7 +25,9 @@ export function RightRail() {
       <div className="x-right-rail-sticky">
         <SearchTypeahead />
 
-        {!communityContext && <section className="x-widget-card" aria-label="Không gian học tập">
+        {learningContext && <LearningSubjects />}
+
+        {!learningContext && !communityContext && <section className="x-widget-card" aria-label="Không gian học tập">
           <h2 className="x-widget-title">Học tập nổi bật</h2>
           <Link to="/question-bank" className="x-widget-row">
             <span className="x-widget-icon">
