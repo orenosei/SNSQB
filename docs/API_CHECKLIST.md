@@ -1,4 +1,207 @@
-# API checklist
+# Checklist OpenAPI v2 · 18/12/2026
+
+[Đối chiếu contract, call site và kế hoạch](API_CHANGE_REPORT.md). Bảng hiện hành tính theo method + path trong snapshot v2. “Có transport” đo khả năng gửi qua allowlist của frontend/src/lib/api.ts và refresh client riêng. Chỉ số này không chứng minh có nút UI riêng, đúng mọi field hoặc đã gọi server thành công. Tất cả dòng v2 đều **chưa kiểm thử trong đợt khảo sát**.
+
+Trong 191 operation, 28 thuộc prefix Admin. Trong 163 operation còn lại, 146 đi được qua transport (89,6%), gồm GET trạng thái multipart chưa thấy caller. 17 chưa có transport gồm 9 mới, 3 native, 2 tra cứu lớp/giảng viên, 2 media presign/verify và 1 AI streaming. UI đã dùng AI refine thường, upload thường và danh sách lớp của tôi. Cần xác minh quyền trước khi thêm tra cứu toàn bộ lớp hoặc danh sách giảng viên. Các API nội bộ như refresh, đồng bộ FID và ký từng part phục vụ luồng nền.
+
+| Method + path | operationId | Tích hợp tĩnh | File có cùng mẫu URL hoặc xây URL động (có thể dùng chung nhiều method) |
+| --- | --- | --- | --- |
+| `GET /activity-feeds` | getActivityFeeds | Có transport · xem delta | features/feed/api.ts |
+| `GET /activity-feeds/new-count` | getNewFeedCount | Có transport | features/feed/api.ts |
+| `GET /admin/badges` | getAllBadges | Ngoài phạm vi · Admin | — |
+| `POST /admin/badges` | createBadge | Ngoài phạm vi · Admin | — |
+| `DELETE /admin/badges/{badgeId}` | deleteBadge | Ngoài phạm vi · Admin | — |
+| `PUT /admin/badges/{badgeId}` | updateBadge | Ngoài phạm vi · Admin | — |
+| `GET /admin/badges/{badgeId}/accounts` | searchBadgeAccounts | Ngoài phạm vi · Admin | — |
+| `POST /admin/badges/{badgeId}/grant` | grantManualBadge | Ngoài phạm vi · Admin | — |
+| `POST /admin/badges/{badgeId}/revoke` | revokeBadge | Ngoài phạm vi · Admin | — |
+| `POST /admin/course-classes/import-excel` | importCourseClassFromExcel | Ngoài phạm vi · Admin | — |
+| `POST /admin/leaderboards/rebuild` | rebuildLeaderboard | Ngoài phạm vi · Admin | — |
+| `POST /admin/moderation-actions/{id}/reverse` | reverse | Ngoài phạm vi · Admin | — |
+| `GET /admin/reports` | queue | Ngoài phạm vi · Admin | — |
+| `GET /admin/reports/{id}` | detail_1 | Ngoài phạm vi · Admin | — |
+| `GET /admin/reports/{id}/evidence` | evidence | Ngoài phạm vi · Admin | — |
+| `GET /admin/reports/{id}/related` | related | Ngoài phạm vi · Admin | — |
+| `POST /admin/reports/{id}/resolve` | resolve | Ngoài phạm vi · Admin | — |
+| `GET /admin/semesters` | getAllSemesters | Ngoài phạm vi · Admin | — |
+| `POST /admin/semesters` | createSemester | Ngoài phạm vi · Admin | — |
+| `PUT /admin/semesters/deactive-all` | deactivateAllSemesters | Ngoài phạm vi · Admin | — |
+| `POST /admin/semesters/finalize-semester` | finalizeSemester | Ngoài phạm vi · Admin | — |
+| `DELETE /admin/semesters/{semesterId}` | deleteSemester | Ngoài phạm vi · Admin | — |
+| `PUT /admin/semesters/{semesterId}/activate` | activateSemester | Ngoài phạm vi · Admin | — |
+| `PUT /admin/semesters/{semesterId}/start-date` | updateSemesterStartDate | Ngoài phạm vi · Admin | — |
+| `POST /admin/subjects` | createSubject | Ngoài phạm vi · Admin | — |
+| `POST /auth/admin/bulk-import` | bulkImportUsers | Ngoài phạm vi · Admin | — |
+| `POST /auth/admin/register` | register | Ngoài phạm vi · Admin | — |
+| `POST /auth/admin/resend-verify` | resendVerify | Ngoài phạm vi · Admin | — |
+| `POST /auth/admin/reset-password` | adminResetPassword | Ngoài phạm vi · Admin | — |
+| `POST /auth/admin/verify` | verify | Ngoài phạm vi · Admin | — |
+| `POST /auth/change-password` | changePassword | Có transport | features/auth/ChangePasswordPage.tsx |
+| `POST /auth/email-verification/confirm` | confirmEmailVerification | Có transport | features/account/EmailVerification.tsx |
+| `POST /auth/email-verification/request` | requestEmailVerification | Có transport | features/account/EmailVerification.tsx |
+| `POST /auth/login` | login_1 | Có transport | features/auth/api.ts |
+| `POST /auth/logout` | logout_1 | Có transport | features/auth/api.ts |
+| `POST /auth/native/login` | login | Ngoài phạm vi web · native | — |
+| `POST /auth/native/logout` | logout | Ngoài phạm vi web · native | — |
+| `POST /auth/native/refresh` | refresh | Ngoài phạm vi web · native | — |
+| `POST /auth/refresh` | refreshToken | Có transport | lib/api.ts |
+| `GET /badges` | getAllBadges_1 | Có transport | features/rewards/BadgePages.tsx |
+| `GET /badges/me` | getMyBadges | Có transport | features/rewards/BadgePages.tsx |
+| `GET /badges/users/{userId}` | getUserBadges | Có transport | features/rewards/BadgePages.tsx |
+| `GET /badges/{badgeId}` | getBadgeById | Có transport | features/rewards/BadgePages.tsx |
+| `GET /blocks` | getBlockedUsers | Có transport | features/people/api.ts |
+| `DELETE /blocks/{targetUserId}` | unblockUser | Có transport | features/people/api.ts |
+| `POST /blocks/{targetUserId}` | blockUser | Có transport | features/people/api.ts |
+| `GET /comments` | getComments | Có transport · xem delta | features/posts/api.ts |
+| `POST /comments` | createComment | Có transport · xem delta | features/posts/api.ts |
+| `DELETE /comments/{commentId}` | deleteComment | Có transport | features/posts/api.ts |
+| `PUT /comments/{commentId}` | updateComment | Có transport · xem delta | features/posts/api.ts |
+| `GET /comments/{commentId}/context` | context | Chưa nối · v2 | — |
+| `GET /conversations` | getConversations | Có transport | features/chat/api.ts |
+| `POST /conversations/direct` | createDirectConversation | Có transport | features/chat/api.ts |
+| `POST /conversations/group` | createGroupConversation | Có transport | features/chat/GroupEditor.tsx |
+| `GET /conversations/group/candidates` | candidates | Có transport | features/chat/GroupEditor.tsx |
+| `GET /conversations/group/invitations` | incoming | Có transport | features/chat/api.ts |
+| `DELETE /conversations/group/invitations/{id}` | decline | Có transport | features/chat/api.ts |
+| `POST /conversations/group/invitations/{id}/accept` | accept | Có transport | — |
+| `GET /conversations/hidden` | getHiddenConversations | Có transport | features/chat/HiddenChats.tsx |
+| `POST /conversations/hidden/lock` | lockHiddenChat | Có transport | features/chat/HiddenChats.tsx |
+| `POST /conversations/hidden/unlock` | unlockHiddenChat | Có transport | features/chat/HiddenChats.tsx |
+| `GET /conversations/presence` | snapshot | Có transport | features/chat/api.ts |
+| `PUT /conversations/{id}` | updateGroupInfo | Có transport | features/chat/GroupEditor.tsx |
+| `PATCH /conversations/{id}/hide` | hideConversation | Có transport | — |
+| `POST /conversations/{id}/leave` | leaveGroup | Có transport | — |
+| `GET /conversations/{id}/members` | getGroupMembers | Có transport | — |
+| `POST /conversations/{id}/members` | addGroupMembers | Có transport | — |
+| `DELETE /conversations/{id}/members/{userId}` | removeGroupMember | Có transport | — |
+| `PUT /conversations/{id}/members/{userId}/role` | updateMemberRole | Có transport | — |
+| `GET /conversations/{id}/messages` | getMessages | Có transport | features/chat/api.ts |
+| `PATCH /conversations/{id}/unhide` | unhideConversation | Có transport | — |
+| `PUT /cosmetics/equip` | equipCosmetic | Có transport | — |
+| `GET /cosmetics/my-inventory` | getMyInventory | Có transport | features/rewards/CosmeticsPage.tsx |
+| `GET /cosmetics/shop` | getShop | Có transport | features/rewards/CosmeticsPage.tsx<br>features/rewards/RewardsPages.tsx |
+| `PUT /cosmetics/unequip` | unequipCosmetic | Có transport | — |
+| `POST /cosmetics/{id}/buy` | buyCosmetic | Có transport | features/rewards/CosmeticsPage.tsx |
+| `GET /devices` | getMyDevices | Có transport | features/devices/api.ts |
+| `POST /devices/fid` | syncFid | Có transport | features/notifications/webPush.ts |
+| `POST /devices/fid/unregister` | unregisterFid | Có transport | features/notifications/webPush.ts |
+| `DELETE /devices/{deviceId}` | deleteDevice | Có transport | features/devices/api.ts |
+| `POST /devices/{deviceId}/logout` | revokeDevice | Có transport | — |
+| `GET /follows/followers` | getFollowers | Có transport | features/people/api.ts |
+| `GET /follows/following` | getFollowing | Có transport | features/people/api.ts |
+| `DELETE /follows/{targetUserId}` | unfollowUser | Có transport | features/people/api.ts |
+| `POST /follows/{targetUserId}` | followUser | Có transport | features/people/api.ts |
+| `GET /friendships` | getMyFriends | Có transport | features/people/api.ts |
+| `POST /friendships/accept` | acceptFriendRequest | Có transport | features/people/api.ts |
+| `POST /friendships/decline` | declineFriendRequest | Có transport | features/people/api.ts |
+| `POST /friendships/request` | sendFriendRequest | Có transport | features/people/api.ts |
+| `GET /friendships/requests/received` | getReceivedFriendRequests | Có transport · xem delta | features/people/api.ts |
+| `GET /friendships/requests/sent` | getSentFriendRequests | Có transport · xem delta | features/people/api.ts |
+| `DELETE /friendships/requests/sent/{receiverId}` | cancelSentRequest | Có transport | features/people/api.ts |
+| `DELETE /friendships/{friendId}` | unfriend | Có transport | features/people/api.ts |
+| `GET /games/check-in` | getCheckInStatus | Có transport | features/rewards/RewardsPages.tsx |
+| `POST /games/check-in` | checkInDaily | Có transport | features/rewards/RewardsPages.tsx |
+| `GET /games/error-reports` | groups | Chưa nối · v2 | — |
+| `GET /games/error-reports/counts` | counts | Chưa nối · v2 | — |
+| `GET /games/error-reports/mine` | mine | Chưa nối · v2 | — |
+| `GET /games/error-reports/{questionId}` | detail | Chưa nối · v2 | — |
+| `POST /games/error-reports/{questionId}/review` | review | Chưa nối · v2 | — |
+| `GET /games/leaderboard` | getLeaderboard | Có transport · xem delta | features/rewards/RewardsPages.tsx |
+| `GET /games/leaderboard/search` | searchLeaderboard | Chưa nối · v2 | — |
+| `GET /games/my-predictions` | getMyPredictions | Có transport | features/rewards/MoreGames.tsx<br>features/rewards/RewardsPages.tsx |
+| `GET /games/prediction/active-session` | getActiveGame6Session | Có transport | features/rewards/MoreGames.tsx |
+| `POST /games/prediction/approved-questions` | predictGame2 | Có transport | features/rewards/MoreGames.tsx |
+| `POST /games/prediction/bank-size` | predictGame4 | Có transport | features/rewards/MoreGames.tsx |
+| `GET /games/prediction/game-1/classes` | getMyCourseClassesForGame1Prediction | Có transport | features/rewards/RewardsPages.tsx |
+| `POST /games/prediction/participants` | predictGame1 | Có transport · xem delta | features/rewards/RewardsPages.tsx |
+| `POST /games/prediction/submit` | submitGame6 | Có transport | features/rewards/MoreGames.tsx |
+| `GET /lecturer/course-classes` | getCourseClasses | Chưa nối | — |
+| `POST /lecturer/course-classes` | createCourseClass | Có transport | features/academic/components.tsx<br>features/course-classes/ClassPages.tsx<br>features/course-classes/api.ts |
+| `GET /lecturer/course-classes/lecturers` | getLecturers | Chưa nối | — |
+| `GET /lecturer/course-classes/my-classes` | getMyCourseClasses | Có transport | features/academic/api.ts<br>features/course-classes/api.ts |
+| `GET /lecturer/course-classes/{courseClassId}` | getCourseClassDetail | Có transport | features/course-classes/ClassDialogs.tsx<br>features/course-classes/ClassPages.tsx<br>features/course-classes/api.ts |
+| `GET /lecturer/course-classes/{courseClassId}/students` | getClassStudents | Có transport | features/course-classes/api.ts |
+| `POST /lecturer/course-classes/{courseClassId}/students` | assignStudents | Có transport | features/course-classes/api.ts |
+| `POST /lecturer/exams/generate` | generateExam | Có transport | features/academic/api.ts |
+| `GET /lecturer/exams/my-exams` | getMyExams | Có transport | features/academic/api.ts |
+| `GET /lecturer/exams/question-bank/{subjectId}/summary` | getBankSummary | Có transport | features/academic/ExamPages.tsx |
+| `GET /lecturer/exams/{examId}` | getExamDetail | Có transport | features/academic/ExamPages.tsx<br>features/academic/api.ts |
+| `GET /lecturer/exams/{examId}/export` | exportExam | Có transport | features/academic/api.ts |
+| `DELETE /lecturer/medias/lecture-uploads/{id}` | cancel | Có transport | features/media/lectureUpload.ts |
+| `GET /lecturer/medias/lecture-uploads/{id}` | status | Allowlist · chưa thấy caller GET | features/media/lectureUpload.ts |
+| `PUT /lecturer/medias/lecture-uploads/{id}` | start | Có transport | features/media/lectureUpload.ts |
+| `POST /lecturer/medias/lecture-uploads/{id}/complete` | complete | Có transport | features/media/lectureUpload.ts |
+| `POST /lecturer/medias/lecture-uploads/{id}/parts/{number}` | partUrl | Có transport | features/media/lectureUpload.ts |
+| `GET /lecturer/questions/export` | exportQuestions | Có transport | features/academic/api.ts |
+| `PUT /lecturer/questions/{questionId}` | editQuestion | Có transport | features/academic/api.ts |
+| `POST /lecturer/questions/{questionId}/retry-duplicate-check` | retryDuplicateCheck | Có transport | features/academic/QuestionActions.tsx |
+| `POST /lecturer/sessions/approve` | approveQuestions | Có transport | features/academic/api.ts |
+| `POST /lecturer/sessions/reject` | rejectQuestions | Có transport · xem delta | features/academic/api.ts |
+| `GET /lecturer/sessions/reviewable` | getReviewableSessions | Có transport | features/academic/api.ts |
+| `GET /lecturer/sessions/{sessionId}` | getSessionDetailForReview | Có transport · xem delta | features/academic/api.ts |
+| `POST /lecturer/sessions/{sessionId}/complete-review` | completeSessionReview | Có transport | features/academic/api.ts |
+| `GET /lecturer/sessions/{sessionId}/questions/{questionId}/duplicate-matches` | getDuplicateMatches | Có transport · xem delta | features/academic/QuestionActions.tsx |
+| `POST /lecturer/sessions/{sessionId}/questions/{questionId}/duplicate-matches/{matchId}/resolve` | resolveBankConflict | Chưa nối · v2 | — |
+| `GET /lecturer/subjects/{subjectId}/topics` | list | Có transport | features/academic/TopicsPage.tsx |
+| `POST /lecturer/subjects/{subjectId}/topics` | create | Có transport | features/academic/TopicsPage.tsx |
+| `PUT /lecturer/subjects/{subjectId}/topics/{topicId}` | update | Có transport | — |
+| `POST /medias/presign` | getPresignedUrls | Chưa nối | — |
+| `POST /medias/upload` | uploadMedia | Có transport | features/media/api.ts |
+| `POST /medias/verify` | verifyMedias | Chưa nối | — |
+| `DELETE /messages/{id}` | deleteMessage | Có transport | features/chat/api.ts |
+| `GET /notifications` | getNotifications | Có transport · xem delta | features/notifications/NotificationsPage.tsx<br>features/notifications/api.ts<br>features/posts/Pages.tsx |
+| `POST /notifications/read-all` | markAllAsRead | Có transport | features/notifications/api.ts |
+| `GET /notifications/{id}` | getDetail | Chưa nối · v2 | — |
+| `POST /notifications/{id}/read` | markAsRead | Có transport | features/notifications/api.ts |
+| `POST /posts` | createPost | Có transport · xem delta | features/posts/api.ts |
+| `GET /posts/me` | getMyPosts | Có transport · xem delta | features/posts/api.ts |
+| `DELETE /posts/{id}` | deletePost | Có transport | features/feed/FeedPage.tsx<br>features/posts/Pages.tsx<br>features/posts/PostCard.tsx<br>features/posts/api.ts |
+| `GET /posts/{id}` | getPost | Có transport · xem delta | features/feed/FeedPage.tsx<br>features/posts/Pages.tsx<br>features/posts/PostCard.tsx<br>features/posts/api.ts |
+| `PUT /posts/{id}` | updatePost | Có transport | features/feed/FeedPage.tsx<br>features/posts/Pages.tsx<br>features/posts/PostCard.tsx<br>features/posts/api.ts |
+| `PUT /posts/{id}/lecturer-notes` | updateLecturerNote | Có transport | features/posts/api.ts |
+| `POST /questions/{questionId}/ai-apply` | applyAiRefinement | Có transport | features/academic/QuestionActions.tsx |
+| `POST /questions/{questionId}/ai-refine` | refineQuestion | Có transport | features/academic/QuestionActions.tsx |
+| `POST /questions/{questionId}/ai-refine/stream` | streamRefinement | Chưa nối | — |
+| `POST /questions/{questionId}/answer` | answerQuestion | Có transport | features/academic/api.ts |
+| `POST /questions/{questionId}/rate` | rateQuestion | Có transport | features/academic/api.ts |
+| `GET /questions/{questionId}/ratings` | getQuestionRatings | Có transport | features/academic/api.ts |
+| `PUT /questions/{questionId}/report` | reportQuestion | Có transport | features/academic/QuestionActions.tsx |
+| `GET /questions/{questionId}/statistics` | getQuestionStatistics | Có transport | features/academic/api.ts |
+| `POST /react` | toggleReact | Có transport | features/posts/api.ts |
+| `POST /report` | createReport | Có transport | features/reports/ReportButton.tsx |
+| `POST /report/evidence` | uploadEvidence | Có transport | features/reports/ReportButton.tsx |
+| `GET /search` | search | Có transport · xem delta | features/academic/PracticePage.tsx<br>features/academic/api.ts<br>features/feed/FeedPage.tsx<br>features/people/PeoplePage.tsx<br>features/posts/Pages.tsx<br>features/search/api.ts |
+| `GET /search/saved` | getSavedAndTrendingSearches | Có transport | features/search/api.ts |
+| `POST /search/saved` | recordConfirmedSearch | Có transport | features/search/api.ts |
+| `DELETE /search/saved/{id}` | deleteSavedSearch | Có transport | features/search/api.ts |
+| `GET /sessions/my-enrolled-course-classes` | getMyEnrolledCourseClasses | Có transport | features/academic/api.ts |
+| `GET /sessions/my-submissions` | getMySubmissions | Có transport | features/academic/api.ts |
+| `DELETE /sessions/my-submissions/{sessionId}` | deleteMySubmissionSession | Có transport | features/academic/api.ts |
+| `GET /sessions/my-submissions/{sessionId}` | getMySubmissionDetail | Có transport · xem delta | features/academic/api.ts |
+| `PUT /sessions/my-submissions/{sessionId}` | updateMySubmissionSession | Có transport | features/academic/api.ts |
+| `GET /sessions/practice-catalog` | getPracticeCatalog | Có transport | features/academic/PracticeCatalogPage.tsx |
+| `POST /sessions/propose` | proposeSession | Có transport | features/academic/api.ts |
+| `GET /sessions/{sessionId}/questions` | getSessionQuestions | Có transport · xem delta | features/academic/api.ts |
+| `GET /settings/push` | getPushSettings | Có transport · xem delta | features/notifications/SettingsPage.tsx |
+| `PUT /settings/push` | updatePushSettings | Có transport · xem delta | features/notifications/SettingsPage.tsx |
+| `GET /subjects` | getAllSubjects | Có transport | features/academic/api.ts |
+| `GET /subjects/{subjectId}/topics` | list_1 | Có transport | features/academic/PracticeCatalogPage.tsx<br>features/academic/ReviewPages.tsx |
+| `DELETE /users/me` | requestAccountDeletion | Có transport | features/account/AccountDeletionPage.tsx<br>features/profile/api.ts |
+| `GET /users/me` | getMyProfile | Có transport | features/account/AccountDeletionPage.tsx<br>features/profile/api.ts |
+| `PUT /users/me` | updateMyProfile | Có transport | features/account/AccountDeletionPage.tsx<br>features/profile/api.ts |
+| `DELETE /users/me/deletion` | cancelAccountDeletion | Có transport | features/account/AccountDeletionPage.tsx |
+| `GET /users/me/deletion` | getAccountDeletionStatus | Có transport | features/account/AccountDeletionPage.tsx |
+| `POST /users/me/hidden-chat-pin` | setHiddenChatPin | Có transport | features/chat/HiddenChats.tsx |
+| `GET /users/{userId}` | getUserProfile | Có transport | features/course-classes/ClassPages.tsx<br>features/feed/FeedPage.tsx<br>features/people/UserCard.tsx<br>features/people/api.ts<br>features/posts/Comments.tsx<br>features/posts/PostCard.tsx<br>features/rewards/BadgePages.tsx<br>features/rewards/RewardsPages.tsx |
+| `GET /users/{userId}/posts` | getUserPosts | Có transport · xem delta | features/posts/api.ts |
+| `GET /users/{userId}/relationship-stats` | getRelationshipStats | Có transport | features/people/api.ts |
+| `GET /users/{userId}/sessions` | getUserProposedSessions | Có transport | features/people/UserContributions.tsx |
+| `GET /video-posts` | getVideoPosts | Có transport · xem delta | features/feed/VideoPage.tsx |
+
+## Lịch sử tháng 10/2026
+
+Các số liệu, domain, trạng thái TODO/DONE và PASS dưới đây thuộc lần khảo sát cũ.
+
 
 Cập nhật 2026-10-28. Bản Swagger online đã đồng bộ: [source/openapi.json](source/openapi.json). Đây là checklist tiến độ đang dùng; chi tiết contract ở [api-inventory.csv](analysis/api-inventory.csv), case thiết kế ở [test-case-matrix.csv](testing/test-case-matrix.csv).
 
