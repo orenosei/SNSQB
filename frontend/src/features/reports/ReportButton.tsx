@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { Flag, ImagePlus, X } from "lucide-react";
 import { ErrorNotice } from "../../components/Feedback";
@@ -12,6 +12,8 @@ import {
   type ApiEnvelope,
   unwrap,
 } from "../../lib/api";
+
+import { validateImage } from "../media/validation";
 
 type Target = "POST" | "USER" | "COMMENT";
 type Reason = "HARASSMENT" | "HATE_STATEMENT" | "SPAM" | "OTHER";
@@ -33,15 +35,17 @@ async function createReport(
   );
 }
 
-async function uploadEvidence(file: File) {
+async function uploadEvidence(file: File, signal: AbortSignal, setProgress: (value?: number) => void) {
   const body = new FormData();
   body.append("file", file);
   const evidence = unwrap(
     await api.post<ApiEnvelope<{ key?: string }>>("/report/evidence", body, {
       headers: { "Content-Type": undefined },
+      signal,
+      onUploadProgress: ({ progress }) => setProgress(progress),
     }),
   );
-  if (!evidence?.key)
+  if (!evidence?.key?.trim() || evidence.key.length > 160)
     throw new ApiError("Máy chủ chưa trả về mã ảnh bằng chứng.");
   return evidence.key;
 }
@@ -68,8 +72,38 @@ export function ReportButton({
   const [description, setDescription] = useState("");
   const [evidence, setEvidence] = useState<File>();
   const [evidenceError, setEvidenceError] = useState("");
+  const [progress, setProgress] = useState<number>();
+  const [preview, setPreview] = useState("");
+  const validationId = useRef(0);
+  const evidenceUpload = useRef<AbortController>(null);
+  const [checkingEvidence, setCheckingEvidence] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const staged = useRef<{ file: File; key: string; expiresAt: number }>(null);
+
+  useEffect(() => {
+    if (!evidence) return;
+    const url = URL.createObjectURL(evidence);
+    setPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [evidence]);
+  useEffect(() => () => evidenceUpload.current?.abort(), []);
+
+  async function selectEvidence(file: File) {
+    const id = ++validationId.current;
+    setCheckingEvidence(true);
+    setEvidenceError("");
+    try {
+      await validateImage(file, true);
+      if (validationId.current === id) {
+        setEvidence(file);
+        staged.current = null;
+      }
+    } catch (error) {
+      if (validationId.current === id) setEvidenceError(errorMessage(error));
+    } finally {
+      if (validationId.current === id) setCheckingEvidence(false);
+    }
+  }
 
   const report = useMutation({
     mutationFn: async (payload: Parameters<typeof createReport>[0]) => {
@@ -78,17 +112,29 @@ export function ReportButton({
         staged.current?.file !== evidence ||
         staged.current.expiresAt <= Date.now()
       ) {
-        staged.current = {
-          file: evidence,
-          key: await uploadEvidence(evidence),
-          expiresAt: Date.now() + 22 * 60 * 60 * 1000,
-        };
+        const abort = new AbortController();
+        evidenceUpload.current = abort;
+        setProgress(0);
+        try {
+          const key = await uploadEvidence(evidence, abort.signal, setProgress);
+          abort.signal.throwIfAborted();
+          staged.current = {
+            file: evidence,
+            key,
+            expiresAt: Date.now() + 22 * 60 * 60 * 1000,
+          };
+        } finally {
+          evidenceUpload.current = null;
+          setProgress(undefined);
+        }
       }
       return createReport(payload, staged.current.key);
     },
     onSuccess: () => {
       setOpen(false);
       setEvidence(undefined);
+      setDescription("");
+      setReason("SPAM");
       staged.current = null;
       toast.success("Đã gửi báo cáo");
     },
@@ -96,7 +142,7 @@ export function ReportButton({
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    if (report.isPending) return;
+    if (report.isPending || checkingEvidence) return;
     if (description.length > 500 || evidenceError) return;
     report.mutate({
       target_type: targetType,
@@ -115,6 +161,8 @@ export function ReportButton({
         onClick={() => {
           report.reset();
           setEvidence(undefined);
+          ++validationId.current;
+          setCheckingEvidence(false);
           setEvidenceError("");
           staged.current = null;
           setOpen(true);
@@ -152,12 +200,14 @@ export function ReportButton({
                 <label htmlFor="report-desc">Mô tả thêm</label>
                 <textarea
                   id="report-desc"
+                  aria-describedby="report-desc-count"
                   rows={3}
                   value={description}
                   maxLength={500}
                   placeholder="Mô tả chi tiết (không bắt buộc)…"
                   onChange={(e) => setDescription(e.target.value)}
                 />
+                <span className="x-post-meta" id="report-desc-count">{description.length}/500 ký tự</span>
               </div>
 
               <div className="x-form-field">
@@ -172,24 +222,8 @@ export function ReportButton({
                   accept="image/png,image/jpeg,image/gif,image/webp"
                   onChange={(event) => {
                     const file = event.target.files?.[0];
-                    const invalid =
-                      file &&
-                      (![
-                        "image/png",
-                        "image/jpeg",
-                        "image/gif",
-                        "image/webp",
-                      ].includes(file.type) ||
-                        file.size < 1 ||
-                        file.size > 5 * 1024 * 1024);
-                    setEvidence(invalid ? undefined : file);
-                    setEvidenceError(
-                      invalid
-                        ? "Chọn ảnh PNG, JPEG, GIF hoặc WebP tối đa 5 MiB."
-                        : "",
-                    );
-                    if (invalid) event.target.value = "";
-                    staged.current = null;
+                    event.target.value = "";
+                    if (file) void selectEvidence(file);
                   }}
                 />
                 {!evidence ? (
@@ -204,6 +238,7 @@ export function ReportButton({
                   </button>
                 ) : (
                   <div className="x-chat-attach-chip">
+                    <img className="x-report-evidence-preview" src={preview || undefined} alt="Xem trước ảnh bằng chứng" />
                     <span>{evidence.name}</span>
                     <button
                       type="button"
@@ -212,6 +247,8 @@ export function ReportButton({
                       aria-label={`Bỏ ảnh ${evidence.name}`}
                       onClick={() => {
                         setEvidence(undefined);
+                        setEvidenceError("");
+                        staged.current = null;
                         if (input.current) input.current.value = "";
                       }}
                     >
@@ -221,7 +258,18 @@ export function ReportButton({
                 )}
               </div>
 
-              {evidenceError && <ErrorNotice message={evidenceError} />}
+              {evidenceError && (
+                <div className="x-upload-status">
+                  <ErrorNotice message={evidenceError} />
+                  <button
+                    type="button"
+                    className="button button-secondary"
+                    onClick={() => setEvidenceError("")}
+                  >
+                    Bỏ tệp không hợp lệ
+                  </button>
+                </div>
+              )}
               {report.isError && (
                 <ErrorNotice message={errorMessage(report.error)} />
               )}
@@ -238,12 +286,20 @@ export function ReportButton({
                 <button
                   type="submit"
                   className="button button-primary"
-                  disabled={report.isPending}
+                  disabled={report.isPending || checkingEvidence || !!evidenceError}
                 >
                   {report.isPending ? "Đang gửi…" : "Gửi báo cáo"}
                 </button>
               </div>
             </fieldset>
+            {report.isPending && evidenceUpload.current && (
+              <div className="x-upload-status">
+                <progress aria-label="Tiến độ tải ảnh bằng chứng" value={progress} max={1} />
+                <button type="button" className="button button-secondary" onClick={() => evidenceUpload.current?.abort()}>
+                  Hủy tải ảnh bằng chứng
+                </button>
+              </div>
+            )}
           </form>
         </Modal>
       )}

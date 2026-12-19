@@ -5,14 +5,7 @@ function uploadPath(id: string) {
   return `/lecturer/medias/lecture-uploads/${id}`;
 }
 
-export async function uploadLecture(
-  id: string,
-  file: File,
-  signal: AbortSignal,
-  onProgress: (ratio: number) => void,
-  resume: boolean,
-  onStarted: () => void,
-) {
+export function validateLectureFile(file: File) {
   if (
     !["video/mp4", "video/webm"].includes(file.type) ||
     !file.size ||
@@ -23,6 +16,17 @@ export async function uploadLecture(
       "Chọn video MP4 hoặc WebM tối đa 2 GiB, tên tệp tối đa 255 ký tự.",
     );
   }
+}
+
+export async function uploadLecture(
+  id: string,
+  file: File,
+  signal: AbortSignal,
+  onProgress: (ratio: number) => void,
+  resume: boolean,
+  onStarted: () => void,
+) {
+  validateLectureFile(file);
   const path = uploadPath(id);
   const status = unwrap(resume
     ? await api.get<ApiEnvelope<UploadStatus>>(path, { signal })

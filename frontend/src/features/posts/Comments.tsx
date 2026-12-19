@@ -20,6 +20,8 @@ import { LoadMore, QueryError } from "../../components/SocialFeedback";
 import { ApiError, errorMessage } from "../../lib/api";
 import { useBackTarget } from "../../lib/useBackTarget";
 import { formatTime, routeId, validId } from "../../lib/cursor";
+import { AttachmentUpload, useAttachmentUpload } from "../media/AttachmentUpload";
+import { countWords, socialWordLimit } from "./textLimits";
 import { uploadMedia } from "../media/api";
 import { useProfile } from "../profile/api";
 import { ReportButton } from "../reports/ReportButton";
@@ -31,6 +33,7 @@ import {
   useCommentContext,
   deleteComment,
   editComment,
+  refreshPosts,
   useComments,
 } from "./api";
 
@@ -57,20 +60,24 @@ function CommentEditor({
   const id = useId();
   const fileInput = useRef<HTMLInputElement>(null);
   const client = useQueryClient();
-  const upload = useMutation({
-    mutationFn: async (file: File) => {
-      if (!file.type.startsWith("image/"))
-        throw new ApiError("Bình luận chỉ hỗ trợ ảnh đính kèm.");
-      const uploaded = await uploadMedia(file, "COMMENT");
+  const upload = useAttachmentUpload(
+    async (file, options) => {
+      const uploaded = await uploadMedia(file, "COMMENT", options);
       if (uploaded.type !== "IMAGE")
         throw new ApiError("Tệp tải lên không được máy chủ nhận dạng là ảnh.");
-      setMedia(uploaded.url || "");
+      return uploaded.url || "";
     },
-  });
+    setMedia,
+  );
+  const words = countWords(content);
+  const overLimit = words > socialWordLimit && content !== initial?.content;
   const mutation = useMutation({
     mutationFn: () =>
       validId(initial?.comment_id)
-        ? editComment(initial.comment_id, { content, media_url: media })
+        ? editComment(initial.comment_id, {
+            ...(content !== initial.content ? { content } : {}),
+            media_url: media,
+          })
         : addComment({
             target_type: targetType,
             target_id: postId,
@@ -84,17 +91,16 @@ function CommentEditor({
       await Promise.all([
         client.invalidateQueries({ queryKey: commentKey(postId, targetType) }),
         client.invalidateQueries({ queryKey: commentContextKey }),
-        client.invalidateQueries({ queryKey: ["posts"] }),
-        client.invalidateQueries({ queryKey: ["video-posts"] }),
+        refreshPosts(client),
       ]);
       onDone?.();
     },
   });
-  const pending = upload.isPending || mutation.isPending;
+  const pending = upload.pending || mutation.isPending;
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    if (pending) return;
+    if (pending || overLimit || upload.remaining.length) return;
     setValidation("");
     if (!content.trim() && !media) {
       setValidation("Bình luận cần có nội dung hoặc ảnh đính kèm.");
@@ -124,6 +130,8 @@ function CommentEditor({
       </label>
       <textarea
         id={id}
+        aria-describedby={`${id}-words`}
+        aria-invalid={overLimit || undefined}
         rows={2}
         placeholder={
           parentId ? "Viết phản hồi của bạn…" : "Đăng câu trả lời của bạn…"
@@ -132,6 +140,9 @@ function CommentEditor({
         disabled={pending}
         onChange={(event) => setContent(event.target.value)}
       />
+      <p className="x-post-meta" id={`${id}-words`}>
+        {words}/{socialWordLimit} từ{overLimit && " · Bình luận vượt quá 500 từ."}
+      </p>
       {media && (
         <div className="x-attachment-item">
           {imageUrl(media) && <img src={imageUrl(media)} alt="Ảnh bình luận" />}
@@ -151,20 +162,20 @@ function CommentEditor({
         <input
           ref={fileInput}
           type="file"
-          accept="image/*"
+          accept="image/png,image/jpeg,image/webp"
           className="sr-only"
           aria-label="Chọn ảnh bình luận"
-          disabled={pending}
+          disabled={pending || !!upload.remaining.length}
           onChange={(event) => {
             const file = event.target.files?.[0];
-            if (file) upload.mutate(file);
+            if (file) void upload.upload([file]);
             event.target.value = "";
           }}
         />
         <button
           type="button"
           className="x-tool-btn"
-          disabled={pending}
+          disabled={pending || !!upload.remaining.length}
           aria-label="Đính kèm ảnh bình luận"
           onClick={() => fileInput.current?.click()}
         >
@@ -184,7 +195,7 @@ function CommentEditor({
           <button
             type="submit"
             className="button button-primary"
-            disabled={pending}
+            disabled={pending || overLimit || !!upload.remaining.length}
           >
             <Send size={15} />
             {pending
@@ -197,9 +208,10 @@ function CommentEditor({
           </button>
         </div>
       </div>
-      {(validation || mutation.isError || upload.isError) && (
+      <AttachmentUpload label="Tiến độ tải ảnh bình luận" upload={upload} />
+      {(validation || mutation.isError) && (
         <ErrorNotice
-          message={validation || errorMessage(mutation.error || upload.error)}
+          message={validation || errorMessage(mutation.error)}
         />
       )}
     </form>
@@ -258,8 +270,7 @@ function CommentThread({
       await Promise.all([
         client.invalidateQueries({ queryKey: commentKey(postId, targetType) }),
         client.invalidateQueries({ queryKey: commentContextKey }),
-        client.invalidateQueries({ queryKey: ["posts"] }),
-        client.invalidateQueries({ queryKey: ["video-posts"] }),
+        refreshPosts(client),
       ]);
     },
   });

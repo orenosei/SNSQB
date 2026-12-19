@@ -463,7 +463,7 @@ test("profile image uploads use the right purpose and apply only when the profil
     .setInputFiles({
       name: "avatar.png",
       mimeType: "image/png",
-      buffer: Buffer.from("image"),
+      buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4//8/AAX+Av4N70a4AAAAAElFTkSuQmCC", "base64"),
     });
   await expect(page.getByAltText("Xem trước ảnh đại diện")).toBeVisible();
   expect(uploaded).toBe(true);

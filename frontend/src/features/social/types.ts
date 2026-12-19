@@ -73,6 +73,7 @@ export interface PostResponseDto {
   react_count?: number;
   comment_count?: number;
   reacted_by_me?: boolean;
+  my_reaction?: ReactRequest["reaction_type"] | null;
   created_at?: string;
   updated_at?: string;
   lecturer_note?: string;

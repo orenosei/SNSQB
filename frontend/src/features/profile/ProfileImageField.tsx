@@ -1,7 +1,6 @@
-import { useMutation } from "@tanstack/react-query";
 import { imageUrl } from "../../components/Avatar";
-import { ErrorNotice } from "../../components/Feedback";
-import { ApiError, errorMessage } from "../../lib/api";
+import { ApiError } from "../../lib/api";
+import { AttachmentUpload, useAttachmentUpload } from "../media/AttachmentUpload";
 import { uploadMedia } from "../media/api";
 
 export function ProfileImageField({
@@ -18,22 +17,16 @@ export function ProfileImageField({
   onUploading: (pending: boolean) => void;
 }) {
   const name = field === "avatar_url" ? "ảnh đại diện" : "ảnh bìa";
-  const upload = useMutation({
-    mutationFn: async (file: File) => {
-      if (!file.type.startsWith("image/"))
-        throw new ApiError("Vui lòng chọn tệp hình ảnh.");
-      const media = await uploadMedia(
-        file,
-        field === "avatar_url" ? "AVATAR" : "COVER",
-      );
+  const upload = useAttachmentUpload(
+    async (file, options) => {
+      const media = await uploadMedia(file, field === "avatar_url" ? "AVATAR" : "COVER", options);
       if (media.type !== "IMAGE" || !imageUrl(media.url))
         throw new ApiError("Máy chủ chưa trả về ảnh hợp lệ.");
       return media.url!;
     },
-    onMutate: () => onUploading(true),
-    onSettled: () => onUploading(false),
-    onSuccess: onChange,
-  });
+    onChange,
+    onUploading,
+  );
   return (
     <div className="profile-image-editor">
       <div>
@@ -57,9 +50,8 @@ export function ProfileImageField({
             pattern="https?://.*"
             placeholder="https://…"
             value={value}
-            disabled={disabled || upload.isPending}
+            disabled={disabled || !!upload.remaining.length}
             onChange={(event) => {
-              upload.reset();
               onChange(event.target.value);
             }}
           />
@@ -68,17 +60,16 @@ export function ProfileImageField({
           Tải {name}
           <input
             type="file"
-            accept="image/*"
-            disabled={disabled || upload.isPending}
+            accept="image/png,image/jpeg,image/webp"
+            disabled={disabled || !!upload.remaining.length}
             onChange={(event) => {
               const file = event.target.files?.[0];
-              if (file) upload.mutate(file);
+              if (file) void upload.upload([file]);
               event.target.value = "";
             }}
           />
         </label>
-        {upload.isPending && <p role="status">Đang tải ảnh…</p>}
-        {upload.isError && <ErrorNotice message={errorMessage(upload.error)} />}
+        <AttachmentUpload label={`Tiến độ tải ${name}`} upload={upload} />
       </div>
     </div>
   );

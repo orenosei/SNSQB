@@ -95,7 +95,7 @@ test("uploads a multipart attachment and sends only documented media fields", as
   await page.getByLabel("Chọn tệp đính kèm").setInputFiles({
     name: "lecture.png",
     mimeType: "image/png",
-    buffer: Buffer.from("mock-image"),
+    buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4//8/AAX+Av4N70a4AAAAAElFTkSuQmCC", "base64"),
   });
   expect((await upload).headers()["content-type"]).toContain(
     "multipart/form-data; boundary=",

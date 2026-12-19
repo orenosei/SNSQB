@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { ErrorNotice } from "../../components/Feedback";
 import { errorMessage } from "../../lib/api";
 import type { ReactRequest, ReactResponseDto } from "../social/types";
-import { reactToPost } from "./api";
+import { reactToPost, refreshPosts } from "./api";
 
 const reactions = [
   { type: "LIKE", label: "Thích", icon: ThumbsUp, cls: "x-action-like" },
@@ -16,10 +16,12 @@ export function ReactionPicker({
   postId,
   count,
   reacted,
+  currentReaction,
 }: {
   postId: number;
   count?: number;
   reacted?: boolean;
+  currentReaction?: ReactRequest["reaction_type"] | null;
 }) {
   const [openMode, setOpenMode] = useState<"hover" | "press" | null>(null);
   const [lastReaction, setLastReaction] = useState<{
@@ -37,17 +39,21 @@ export function ReactionPicker({
       reactToPost({ target_type: "POST", target_id: postId, reaction_type }),
     onSuccess: async (result) => {
       setLastReaction({ postId, result });
-      await Promise.all([
-        client.invalidateQueries({ queryKey: ["posts"] }),
-        client.invalidateQueries({ queryKey: ["search"] }),
-        client.invalidateQueries({ queryKey: ["video-posts"] }),
-      ]);
+      await refreshPosts(client);
     },
   });
   const result = lastReaction?.postId === postId ? lastReaction.result : undefined;
-  const selectedReaction = reactions.find(({ type }) => type === result?.my_reaction);
-  const alreadyReacted = result ? !!result.my_reaction : reacted;
-  const totalCount = result?.total_count ?? count;
+  // Some list DTOs only carry reacted_by_me, while post detail carries my_reaction.
+  const matchesServer = result &&
+    (count === undefined || result.total_count === count) &&
+    (reacted === undefined || Boolean(result.my_reaction) === reacted) &&
+    (currentReaction === undefined || (result.my_reaction ?? null) === currentReaction);
+  const recent = mutation.isPending || matchesServer || count === undefined ? result : undefined;
+  const selectedReaction = reactions.find(({ type }) =>
+    type === (recent ? recent.my_reaction : currentReaction),
+  );
+  const alreadyReacted = recent ? !!recent.my_reaction : Boolean(currentReaction ?? reacted);
+  const totalCount = recent?.total_count ?? count;
   const TriggerIcon = selectedReaction?.icon ?? SmilePlus;
   const triggerLabel = selectedReaction?.label ?? (alreadyReacted ? "Đã bày tỏ" : "Cảm xúc");
 
@@ -129,7 +135,7 @@ export function ReactionPicker({
           >
             {reactions.map(({ type, label, icon: Icon, cls }) => {
               const selected = selectedReaction?.type === type;
-              const typeCount = result?.reaction_counts?.[type];
+              const typeCount = recent?.reaction_counts?.[type];
               return (
                 <button
                   key={type}
@@ -138,6 +144,7 @@ export function ReactionPicker({
                   aria-label={label}
                   aria-description={typeCount === undefined ? undefined : `${typeCount} lượt`}
                   aria-pressed={selected}
+                  disabled={mutation.isPending}
                   onClick={() => {
                     triggerRef.current?.focus();
                     setOpenMode(null);

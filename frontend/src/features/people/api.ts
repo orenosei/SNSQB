@@ -177,6 +177,14 @@ export const unblock = async (id: number) =>
   unwrap(await api.delete<ApiEnvelope<UnblockResponseDto>>(`/blocks/${id}`));
 
 export async function refreshPeople(client: QueryClient, privacy = false) {
+  if (privacy) {
+    // Drop inactive threads before the next visit without marking existing messages read.
+    client.removeQueries({ queryKey: ["chat-messages"], type: "inactive" });
+    await Promise.all([
+      ["comments"], ["video-posts"], ["conversations"], ["hidden-conversations"],
+      ["chat-messages"], ["chat-presence"], ["people", "profile"],
+    ].map((queryKey) => client.resetQueries({ queryKey })));
+  }
   // Blocking can revoke visibility immediately; clear stale social content before refetch.
   await Promise.all([
     privacy

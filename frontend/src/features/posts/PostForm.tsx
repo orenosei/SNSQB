@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ImagePlus, LoaderCircle, Send, X } from "lucide-react";
 import { Avatar, imageUrl } from "../../components/Avatar";
@@ -8,8 +8,10 @@ import { SelectMenu } from "../../components/ui/SelectMenu";
 import { errorMessage } from "../../lib/api";
 import { validId } from "../../lib/cursor";
 import { useSubjects } from "../academic/api";
+import { AttachmentUpload, useAttachmentUpload } from "../media/AttachmentUpload";
+import { postImageLimit } from "../media/validation";
 import { uploadPostAttachment } from "../media/api";
-import { cancelLectureUpload, uploadLecture } from "../media/lectureUpload";
+import { cancelLectureUpload, uploadLecture, validateLectureFile } from "../media/lectureUpload";
 import { useProfile } from "../profile/api";
 import type {
   CreatePostRequest,
@@ -17,6 +19,7 @@ import type {
   PostResponseDto,
 } from "../social/types";
 import { createPost, editPost, refreshPosts } from "./api";
+import { countWords, socialWordLimit } from "./textLimits";
 
 export const visibilityLabels = {
   PUBLIC: "Công khai",
@@ -89,18 +92,20 @@ export function PostForm({
       setLecture(undefined);
     },
   });
-  const upload = useMutation({
-    mutationFn: async (files: File[]) => {
-      for (const file of files) {
-        const uploaded = await uploadPostAttachment(file);
-        setMedia((items) => [...items, uploaded]);
-      }
-    },
+  const upload = useAttachmentUpload(uploadPostAttachment, (uploaded) => {
+    setMedia((items) => [...items, uploaded]);
   });
+  const id = useId();
+  const words = countWords(content);
+  const overLimit = words > socialWordLimit && content !== initial?.content;
   const save = useMutation({
     mutationFn: () =>
       initial && validId(initial.post_id)
-        ? editPost(initial.post_id, { content, visibility, media_urls: media })
+        ? editPost(initial.post_id, {
+            ...(content !== initial.content ? { content } : {}),
+            visibility,
+            media_urls: media,
+          })
         : createPost({
             content,
             visibility,
@@ -119,14 +124,14 @@ export function PostForm({
   });
 
   const pending =
-    upload.isPending ||
+    upload.pending ||
     save.isPending ||
     publishVideo.isPending ||
     cancelUpload.isPending;
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    if (pending) return;
+    if (pending || overLimit || upload.remaining.length) return;
     setValidation("");
     if (
       isVideo &&
@@ -175,7 +180,7 @@ export function PostForm({
               <SelectMenu
                 ariaLabel="Loại nội dung"
                 value={postType}
-                disabled={pending}
+                disabled={pending || !!lecture || !!upload.remaining.length}
                 onChange={(val) => setPostType(val as typeof postType)}
                 options={[
                   { value: "SOCIAL_POST", label: "Bài viết thảo luận" },
@@ -209,17 +214,23 @@ export function PostForm({
           />
         )}
 
-        <label className="sr-only" htmlFor="post-content">
+        <label className="sr-only" htmlFor={id}>
           Nội dung bài viết
         </label>
         <textarea
-          id="post-content"
+          id={id}
+          aria-describedby={`${id}-words`}
+          aria-invalid={overLimit || undefined}
           rows={initial ? 4 : 3}
           placeholder="Bạn đang khám phá điều gì? Chia sẻ cùng mọi người nhé…"
           value={content}
           onChange={(event) => setContent(event.target.value)}
           disabled={pending}
         />
+
+        <p className="x-post-meta" id={`${id}-words`}>
+          {words}/{socialWordLimit} từ{overLimit && " · Nội dung vượt quá 500 từ."}
+        </p>
 
         {media.length > 0 && (
           <ul className="x-attachment-list">
@@ -230,6 +241,9 @@ export function PostForm({
                     src={imageUrl(item.url)}
                     alt={`Xem trước ${item.name || "ảnh đính kèm"}`}
                   />
+                )}
+                {item.type === "VIDEO" && imageUrl(item.url) && (
+                  <video src={imageUrl(item.url)} muted controls preload="metadata" aria-label="Xem trước video đính kèm" />
                 )}
                 <span className="x-attachment-name">
                   {item.name || `Tệp đính kèm ${index + 1}`}
@@ -287,7 +301,7 @@ export function PostForm({
         {cancelUpload.isError && (
           <ErrorNotice message={errorMessage(cancelUpload.error)} />
         )}
-        {upload.isError && <ErrorNotice message={errorMessage(upload.error)} />}
+        <AttachmentUpload label="Tiến độ tải tệp đính kèm" upload={upload} />
         {save.isError && <ErrorNotice message={errorMessage(save.error)} />}
 
         <div className="x-composer-toolbar">
@@ -299,30 +313,45 @@ export function PostForm({
               multiple={!isVideo}
               accept={isVideo ? "video/mp4,video/webm" : undefined}
               aria-label="Chọn tệp đính kèm"
-              disabled={pending}
+              disabled={pending || !!lecture || upload.remaining.length > 0}
               onChange={(event) => {
                 const files = Array.from(event.target.files || []);
-                if (files.length && isVideo) {
+                event.target.value = "";
+                if (!files.length) return;
+                setValidation("");
+                if (isVideo) {
+                  try {
+                    validateLectureFile(files[0]);
+                  } catch (error) {
+                    setValidation(errorMessage(error));
+                    return;
+                  }
                   const session = { id: crypto.randomUUID(), file: files[0] };
                   setProgress(0);
                   setLecture(session);
                   publishVideo.mutate(session);
-                } else if (files.length) upload.mutate(files);
-                event.target.value = "";
+                  return;
+                }
+                const selectedImages = files.filter((file) => file.type.startsWith("image/")).length;
+                if (selectedImages && media.filter((item) => item.type === "IMAGE").length + selectedImages > postImageLimit) {
+                  setValidation("Mỗi bài viết được đính kèm tối đa 4 ảnh.");
+                  return;
+                }
+                void upload.upload(files);
               }}
             />
             <button
               type="button"
               className="x-tool-btn"
-              disabled={pending || !!lecture}
+              disabled={pending || !!lecture || upload.remaining.length > 0}
               onClick={() => fileInput.current?.click()}
             >
-              {upload.isPending ? (
+              {upload.pending ? (
                 <LoaderCircle size={18} className="animate-spin" />
               ) : (
                 <ImagePlus size={19} />
               )}
-              <span>{upload.isPending ? "Đang tải tệp…" : "Ảnh / Video / Tệp"}</span>
+              <span>{upload.pending ? "Đang tải tệp…" : "Ảnh / Video / Tệp"}</span>
             </button>
           </div>
 
@@ -341,7 +370,7 @@ export function PostForm({
               className="button button-primary"
               type="submit"
               disabled={
-                pending || (isVideo && (subjects.isPending || subjects.isError))
+                pending || overLimit || !!lecture || !!upload.remaining.length || (isVideo && (subjects.isPending || subjects.isError))
               }
             >
               <Send size={15} />

@@ -739,3 +739,52 @@ Một tài khoản Student và một Lecturer hiện có dùng được để đ
 | Báo cáo | `docs/{API_CHECKLIST,FULL_API_AUDIT,FUNCTIONAL_GAP_REPORT,REQUIREMENT_TRACEABILITY_MATRIX}.md` |
 
 Phase B1 giữ trọng tâm validation nội dung và media, hành vi chặn, báo cáo và các khác biệt PDF/Swagger cần chốt. Các mục chat, lọc lớp/phiên và tạo đề giữ thứ tự trong [kế hoạch](REMAINING_IMPLEMENTATION_PLAN.md#phase-b--p1--nghiệp-vụ-cộng-đồng-và-học-thuật-cốt-lõi).
+
+## Phase B1 · Bài viết, bình luận, media và tương tác
+
+Phạm vi STUDENT/LECTURER Web theo Phase A. Đối chiếu yêu cầu PDF tr.23–28, 56–62, 132–158 và 179 với OpenAPI v2. Không đổi allowlist hay số operation Web.
+
+| Luồng | Phần đã hoàn thiện | Phần cần xác nhận hoặc kiểm thêm |
+|---|---|---|
+| Tạo/sửa/xóa bài, bình luận và reply | Đếm từ theo cụm tách bằng khoảng trắng. Cho phép 500 từ, chặn 501. Kiểm cả create/edit, giữ nội dung và tệp đã tải khi backend từ chối. Dữ liệu cũ quá 500 từ vẫn đổi được thuộc tính khác khi giữ nguyên nội dung. Feed thu gọn bài dài và có Xem thêm một chiều. Trang chi tiết hiển thị đầy đủ. Tác giả có nút sửa/xóa. Quyền ghi chú giảng viên dựa trên trường backend trả về. | **NEED_CONFIRMATION** PUBLIC-only ở PDF tr.23 so với ba visibility Swagger, ảnh bình luận ở tr.26 và quyền tác giả sửa ở tr.25 so với PUT ở tr.57/Swagger. |
+| Ảnh bài, ảnh bình luận, avatar và ảnh bìa | Kiểm MIME/chữ ký PNG, JPEG, WebP và APNG/WebP động trước multipart, loại GIF động, dung lượng từ 1 đến 4.000.000 byte. Bài viết tối đa bốn ảnh khi thêm ảnh mới, tính cả ảnh cũ còn giữ. Bình luận một ảnh theo DTO. Ảnh đại diện và ảnh bìa tải riêng bằng AVATAR/COVER. | Dùng 4 MB hệ thập phân theo rubric, tối đa bốn ảnh theo tr.27 và điều kiện chấm ở tr.23. Swagger không ghi trần riêng phía server cho AVATAR/COVER/COMMENT, nên dùng chung quy tắc ảnh tĩnh của PDF cho các trường này. Chờ bảng MIME/quota chính thức theo purpose. |
+| Video social, tài liệu và video bài giảng | Video social tối đa 100 MiB, hơn 4 MiB qua presign → PUT → verify. Ảnh, tài liệu theo luồng multipart trực tiếp và quy tắc phản hồi backend. Bài giảng dùng MP4/WebM khác với video social, trần phía client theo mặc định Swagger 2 GiB, multipart có resume và hoàn tất từ backend. Hiển thị preview tệp đã tải, tiến độ, hủy và thử lại. Đính kèm khi upload hoàn tất và verify thành công nếu luồng có verify. | PUT video có chữ ký hiển thị tiến độ không xác định trong lúc PUT/verify, từng phần bài giảng có tiến độ xác định. Swagger thiếu whitelist định dạng video social/tài liệu và trần riêng cho tài liệu. Giữ định dạng backend chấp nhận. Cleanup đối tượng R2 rời khi hủy/lỗi và CORS staging cần backend xác nhận. |
+| Cảm xúc và chặn | Dùng my_reaction và số đếm từ server, refresh feed, video, tìm kiếm và bài sau reaction. Block/unblock refresh hồ sơ, quan hệ, nội dung và danh sách hội thoại. Bỏ cache tin nhắn không hoạt động mà không mở hội thoại để đánh dấu đọc. | **NEED_CONFIRMATION** LIKE-only so với LIKE/LOVE/WOW. Chặn gửi/đọc qua STOMP để Phase B2 với hội thoại fixture. |
+| Báo cáo POST/COMMENT/USER | Mô tả tối đa 500 ký tự theo schema, một ảnh bằng chứng PNG/JPEG/GIF/WebP có chữ ký và tối đa 5 MiB. Xem trước cục bộ, chỉ gửi key backend cấp. Giữ draft và dùng lại key còn hiệu lực khi gửi lại, hỗ trợ hủy upload. | **BLOCKED** báo cáo, evidence rời và thông báo kết quả live vì chưa có cleanup test. Không dùng Admin để xử lý. |
+| Bình luận BADGE_AWARD | Swagger có enum, nhưng DTO huy hiệu cá nhân chỉ trả badge_id của loại huy hiệu. | **NEED_CONFIRMATION** API định danh lượt trao, quyền xem và UX mở thảo luận. Không lấy badge_id của loại huy hiệu làm ID lượt trao. |
+
+**Coverage.** Transport **156/157 (99,4%)**, call site **156/157 (99,4%)**, functional **62/157 (39,5%)**. Presign và verify chuyển từ **PARTIALLY_IMPLEMENTED** sang **FULLY_IMPLEMENTED** cho luồng video social Web. Số liệu lịch sử backend **51/157 (32,5%)** từ audit hoặc **93/157 (59,2%)** khi hợp nhất Phase 4, tính theo operation duy nhất. B1 kiểm lại một phần các operation trong tập này. **COMPLETE** cho các nhánh giới hạn từ (RT04/RT07), ảnh tĩnh và số ảnh bài (RT05), Xem thêm một chiều (RT10). Trạng thái các nhánh độc lập giữ trong ma trận. [Ma trận operation](FULL_API_AUDIT.md#thống-kê) · [Truy vết](REQUIREMENT_TRACEABILITY_MATRIX.md).
+
+### Khôi phục phiên sau reload
+
+Phase A xác minh cookie refresh HttpOnly/SameSite=Strict hoạt động qua proxy cùng origin khi access token trong RAM hết hạn. Khi tải lại, state module tạo lại với tokens rỗng và ProtectedRoute chuyển thẳng về login trước khi interceptor có dịp refresh. Playwright regression tái hiện hành vi hiện tại. [Phiên](../frontend/src/features/auth/session.ts) · [Route guard](../frontend/src/app/App.tsx#L106) · [Refresh](../frontend/src/lib/api.ts#L225).
+
+Đề xuất xử lý riêng sau B1. Bootstrap Web thử bodyless POST /auth/refresh một lần qua proxy cùng origin với cookie HttpOnly, hiển thị trạng thái đang kiểm tra phiên và giữ deep link trong khi chờ. Nhận access token hợp lệ thì nạp vào RAM. Cookie hết hạn hoặc 401 chuyển về login. Lỗi mạng/CORS hiển thị trạng thái có thể thử lại. Dùng revision và single-flight để refresh đến trễ không đảo ngược logout. Trước khi triển khai cần xác minh cookie và xoay token khi nhiều tab tải cùng lúc, logout thất bại, origin staging, hết hạn và back/forward. Không lưu refresh token vào localStorage hay sessionStorage.
+
+### File thay đổi
+
+| Nhóm | File |
+|---|---|
+| Bài viết, bình luận, tương tác | PostForm.tsx, PostCard.tsx, Comments.tsx, ReactionPicker.tsx, textLimits.ts, social/types.ts, people/api.ts |
+| Media, hồ sơ và báo cáo | media/api.ts, media/validation.ts, media/AttachmentUpload.tsx, media/lectureUpload.ts, ProfileImageField.tsx, ReportButton.tsx, styles/feed.css |
+| Playwright | social-phase-b1.spec.ts, social.spec.ts, improvements.spec.ts, acceptance-v2.spec.ts |
+| Audit | API_CHECKLIST.md, FULL_API_AUDIT.md, FUNCTIONAL_GAP_REPORT.md, REQUIREMENT_TRACEABILITY_MATRIX.md |
+
+### Kiểm thử backend thật
+
+Host dùng khi chạy là snsqb.duckdns.org. Đăng nhập bằng runtime secrets. Mỗi bài test có marker riêng và vòng dọn bài/bình luận. Test quan hệ chạy sau khi kiểm baseline của cặp tài khoản và dọn quan hệ fixture khi kết thúc.
+
+| Ca và điều kiện | Kết quả |
+|---|---|
+| Student và Lecturer, từng vai trò kiểm tạo/đọc/sửa/xóa bài của mình, vòng comment/reply, tăng/đổi/gỡ cảm xúc và xin presign không ghi binary | **PASS 8/8**, bốn ca mỗi vai trò. |
+| Hai Lecturer đủ điều kiện, kiểm người khác không được sửa/xóa bài, bài ONLY_ME không đọc chéo, quyền chỉnh sửa bình luận và block/unblock | **PASS 4/4**. Hai cặp trước **BLOCKED** ở guard vì đã có lời mời PENDING hoặc quan hệ bạn bè. Suite dừng trước chỉ thị ghi cho hai cặp này và không dọn dữ liệu sẵn có. |
+| Student, kiểm biên yêu cầu với bài ONLY_ME và bình luận mới | **PASS**. Tạo bài/bình luận 499 từ và sửa cả hai lên 500 từ nhận 200/1000. Xóa hai fixture nhận 200/1000. Biên 501 kiểm ở client mock. |
+| Student, Chromium qua Vite 5173, tải lại /me, rồi thử bodyless refresh bằng cookie cùng origin | **PASS** cho khả năng backend khôi phục cookie. Web hiện chuyển đến login sau reload. Từ chính trang login, thử một POST refresh không có bearer nhận 200/1000, access token mới đọc /users/me 200 role STUDENT, logout 200 và cookie được xóa. Chức năng tự phục hồi phiên chưa triển khai. |
+| Upload binary/verify/multipart mới ở origin thật, thông báo báo cáo, evidence và thread STOMP | **BLOCKED** do chưa có cleanup đối tượng rời, report fixture và hội thoại biệt lập. Mock và bằng chứng Phase 4 ghi riêng. |
+| Kiểm CDN, cookie và proxy trên staging | **BLOCKED**, chưa có môi trường staging cho Phase B1. |
+
+### Kiểm tra tĩnh và Playwright
+
+Build, lint và typecheck PASS. Inventory PASS với 191 operation, gồm 163 ngoài Admin. Kiểm DTO PASS với 56 schema được sinh. Lượt mock ban đầu phát hiện fixture phản hồi lỗi không theo hành vi UI hiện hành và một mock mặc định đưa vào my_reaction ở ca chuyên kiểm server chỉ có reacted_by_me. Fixture đã được chỉnh để kiểm đúng hai tình huống và giữ các assertion nghiệp vụ. Ca verify video đợi response của verify trước khi kiểm UI vì PUT mô phỏng 4 MiB có thể vượt thời gian chờ assertion.
+
+Lượt Playwright đầy đủ cuối cùng **319 PASS, 0 FAIL, 83 SKIP** trên 402 ca. Có **296 PASS UI mock** (148 desktop Chromium, 148 mobile Chromium), gồm hai theme và 10 ca Phase B1 mới, cùng **23 PASS guard backend không JWT**. Các ca skip vẫn giữ điều kiện runtime/fixture hiện có (82 API xác thực, một STOMP). Kết quả live theo tài khoản và fixture ghi ở bảng riêng phía trên.

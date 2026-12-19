@@ -26,6 +26,24 @@ import { visibilityLabels } from "./PostForm";
 import { ReportButton } from "../reports/ReportButton";
 import { LecturerNoteEditor } from "./LecturerNoteEditor";
 
+function PostText({ content, detail }: { content: string; detail: boolean }) {
+  const [expanded, setExpanded] = useState(false);
+  const lines = content.split("\n");
+  const preview = Array.from(lines.slice(0, 5).join("\n")).slice(0, 320).join("");
+  const collapsed = !detail && !expanded && preview.length < content.length;
+
+  return (
+    <div>
+      <p className="x-post-text">{collapsed ? `${preview.trimEnd()}…` : content}</p>
+      {collapsed && (
+        <button type="button" className="x-post-read-more" onClick={() => setExpanded(true)}>
+          Xem thêm
+        </button>
+      )}
+    </div>
+  );
+}
+
 export function PostCard({
   post,
   detail = false,
@@ -141,7 +159,7 @@ export function PostCard({
           <span className="x-subject-pill">{post.subject_name}</span>
         )}
 
-        {post.content && <p className="x-post-text">{post.content}</p>}
+        {post.content && <PostText key={id} content={post.content} detail={detail} />}
 
         {!!post.media_urls?.length && (
           <div
@@ -228,6 +246,7 @@ export function PostCard({
                 postId={id}
                 count={post.react_count}
                 reacted={post.reacted_by_me}
+                currentReaction={post.my_reaction}
               />
 
               <button
