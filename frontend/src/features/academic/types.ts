@@ -22,22 +22,8 @@ export interface CourseClassOptionResponse {
 
 export type QuestionOption = V2.QuestionOption;
 
-export interface QuestionProposeDto {
-  content: string;
-  media_urls?: Array<string>;
-  options: Array<QuestionOption>;
-  explanation?: string;
-  llm_generated: boolean;
-  confidence?: number;
-}
-
-export interface ProposeSessionRequest {
-  title: string;
-  content?: string;
-  source_url?: string;
-  course_class_id: number;
-  questions: Array<QuestionProposeDto>;
-}
+export type QuestionProposeDto = V2.QuestionProposeDto;
+export type ProposeSessionRequest = V2.ProposeSessionRequest;
 
 export interface QuestionUpdateDto {
   question_id?: number;

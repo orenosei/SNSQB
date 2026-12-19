@@ -14,7 +14,7 @@ cp .env.example .env
 npm run dev
 ```
 
-Cấu hình biến `VITE_API_BASE_URL` trong `.env`. Mặc định kết nối tới `https://snsqb.duckdns.org/api/v1`.
+Dùng `VITE_API_BASE_URL=/api/v1` trong `.env` hoặc bỏ biến này để Vite chuyển REST đến backend cùng origin và hỗ trợ cookie refresh Web.
 
 Khi deploy lên Vercel, cấu hình reverse proxy trong `vercel.json` và `api/proxy.js` sẽ chuyển tiếp các request `/api/v1/*` về backend để xử lý CORS.
 

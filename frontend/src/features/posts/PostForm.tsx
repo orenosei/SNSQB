@@ -8,7 +8,7 @@ import { SelectMenu } from "../../components/ui/SelectMenu";
 import { errorMessage } from "../../lib/api";
 import { validId } from "../../lib/cursor";
 import { useSubjects } from "../academic/api";
-import { uploadMedia } from "../media/api";
+import { uploadPostAttachment } from "../media/api";
 import { cancelLectureUpload, uploadLecture } from "../media/lectureUpload";
 import { useProfile } from "../profile/api";
 import type {
@@ -54,6 +54,7 @@ export function PostForm({
   const [lecture, setLecture] = useState<{ id: string; file: File }>();
   const [progress, setProgress] = useState(0);
   const controller = useRef<AbortController>(null);
+  const startedUpload = useRef<string | undefined>(undefined);
   useEffect(() => () => controller.current?.abort(), []);
 
   const cancelUpload = useMutation({
@@ -73,6 +74,8 @@ export function PostForm({
           session.file,
           abort.signal,
           setProgress,
+          startedUpload.current === session.id,
+          () => { startedUpload.current = session.id; },
         );
       } finally {
         if (controller.current === abort) controller.current = null;
@@ -89,7 +92,7 @@ export function PostForm({
   const upload = useMutation({
     mutationFn: async (files: File[]) => {
       for (const file of files) {
-        const uploaded = await uploadMedia(file, "POST");
+        const uploaded = await uploadPostAttachment(file);
         setMedia((items) => [...items, uploaded]);
       }
     },

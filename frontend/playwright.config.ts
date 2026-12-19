@@ -41,7 +41,7 @@ export default defineConfig({
     {
       name: "realtime",
       testDir: "./tests/realtime",
-      use: { ...devices["Desktop Chrome"] },
+      use: { ...devices["Desktop Chrome"], trace: "off", screenshot: "off", video: "off" },
     },
   ],
   webServer:

@@ -5,6 +5,26 @@ import tailwindcss from "@tailwindcss/vite";
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   define: { global: "globalThis" },
+  server: {
+    proxy: {
+      "/api/v1": {
+        target: "https://snsqb.duckdns.org",
+        changeOrigin: true,
+        ws: true,
+        configure(proxy) {
+          proxy.on("proxyReq", (outgoing, request) => {
+            const isRefreshOrLogout = request.method === "POST" &&
+              /^\/api\/v1\/auth\/(refresh|logout)(?:\?|$)/.test(request.url ?? "");
+            const refresh = request.headers.cookie?.split(";").map(value => value.trim())
+              .find(value => value.startsWith("refreshToken="));
+            outgoing.removeHeader("cookie");
+            if (isRefreshOrLogout && refresh) outgoing.setHeader("Cookie", refresh);
+          });
+          proxy.on("proxyReqWs", outgoing => outgoing.removeHeader("cookie"));
+        },
+      },
+    },
+  },
   build: {
     rollupOptions: {
       output: {

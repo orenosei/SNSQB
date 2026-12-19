@@ -444,20 +444,26 @@ test.describe("Real social API", () => {
       ).items.some((item: { user_id?: number }) => item.user_id === bid),
     ).toBe(true);
     await data(await a.delete(`${base}/friendships/${bid}`));
-    await data(
+    const reverse = await data(
       await b.post(`${base}/friendships/request`, {
         data: { addressee_id: aid },
       }),
     );
-    expect(
-      (
-        await data(
-          await a.post(`${base}/friendships/decline`, {
-            data: { requester_id: bid },
-          }),
-        )
-      ).status,
-    ).toBe("DECLINED");
+    expect(reverse.status).toBe("PENDING");
+    const declined = await data(
+      await a.post(`${base}/friendships/decline`, {
+        data: { requester_id: bid },
+      }),
+    );
+    expect(declined).toBeNull();
+    const incoming = await data(await a.get(`${base}/friendships/requests/received`));
+    expect(incoming.items.some((item: { requester?: { user_id?: number } }) =>
+      item.requester?.user_id === bid,
+    )).toBe(false);
+    const outgoing = await data(await b.get(`${base}/friendships/requests/sent`));
+    expect(outgoing.items.some((item: { addressee?: { user_id?: number }; status?: string }) =>
+      item.addressee?.user_id === aid && item.status === "PENDING",
+    )).toBe(false);
   });
   test("follow/unfollow updates relationship state and following list", async () => {
     test.skip(!b, "Cần tài khoản thứ hai để kiểm theo dõi.");

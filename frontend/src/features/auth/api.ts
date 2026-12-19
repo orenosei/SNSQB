@@ -5,7 +5,7 @@ import axios from "axios";
 export async function login(payload: LoginRequest) {
   try {
     return unwrap(
-      await api.post<ApiEnvelope<AuthResponse>>("/auth/login", payload),
+      await api.post<ApiEnvelope<AuthResponse>>("/auth/login", payload, { withCredentials: true }),
     );
   } catch (error) {
     if (axios.isAxiosError(error) && error.response?.status === 400) {
@@ -18,5 +18,5 @@ export async function login(payload: LoginRequest) {
 }
 
 export async function logout() {
-  unwrap(await api.post<ApiEnvelope<unknown>>("/auth/logout"));
+  unwrap(await api.post<ApiEnvelope<unknown>>("/auth/logout", undefined, { withCredentials: true }));
 }

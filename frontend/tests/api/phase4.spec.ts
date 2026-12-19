@@ -119,11 +119,9 @@ test.describe("Phase 4 real REST workflows", () => {
   });
   test("DELETE a saved search created by this test", async () => {
     const marker = `snsqb-phase4-${randomUUID()}`;
-    const search = await client.get(`${base}/search`, {
-      params: { query: marker, type: "USER", limit: 10 },
-    });
-    expect(search.status()).toBe(200);
-    expect(good).toContain((await search.json()).code);
+    const saved = await client.post(`${base}/search/saved`, { data: { query: marker } });
+    expect(saved.status()).toBe(200);
+    expect(good).toContain((await saved.json()).code);
     const list = await client.get(`${base}/search/saved`);
     expect(list.status()).toBe(200);
     const body = await list.json();
@@ -131,10 +129,7 @@ test.describe("Phase 4 real REST workflows", () => {
     const entry = body.data?.saved_searches?.find(
       (item: { query_text?: string }) => item.query_text === marker,
     );
-    test.skip(
-      !entry?.saved_search_id,
-      "Backend không lưu truy vấn tìm kiếm vừa tạo vào lịch sử.",
-    );
+    expect(Number.isSafeInteger(entry?.saved_search_id)).toBe(true);
     const removed = await client.delete(
       `${base}/search/saved/${entry.saved_search_id}`,
     );

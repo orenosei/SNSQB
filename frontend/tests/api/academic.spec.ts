@@ -169,7 +169,7 @@ test.describe("Real academic API", () => {
       description: `Owned test session ${id}: no longer PENDING; no permitted cleanup endpoint.`,
     });
   }
-  async function withDraft(run: (id: number) => Promise<void>, count = 1) {
+  async function withDraft(run: (id: number) => Promise<void>, count = 3) {
     await assertEnrolled();
     const created = await result(
       await student.post(`${base}/sessions/propose`, {
@@ -177,7 +177,7 @@ test.describe("Real academic API", () => {
           title: marker,
           content: "Bộ câu hỏi tổng hợp dành riêng cho kiểm thử.",
           course_class_id: proposalClassId,
-          questions: Array.from({ length: count }, (_, index) => ({
+          questions: Array.from({ length: Math.max(3, count) }, (_, index) => ({
             content: `${marker}: Câu kiểm thử ${index + 1}?`,
             options: [
               { key: "A", text: "Phương án A", is_correct: true },
@@ -281,16 +281,16 @@ test.describe("Real academic API", () => {
           data: {
             title: `${marker} updated`,
             course_class_id: proposalClassId,
-            questions: [
-              {
-                question_id: question.question_id,
+            questions: own.questions.map((item: typeof question, index: number) => ({
+              question_id: item.question_id,
+              ...(index === 0 && {
                 content: `${marker}: Đã sửa câu hỏi?`,
-                options: question.options,
+                options: item.options,
                 explanation: "Đã cập nhật lời giải.",
                 source: "HOMO_SAPIENS",
                 confidence: 3.5,
-              },
-            ],
+              }),
+            })),
           },
         }),
       );

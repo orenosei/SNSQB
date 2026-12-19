@@ -344,11 +344,7 @@ export async function installSocialMock(
     }
     if (path === "/friendships/decline") {
       state.requests.set(other, "DECLINED");
-      return reply({
-        requester_id: other,
-        addressee_id: viewer,
-        status: "DECLINED",
-      });
+      return reply(null);
     }
     if (path === "/friendships/requests/received")
       return reply(

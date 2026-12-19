@@ -48,7 +48,7 @@ const baseURL = (
   // Production HTTP requests use the same-origin proxy configured in vercel.json.
   import.meta.env.PROD
     ? "/api/v1"
-    : import.meta.env.VITE_API_BASE_URL || "https://snsqb.duckdns.org/api/v1"
+    : import.meta.env.VITE_API_BASE_URL || "/api/v1"
 ).replace(/\/+$/, "");
 const options = {
   baseURL,
@@ -130,6 +130,8 @@ const allowed = new Set([
   "put /settings/push",
   "post /auth/change-password",
   "post /medias/upload",
+  "post /medias/presign",
+  "post /medias/verify",
   "get /subjects",
   "get /sessions/my-enrolled-course-classes",
   "get /sessions/my-submissions",
@@ -232,9 +234,11 @@ async function refreshSession(session: Tokens): Promise<Tokens> {
     try {
       const response = await refreshClient.post<
         ApiEnvelope<RefreshTokenResponse>
-      >("/auth/refresh", {
-        refresh_token: session.refresh_token,
-      });
+      >(
+        "/auth/refresh",
+        session.refresh_token ? { refresh_token: session.refresh_token } : undefined,
+        { withCredentials: !session.refresh_token },
+      );
       const tokens = requireTokens(unwrap(response));
       // Logout or a new login may have happened while refresh was in flight.
       if (getSession().tokens !== session)
@@ -295,10 +299,6 @@ api.interceptors.response.use(
     if (
       config.headers.get("Authorization") === `Bearer ${session.access_token}`
     ) {
-      if (!session.refresh_token) {
-        setSession(null, "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.");
-        throw error;
-      }
       await refreshSession(session);
     }
     if (!getSession().tokens) throw error;

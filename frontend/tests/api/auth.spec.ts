@@ -16,7 +16,7 @@ test.describe("Real authentication API tests", () => {
     "Cần SNSQB_TEST_EMAIL và SNSQB_TEST_PASSWORD trong môi trường chạy test.",
   );
 
-  test("login → current profile → refresh when available → logout", async ({
+  test("login → current profile → WEB refresh → logout", async ({
     request,
   }) => {
     let accessToken: string | undefined;
@@ -41,25 +41,15 @@ test.describe("Real authentication API tests", () => {
       const me = await profile.json();
       expect(successCodes).toContain(me.code);
       expect(me.data?.user_id).toBe(auth.data.user_id);
-      if (
-        typeof auth.data.refresh_token === "string" &&
-        auth.data.refresh_token
-      ) {
-        const refresh = await request.post(`${base}/auth/refresh`, {
-          data: { refresh_token: auth.data.refresh_token },
-        });
-        expect(refresh.status()).toBe(200);
-        const renewed = await refresh.json();
-        expect(successCodes).toContain(renewed.code);
-        expect(typeof renewed.data?.access_token).toBe("string");
-        accessToken = renewed.data.access_token;
-      } else {
-        test.info().annotations.push({
-          type: "coverage",
-          description:
-            "Server không cấp refresh token; chưa kiểm chứng POST /auth/refresh.",
-        });
-      }
+      const legacy = typeof auth.data.refresh_token === "string" && auth.data.refresh_token;
+      const refresh = await request.post(`${base}/auth/refresh`, {
+        ...(legacy ? { data: { refresh_token: auth.data.refresh_token } } : {}),
+      });
+      expect(refresh.status()).toBe(200);
+      const renewed = await refresh.json();
+      expect(successCodes).toContain(renewed.code);
+      expect(typeof renewed.data?.access_token).toBe("string");
+      accessToken = renewed.data.access_token;
     } finally {
       if (accessToken) {
         const logout = await request.post(`${base}/auth/logout`, {

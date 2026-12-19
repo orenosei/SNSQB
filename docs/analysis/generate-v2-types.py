@@ -11,7 +11,8 @@ MyInteractionDto PracticeQuestionDto MySubmissionQuestionDto QuestionSearchResul
 NotificationMetadata SessionQuestionReviewDto DuplicateMatchResponse ActivityFeedItemDto
 GlobalResponseLeaderboardSearchResponse GlobalResponsePageGroup GlobalResponseGame5Detail
 GlobalResponsePageSubmission GlobalResponseGame5Counts GlobalResponseListCommentResponseDto
-GlobalResponseNotificationDto LeaderboardResponse""".split())
+GlobalResponseNotificationDto LeaderboardResponse PresignMediaRequest PresignMediaResponse
+MediaVerifyRequest MediaVerifyResponse Status ProposeSessionRequest""".split())
 definitions = {}
 
 

@@ -20,6 +20,13 @@ export default async function handler(req, res) {
     if (typeof value === "string") headers.set(name, value);
   }
   const method = req.method || "GET";
+  const webAuth = method === "POST" &&
+    ["/api/v1/auth/login", "/api/v1/auth/refresh", "/api/v1/auth/logout"].includes(target.pathname);
+  if (webAuth && target.pathname !== "/api/v1/auth/login") {
+    const cookie = req.headers.cookie?.split(";").map(value => value.trim())
+      .find(value => value.startsWith("refreshToken="));
+    if (cookie) headers.set("Cookie", cookie);
+  }
   res.setHeader("Cache-Control", "no-store");
   try {
     const chunks = [];
@@ -34,6 +41,10 @@ export default async function handler(req, res) {
       redirect: "manual",
       signal: AbortSignal.timeout(upstreamTimeout),
     });
+    if (webAuth) {
+      const cookies = response.headers.getSetCookie().filter(value => value.startsWith("refreshToken="));
+      if (cookies.length) res.setHeader("Set-Cookie", cookies);
+    }
     res.status(response.status);
     const contentType = response.headers.get("content-type");
     if (contentType) res.setHeader("Content-Type", contentType);

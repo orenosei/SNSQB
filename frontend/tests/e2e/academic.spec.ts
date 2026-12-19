@@ -9,15 +9,22 @@ import {
 async function fillQuestion(
   page: import("@playwright/test").Page,
   content = "Câu hỏi mới về hệ điều hành?",
+  position = 1,
 ) {
-  await page.getByLabel("Nội dung câu hỏi 1", { exact: true }).fill(content);
-  await page
-    .getByLabel("Nội dung phương án 1 câu 1", { exact: true })
-    .fill("Đáp án đúng");
-  await page
-    .getByLabel("Nội dung phương án 2 câu 1", { exact: true })
-    .fill("Đáp án khác");
-  await page.getByLabel("Đúng", { exact: true }).first().check();
+  const field = page.getByLabel(`Nội dung câu hỏi ${position}`, { exact: true });
+  await field.fill(content);
+  await page.getByLabel(`Nội dung phương án 1 câu ${position}`, { exact: true }).fill("Đáp án đúng");
+  await page.getByLabel(`Nội dung phương án 2 câu ${position}`, { exact: true }).fill("Đáp án khác");
+  await page.getByRole("group", { name: `Câu hỏi ${position}`, exact: true })
+    .getByLabel("Đúng", { exact: true }).first().check();
+}
+
+async function fillRemainingQuestions(page: import("@playwright/test").Page) {
+  for (const position of [2, 3]) {
+    await page.getByRole("button", { name: "Thêm câu hỏi", exact: true }).click();
+    await fillQuestion(page, `Câu hỏi kiểm thử ${position}?`, position);
+    await page.getByLabel(`Mức tự tin câu ${position} (0–4)`).fill("3");
+  }
 }
 
 test("learning hubs share sticky navigation and retain their search and filters", async ({ page }, info) => {
@@ -272,13 +279,14 @@ test("creates, edits and deletes a pending owned collection with correct create/
   await fillQuestion(page);
   await chooseOption(page, "Nguồn câu 1", "Do AI/LLM tạo");
   await page.getByLabel("Mức tự tin câu 1 (0–4)").fill("3.5");
+  await fillRemainingQuestions(page);
   const create = page.waitForRequest("**/sessions/propose");
   await page.getByRole("button", { name: "Gửi đề xuất", exact: true }).click();
   const created = (await create).postDataJSON();
   expect(created).toMatchObject({
     title: "Bộ câu hỏi đóng góp mới",
     course_class_id: 100,
-    questions: [{ llm_generated: true, confidence: 3.5 }],
+    questions: [{ llm_generated: true, confidence: 3.5 }, { confidence: 3 }, { confidence: 3 }],
   });
   expect(created).not.toHaveProperty("subject_id");
   expect(created.questions[0]).not.toHaveProperty("source");
@@ -365,6 +373,12 @@ test("validates question choices and preserves proposal drafts on server rejecti
   await page.getByRole("button", { name: "Gửi đề xuất", exact: true }).click();
   await expect(page.getByRole("alert")).toContainText("phải khác nhau");
   await page.getByLabel("Khóa phương án 2 câu 1", { exact: true }).fill("B");
+  await page.getByRole("button", { name: "Gửi đề xuất", exact: true }).click();
+  await expect(page.getByRole("alert")).toContainText("ít nhất 3 câu");
+  await fillRemainingQuestions(page);
+  await page.getByRole("button", { name: "Gửi đề xuất", exact: true }).click();
+  await expect(page.getByRole("alert")).toContainText("Nhập mức tự tin");
+  await page.getByLabel("Mức tự tin câu 1 (0–4)").fill("0");
   await page.route("**/sessions/propose", (route) =>
     route.fulfill({ status: 403, json: { code: "ACCESS_DENIED" } }),
   );
@@ -405,6 +419,8 @@ test("keeps a proposal draft on enrolled-course-classes 500 and retries without 
   await expect(page.getByLabel("Tiêu đề bộ câu hỏi")).toHaveValue(
     "Giữ bản soạn khi lỗi lớp học",
   );
+  await fillRemainingQuestions(page);
+  await page.getByLabel("Mức tự tin câu 1 (0–4)").fill("3");
   let proposals = 0;
   await page.route("**/sessions/propose", (route) => {
     proposals++;
@@ -544,6 +560,8 @@ test("uploads question images as URL arrays and blocks submission while uploadin
   await page.getByLabel("Tiêu đề bộ câu hỏi").fill("Bộ câu hỏi có ảnh");
   await chooseOption(page, "Lớp học phần", /^171146 ·/);
   await fillQuestion(page);
+  await fillRemainingQuestions(page);
+  await page.getByLabel("Mức tự tin câu 1 (0–4)").fill("3");
   let release!: () => void;
   const pending = new Promise<void>((resolve) => {
     release = resolve;

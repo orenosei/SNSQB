@@ -8,9 +8,8 @@ import {
 } from "./fixtures";
 
 async function clickLogout(page: import("@playwright/test").Page) {
-  const drawer = page.getByRole("button", { name: "Mở điều hướng", exact: true });
-  if (await drawer.isVisible()) {
-    await drawer.click();
+  if (page.viewportSize()!.width <= 699) {
+    await page.getByRole("button", { name: "Mở điều hướng", exact: true }).click();
     await page.getByRole("dialog", { name: "Điều hướng SNSQB" })
       .getByRole("button", { name: "Đăng xuất", exact: true }).click();
   } else {
@@ -193,11 +192,11 @@ for (const refreshToken of [null, undefined]) {
     ).toBeVisible();
     await clickLogout(page);
     await expect(page).toHaveURL("/login");
-    await expect(page.getByRole("status")).toContainText("đăng xuất an toàn");
+    await expect(page.getByRole("status").filter({ hasText: "đăng xuất an toàn" })).toBeVisible();
   });
 }
 
-test("returns to login on 401 without sending a null refresh token", async ({
+test("WEB attempts bodyless refresh once before returning to login", async ({
   page,
 }) => {
   let refreshCalls = 0;
@@ -215,6 +214,7 @@ test("returns to login on 401 without sending a null refresh token", async ({
   );
   await page.route("**/auth/refresh", (route) => {
     refreshCalls++;
+    expect(route.request().postData()).toBeNull();
     return route.fulfill({
       status: 401,
       json: { code: "TOKEN_INVALID_OR_EXPIRED" },
@@ -226,7 +226,7 @@ test("returns to login on 401 without sending a null refresh token", async ({
   await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "Phiên đăng nhập đã hết hạn" })).toBeVisible();
   await expect(page).toHaveURL("/login");
-  expect(refreshCalls).toBe(0);
+  expect(refreshCalls).toBe(1);
 });
 
 test("rejects a non-string access token even with success code 1000", async ({
@@ -319,7 +319,7 @@ test("refreshes once on 401, retries with new token, then logs out without body"
   expect(request.headers().authorization).toBe("Bearer new-access");
   expect(request.postData()).toBeNull();
   await expect(page).toHaveURL("/login");
-  await expect(page.getByRole("status")).toContainText("đăng xuất an toàn");
+  await expect(page.getByRole("status").filter({ hasText: "đăng xuất an toàn" })).toBeVisible();
 });
 
 test("expires session when refresh fails", async ({ page }) => {

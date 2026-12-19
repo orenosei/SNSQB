@@ -1,6 +1,19 @@
-# Checklist OpenAPI v2 · 18/12/2026
+# Checklist OpenAPI v2 · 19/12/2026
 
 [Đối chiếu hai snapshot và kế hoạch](API_CHANGE_REPORT.md). Mẫu số gồm 163 operation ngoài hai prefix Admin trong 191 operation v2. Ba API native vẫn nằm trong mẫu số để so sánh nhất quán với lần khảo sát.
+
+## Trạng thái sau Phase 4
+
+| Chỉ số | Phase 3 | Phase 4 |
+|---|---:|---:|
+| Transport | 155/163 (95,1%) | 157/163 (96,3%) |
+| Call site UI hoặc tác vụ nền | 154/163 (94,5%) | 157/163 (96,3%) |
+| Operation có transport và thiếu call site | 1 | 0 |
+| Khoảng trống UI thuộc phạm vi Phase 4 | 0/3 | 3/3: presign, verify và tiếp tục multipart qua GET. |
+
+[Ma trận nghiệm thu Student/Lecturer và kết quả kiểm thử cuối](FINAL_ACCEPTANCE_REPORT.md) · [Các sai lệch cần backend xác nhận](BACKEND_ISSUES.md).
+
+## Kiểm kê operation và mốc Phase 1
 
 | Chỉ số | Trước Phase 1 | Sau Phase 1 | Cách đọc |
 |---|---:|---:|---|
@@ -121,9 +134,9 @@ Tại thời điểm kết thúc Phase 1, 14 operation chưa có transport. UI �
 | `GET /games/prediction/game-1/classes` | getMyCourseClassesForGame1Prediction | Có transport | features/rewards/RewardsPages.tsx |
 | `POST /games/prediction/participants` | predictGame1 | Có transport · xem delta | features/rewards/RewardsPages.tsx |
 | `POST /games/prediction/submit` | submitGame6 | Có transport | features/rewards/MoreGames.tsx |
-| `GET /lecturer/course-classes` | getCourseClasses | Chưa nối | — |
+| `GET /lecturer/course-classes` | getCourseClasses | Chưa nối · danh sách lớp toàn học kỳ thiếu luồng Web | — |
 | `POST /lecturer/course-classes` | createCourseClass | Có transport | features/academic/components.tsx<br>features/course-classes/ClassPages.tsx<br>features/course-classes/api.ts |
-| `GET /lecturer/course-classes/lecturers` | getLecturers | Chưa nối | — |
+| `GET /lecturer/course-classes/lecturers` | getLecturers | Chưa nối · không có chọn giảng viên cho quyền LECTURER | — |
 | `GET /lecturer/course-classes/my-classes` | getMyCourseClasses | Có transport | features/academic/api.ts<br>features/course-classes/api.ts |
 | `GET /lecturer/course-classes/{courseClassId}` | getCourseClassDetail | Có transport | features/course-classes/ClassDialogs.tsx<br>features/course-classes/ClassPages.tsx<br>features/course-classes/api.ts |
 | `GET /lecturer/course-classes/{courseClassId}/students` | getClassStudents | Có transport | features/course-classes/api.ts |
@@ -134,7 +147,7 @@ Tại thời điểm kết thúc Phase 1, 14 operation chưa có transport. UI �
 | `GET /lecturer/exams/{examId}` | getExamDetail | Có transport | features/academic/ExamPages.tsx<br>features/academic/api.ts |
 | `GET /lecturer/exams/{examId}/export` | exportExam | Có transport | features/academic/api.ts |
 | `DELETE /lecturer/medias/lecture-uploads/{id}` | cancel | Có transport | features/media/lectureUpload.ts |
-| `GET /lecturer/medias/lecture-uploads/{id}` | status | Allowlist · chưa thấy caller GET | features/media/lectureUpload.ts |
+| `GET /lecturer/medias/lecture-uploads/{id}` | status | Phase 4 · đọc phần đã tải trước khi tiếp tục | features/media/lectureUpload.ts |
 | `PUT /lecturer/medias/lecture-uploads/{id}` | start | Có transport | features/media/lectureUpload.ts |
 | `POST /lecturer/medias/lecture-uploads/{id}/complete` | complete | Có transport | features/media/lectureUpload.ts |
 | `POST /lecturer/medias/lecture-uploads/{id}/parts/{number}` | partUrl | Có transport | features/media/lectureUpload.ts |
@@ -151,9 +164,9 @@ Tại thời điểm kết thúc Phase 1, 14 operation chưa có transport. UI �
 | `GET /lecturer/subjects/{subjectId}/topics` | list | Có transport | features/academic/TopicsPage.tsx |
 | `POST /lecturer/subjects/{subjectId}/topics` | create | Có transport | features/academic/TopicsPage.tsx |
 | `PUT /lecturer/subjects/{subjectId}/topics/{topicId}` | update | Có transport | features/academic/TopicsPage.tsx |
-| `POST /medias/presign` | getPresignedUrls | Chưa nối | — |
+| `POST /medias/presign` | getPresignedUrls | Phase 4 · tải trực tiếp video bài đăng lớn | features/media/api.ts<br>features/posts/PostForm.tsx |
 | `POST /medias/upload` | uploadMedia | Có transport | features/media/api.ts |
-| `POST /medias/verify` | verifyMedias | Chưa nối | — |
+| `POST /medias/verify` | verifyMedias | Phase 4 · xác minh URL trước khi đính kèm | features/media/api.ts<br>features/posts/PostForm.tsx |
 | `DELETE /messages/{id}` | deleteMessage | Có transport | features/chat/api.ts |
 | `GET /notifications` | getNotifications | Đã mở rộng Phase 3 | features/notifications/NotificationsPage.tsx<br>features/notifications/api.ts<br>features/posts/Pages.tsx |
 | `POST /notifications/read-all` | markAllAsRead | Có transport | features/notifications/api.ts |
@@ -167,7 +180,7 @@ Tại thời điểm kết thúc Phase 1, 14 operation chưa có transport. UI �
 | `PUT /posts/{id}/lecturer-notes` | updateLecturerNote | Có transport | features/posts/api.ts |
 | `POST /questions/{questionId}/ai-apply` | applyAiRefinement | Có transport | features/academic/QuestionActions.tsx |
 | `POST /questions/{questionId}/ai-refine` | refineQuestion | Có transport | features/academic/QuestionActions.tsx |
-| `POST /questions/{questionId}/ai-refine/stream` | streamRefinement | Chưa nối | — |
+| `POST /questions/{questionId}/ai-refine/stream` | streamRefinement | Chờ schema sự kiện SSE và transport streaming | — |
 | `POST /questions/{questionId}/answer` | answerQuestion | Có transport | features/academic/api.ts |
 | `POST /questions/{questionId}/rate` | rateQuestion | Có transport | features/academic/api.ts |
 | `GET /questions/{questionId}/ratings` | getQuestionRatings | Có transport | features/academic/api.ts |
@@ -661,3 +674,15 @@ Thông báo do hành vi fixture tạo ra có thể còn trong lịch sử vì Sw
 | Thông báo, bình luận và giảng viên | `frontend/src/features/notifications/{api.ts,NotificationsPage.tsx,SettingsPage.tsx,WebPushSettings.tsx}`, `frontend/src/features/posts/{api.ts,Comments.tsx,Pages.tsx,PostCard.tsx}`, `frontend/src/features/academic/ReviewPages.tsx` |
 | Bảng tin, xếp hạng và định dạng | `frontend/src/features/feed/FeedPage.tsx`, `frontend/src/features/rewards/RewardsPages.tsx`, `frontend/src/features/social/types.ts`, `frontend/src/{rewards.css,styles/feed.css}` |
 | Playwright | `frontend/tests/e2e/{social-phase3,auth,confirmed-features,extended-features,improvements,phase4,profile,social}.spec.ts` |
+
+## Báo cáo Phase 4 · Nghiệm thu toàn hệ thống
+
+| Hạng mục | Kết quả |
+|---|---|
+| Khoảng trống đầu phase | 8 operation thiếu transport và 1 operation thiếu call site. Web đã bổ sung presign, verify và GET trạng thái multipart. Sáu operation giữ ngoài phạm vi tích hợp của đợt này. |
+| Auth và học thuật | Refresh qua cookie WEB cùng origin. Đề xuất áp dụng tối thiểu ba câu và confidence 0–4. Cập nhật metadata phiên cũ chỉ gửi `questions` khi có sửa câu. |
+| Social và điều hướng | DTO từ chối lời mời trả `null`. Test kiểm quan hệ sau thay đổi. Sáu ca điều hướng kiểm rail/dock trên bố cục hiện tại. |
+| Backend thật | 94/163 operation có bằng chứng đường thành công trong Phase 4. Chi tiết thông báo 404/1012 vẫn là FAIL. Bảng nghiệm thu ghi riêng mock, API thật, 401/403, STOMP và fixture chưa đủ điều kiện. |
+| Toàn suite | 303 PASS, 0 FAIL, 83 SKIP. Gồm 280 ca UI mock trên hai viewport và 23 ca 401 backend. Nhóm hồi quy chạy lặp 40/40 PASS. Các ca có secret hoặc fixture được chạy riêng theo điều kiện. |
+
+[Ma trận Student/Lecturer, SKIP và file thay đổi](FINAL_ACCEPTANCE_REPORT.md) · [Lỗi và contract cần backend xác nhận](BACKEND_ISSUES.md).

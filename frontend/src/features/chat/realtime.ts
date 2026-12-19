@@ -14,10 +14,11 @@ export function connectChat(
   onEvent: (event: ChatEvent) => void,
   onStatus: (connected: boolean) => void,
 ) {
-  const url =
-    (
-      import.meta.env.VITE_API_BASE_URL || "https://snsqb.duckdns.org/api/v1"
-    ).replace(/\/+$/, "") + "/ws";
+  const apiBase = import.meta.env.VITE_API_BASE_URL;
+  // Production HTTP rewrites do not carry a WebSocket connection.
+  const fallback = import.meta.env.DEV ? "/api/v1" : "https://snsqb.duckdns.org/api/v1";
+  const websocketBase = apiBase && (import.meta.env.DEV || !apiBase.startsWith("/")) ? apiBase : fallback;
+  const url = websocketBase.replace(/\/+$/, "") + "/ws";
   let typingSubscription: StompSubscription | undefined;
   const client = new Client({
     webSocketFactory: () => new SockJS(url),

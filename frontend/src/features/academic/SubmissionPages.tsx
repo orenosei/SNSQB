@@ -364,9 +364,12 @@ function SubmissionForm({
       semester_name: initial.semester_name,
     });
   }
+  const [initialQuestions] = useState(() => initial?.questions?.map(toDraft) ?? []);
   const [questions, setQuestions] = useState<QuestionDraft[]>(
-    initial?.questions?.map(toDraft) || [emptyQuestion()],
+    () => id ? initialQuestions : [emptyQuestion()],
   );
+  const sendQuestions = !id || JSON.stringify(questions) !== JSON.stringify(initialQuestions);
+  const minimumQuestions = 3;
   const [validation, setValidation] = useState("");
   const [uploads, setUploads] = useState(0);
   const save = useMutation({
@@ -380,7 +383,7 @@ function SubmissionForm({
         const payload: UpdateSubmissionSessionRequest = {
           ...common,
           ...(classChanged ? { course_class_id: Number(courseClass) } : {}),
-          questions: questions.map((question) => ({
+          ...(sendQuestions && { questions: questions.map((question) => ({
             ...(validId(question.question_id)
               ? { question_id: question.question_id }
               : {}),
@@ -392,7 +395,7 @@ function SubmissionForm({
             ...(question.confidence !== ""
               ? { confidence: Number(question.confidence) }
               : {}),
-          })),
+          })) }),
         };
         await updateSubmission(id, payload);
         return id;
@@ -406,9 +409,7 @@ function SubmissionForm({
           options: question.options,
           explanation: question.explanation,
           llm_generated: question.source === "LLM",
-          ...(question.confidence !== ""
-            ? { confidence: Number(question.confidence) }
-            : {}),
+          confidence: Number(question.confidence),
         })),
       };
       return (await proposeSession(payload))?.session_id;
@@ -442,15 +443,24 @@ function SubmissionForm({
       );
       return;
     }
-    if (!questions.length) {
-      setValidation("Bộ câu hỏi cần có ít nhất một câu.");
-      return;
-    }
-    for (const [index, question] of questions.entries()) {
-      const message = validateQuestion(question);
-      if (message) {
-        setValidation(`Câu ${index + 1}: ${message}`);
+    if (sendQuestions) {
+      for (const [index, question] of questions.entries()) {
+        const message = validateQuestion(question);
+        if (message) {
+          setValidation(`Câu ${index + 1}: ${message}`);
+          return;
+        }
+      }
+      if (questions.length < minimumQuestions) {
+        setValidation(`Bộ câu hỏi cần ít nhất ${minimumQuestions} câu khi gửi hoặc cập nhật danh sách.`);
         return;
+      }
+      if (!id) {
+        const missingConfidence = questions.findIndex(question => question.confidence.trim() === "");
+        if (missingConfidence >= 0) {
+          setValidation(`Câu ${missingConfidence + 1}: Nhập mức tự tin từ 0 đến 4.`);
+          return;
+        }
       }
     }
     save.mutate();
@@ -542,6 +552,7 @@ function SubmissionForm({
             />
           </div>
         </fieldset>
+        <p className="academic-help">Gửi hoặc cập nhật danh sách cần ít nhất {minimumQuestions} câu hỏi.</p>
         {questions.map((question, index) => (
           <div
             className="surface question-draft-card"

@@ -161,7 +161,7 @@ export const withdrawFriendRequest = async (id: number) =>
   unwrap(await api.delete<ApiEnvelope<unknown>>(`/friendships/requests/sent/${id}`));
 export const declineFriendRequest = async (id: number) =>
   unwrap(
-    await api.post<ApiEnvelope<FriendshipResponseDto>>("/friendships/decline", {
+    await api.post<ApiEnvelope<null>>("/friendships/decline", {
       requester_id: id,
     }),
   );

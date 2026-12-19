@@ -169,6 +169,26 @@ export type LeaderboardSearchResponse = {
   after?: string;
 };
 
+export type MediaItem = {
+  key?: string;
+  url?: string;
+  type?: "IMAGE" | "VIDEO" | "DOCUMENT";
+  width?: number;
+  height?: number;
+  size?: number;
+  duration?: number;
+  name?: string;
+  thumbnail_url?: string;
+};
+
+export type MediaVerifyRequest = {
+  urls: Array<string>;
+};
+
+export type MediaVerifyResponse = {
+  missing_urls?: Array<string>;
+};
+
 export type MyInteractionDto = {
   answered?: boolean;
   rated?: boolean;
@@ -274,6 +294,29 @@ export type PresignFileItem = {
   purpose: "AVATAR" | "COVER" | "BADGE_ICON" | "QUESTION" | "POST" | "COMMENT" | "CHAT" | "DOCUMENT";
 };
 
+export type PresignMediaRequest = {
+  files: Array<PresignFileItem>;
+};
+
+export type PresignMediaResponse = {
+  presigned_urls?: Array<PresignedUrlItem>;
+};
+
+export type PresignedUrlItem = {
+  object_key?: string;
+  upload_url?: string;
+  public_url?: string;
+  expires_in_seconds?: number;
+};
+
+export type ProposeSessionRequest = {
+  title: string;
+  content?: string;
+  source_url?: string;
+  course_class_id: number;
+  questions: Array<QuestionProposeDto>;
+};
+
 export type PushCategorySettingDto = {
   enabled?: boolean;
   description?: string;
@@ -315,6 +358,17 @@ export type QuestionOptionDto = {
   key?: string;
   text?: string;
   media_url?: string;
+};
+
+export type QuestionProposeDto = {
+  content: string;
+  topic_id?: number;
+  media_urls?: Array<string>;
+  options: Array<QuestionOption>;
+  explanation?: string;
+  difficulty?: "UNCLASSIFIED" | "EASY" | "MEDIUM" | "HARD";
+  llm_generated: boolean;
+  confidence: number;
 };
 
 export type QuestionSearchResultDto = {
@@ -383,6 +437,13 @@ export type SessionQuestionReviewDto = {
   rejection_code?: "DUPLICATE" | "INCORRECT_ANSWER" | "AMBIGUOUS_OR_INCOMPLETE" | "OUT_OF_SCOPE" | "LOW_QUALITY" | "OTHER" | "UNSPECIFIED" | "ERROR_REPORT_CONFIRMED" | "AUTO_REJECTED_ON_COMPLETION";
   rejection_reason?: string;
   edit_log?: QuestionEditLogDto;
+};
+
+export type Status = {
+  id?: string;
+  part_size?: number;
+  uploaded_parts?: Array<number>;
+  media?: MediaItem;
 };
 
 export type Submission = {

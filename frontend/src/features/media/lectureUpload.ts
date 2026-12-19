@@ -1,11 +1,5 @@
 import { api, ApiError, type ApiEnvelope, unwrap } from "../../lib/api";
-import type { MediaItem } from "../social/types";
-
-type UploadStatus = {
-  part_size?: number;
-  uploaded_parts?: number[];
-  media?: MediaItem;
-};
+import type { Status as UploadStatus } from "../../lib/contracts/v2";
 
 function uploadPath(id: string) {
   return `/lecturer/medias/lecture-uploads/${id}`;
@@ -16,6 +10,8 @@ export async function uploadLecture(
   file: File,
   signal: AbortSignal,
   onProgress: (ratio: number) => void,
+  resume: boolean,
+  onStarted: () => void,
 ) {
   if (
     !["video/mp4", "video/webm"].includes(file.type) ||
@@ -28,8 +24,9 @@ export async function uploadLecture(
     );
   }
   const path = uploadPath(id);
-  const status = unwrap(
-    await api.put<ApiEnvelope<UploadStatus>>(
+  const status = unwrap(resume
+    ? await api.get<ApiEnvelope<UploadStatus>>(path, { signal })
+    : await api.put<ApiEnvelope<UploadStatus>>(
       path,
       {
         file_name: file.name,
@@ -39,7 +36,9 @@ export async function uploadLecture(
       { signal },
     ),
   );
-  if (status.media?.url && status.media.type === "VIDEO") return status.media;
+  if (!status) throw new ApiError("Máy chủ chưa trả trạng thái phiên tải video.");
+  onStarted();
+  if (status.media?.url && status.media.type === "VIDEO") return { ...status.media, name: status.media.name || file.name };
   const partSize = status.part_size;
   if (partSize == null || !Number.isSafeInteger(partSize) || partSize <= 0) {
     throw new ApiError("Máy chủ chưa trả về kích thước phần tải hợp lệ.");
@@ -72,13 +71,13 @@ export async function uploadLecture(
     onProgress(part / partCount);
   }
   const media = unwrap(
-    await api.post<ApiEnvelope<MediaItem>>(`${path}/complete`, undefined, {
+    await api.post<ApiEnvelope<NonNullable<UploadStatus["media"]>>>(`${path}/complete`, undefined, {
       signal,
     }),
   );
   if (!media?.url || media.type !== "VIDEO")
     throw new ApiError("Máy chủ chưa xác minh được video.");
-  return media;
+  return { ...media, name: media.name || file.name };
 }
 
 export async function cancelLectureUpload(id: string) {
