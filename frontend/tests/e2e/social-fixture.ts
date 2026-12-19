@@ -142,6 +142,8 @@ export async function installSocialMock(
     const body = () => request.postDataJSON();
     state.operations.push(`${method} ${path}`);
     const reply = (data: unknown) => route.fulfill({ json: success(data) });
+    if (path === "/auth/refresh" && method === "POST")
+      return route.fulfill({ status: 401, json: { code: "TOKEN_INVALID_OR_EXPIRED" } });
     if (path === "/auth/login")
       return reply({
         access_token: `mock-social-${viewer}`,

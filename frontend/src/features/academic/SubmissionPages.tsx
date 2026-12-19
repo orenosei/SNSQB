@@ -55,10 +55,13 @@ export function SubmissionsPage() {
   const [params, setParams] = useSearchParams();
   const subject = params.get("subject") || "";
   const status = params.get("status") || "";
+  const q = (params.get("q") || "").trim().slice(0, 200);
   const subjects = useSubjects();
   const query = useSubmissions(
     routeId(subject),
     ["PENDING", "REVIEWING", "RESOLVED"].includes(status) ? status : undefined,
+    true,
+    q || undefined,
   );
   const items = query.data?.pages.flatMap((page) => page.contents || []) || [];
   return (
@@ -72,6 +75,7 @@ export function SubmissionsPage() {
             setParams({
               ...(value ? { subject: value } : {}),
               ...(status ? { status } : {}),
+              ...(q ? { q } : {}),
             })
           }
         />
@@ -84,6 +88,7 @@ export function SubmissionsPage() {
               setParams({
                 ...(subject ? { subject } : {}),
                 ...(value ? { status: value } : {}),
+                ...(q ? { q } : {}),
               })
             }
             options={[
@@ -99,6 +104,19 @@ export function SubmissionsPage() {
           Tạo bộ câu hỏi
         </Link>
       </div>
+      <form key={q} className="academic-filters" onSubmit={(event) => {
+        event.preventDefault();
+        const value = String(new FormData(event.currentTarget).get("q") || "").trim();
+        const next = new URLSearchParams(params);
+        if (value) next.set("q", value);
+        else next.delete("q");
+        setParams(next);
+      }}>
+        <label className="field">Tìm phiên của mình
+          <input type="search" name="q" maxLength={200} defaultValue={q} />
+        </label>
+        <button type="submit" className="button button-secondary">Tìm phiên</button>
+      </form>
       {subjects.error && (
         <QueryError
           error={subjects.error}

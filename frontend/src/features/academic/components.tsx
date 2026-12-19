@@ -101,8 +101,20 @@ export const questionStatus = {
   APPROVED: "Đã duyệt",
   REJECTED: "Từ chối",
 };
+export const rejectionLabels: Record<string, string> = {
+  DUPLICATE: "Trùng câu hỏi",
+  INCORRECT_ANSWER: "Đáp án không đúng",
+  AMBIGUOUS_OR_INCOMPLETE: "Nội dung mơ hồ hoặc chưa đầy đủ",
+  OUT_OF_SCOPE: "Ngoài phạm vi",
+  LOW_QUALITY: "Chất lượng chưa đạt",
+  OTHER: "Lý do khác",
+  UNSPECIFIED: "Không nêu lý do",
+  ERROR_REPORT_CONFIRMED: "Từ chối do báo lỗi đã được xác nhận",
+  AUTO_REJECTED_ON_COMPLETION: "Tự động từ chối khi hoàn tất phiên",
+};
+
 export function QuestionRejectionReason({ code, reason }: { code?: string; reason?: string }) {
-  const label = code === "ERROR_REPORT_CONFIRMED" ? "Từ chối do báo lỗi đã được xác nhận" : undefined;
+  const label = code ? rejectionLabels[code] || code : undefined;
   if (!label && !reason) return null;
   return <p className="academic-help">{[label, reason].filter(Boolean).join(" · ")}</p>;
 }

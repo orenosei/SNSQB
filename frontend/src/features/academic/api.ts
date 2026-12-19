@@ -110,9 +110,9 @@ export function useBankSearch(query: string, type: "QUESTION" | "SESSION") {
     getNextPageParam: (last, _pages, cursor) => nextCursor(last, cursor),
   });
 }
-export function useSubmissions(subject?: number, status?: string, enabled = true) {
+export function useSubmissions(subject?: number, status?: string, enabled = true, q?: string) {
   return useInfiniteQuery({
-    queryKey: ["academic", "submissions", subject, status],
+    queryKey: ["academic", "submissions", subject, status, q],
     enabled,
     initialPageParam: undefined as number | undefined,
     queryFn: ({ pageParam, signal }) =>
@@ -121,6 +121,7 @@ export function useSubmissions(subject?: number, status?: string, enabled = true
         {
           subject_id: subject,
           status: status || undefined,
+          q,
           after: pageParam,
           limit: 10,
         },
@@ -196,33 +197,41 @@ export const useRatings = (id?: number) =>
     getNextPageParam: (last, _pages, cursor) => nextCursor(last, cursor),
   });
 
-export const usePendingReviews = (courseClass?: number) =>
-  useInfiniteQuery({
-    queryKey: ["academic", "reviews", courseClass],
-    initialPageParam: undefined as number | undefined,
-    queryFn: ({ pageParam, signal }) =>
+export function usePendingReviews(filters: {
+  courseClass?: number;
+  q?: string;
+  sort?: "created_at";
+  before?: number;
+  after?: number;
+}) {
+  return useQuery({
+    queryKey: ["academic", "reviews", filters],
+    queryFn: ({ signal }) =>
       getAcademic<PendingSessionsResponse>(
         "/lecturer/sessions/reviewable",
         {
-          course_class_id: courseClass,
-          after: pageParam,
+          course_class_id: filters.courseClass,
+          q: filters.q,
+          before: filters.before,
+          after: filters.after,
           limit: 10,
-          sort_by: "created_at",
+          sort_by: filters.sort,
         },
         signal,
       ),
-    getNextPageParam: (last, _pages, cursor) => nextCursor(last, cursor),
   });
+}
 // This GET changes state to REVIEWING. Invoke only after an explicit lecturer action,
 // with no automatic query retries, prefetch, mount or focus refetch.
 export const openReview = (id: number) =>
   getAcademic<SessionDetailReviewResponse>(`/lecturer/sessions/${id}`);
 export const approveQuestions = (ids: number[]) =>
   post<ApproveQuestionsResponse>("/lecturer/sessions/approve", { question_ids: ids });
-export const rejectQuestions = (ids: number[], reason: string) =>
+export const rejectQuestions = (ids: number[], reason: string, rejectionCode?: string) =>
   post<unknown>("/lecturer/sessions/reject", {
     question_ids: ids,
     ...(reason.trim() ? { reason: reason.trim() } : {}),
+    ...(rejectionCode ? { rejection_code: rejectionCode } : {}),
   });
 export const completeReview = (id: number) =>
   post<unknown>(`/lecturer/sessions/${id}/complete-review`);

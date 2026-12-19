@@ -888,3 +888,24 @@ File thay đổi gồm ClassPages.tsx, ClassDialogs.tsx, API lớp, API/types h�
 Build, lint, typecheck, inventory (191 operation) và DTO (56 schema) PASS. Playwright mock ca lọc học kỳ và giữ draft khi version 412 PASS trên desktop và mobile. Các ca kiểm màn học thuật của Student và Lecturer PASS ở cả light/dark.
 
 Playwright toàn suite **329 PASS, 0 FAIL, 83 SKIP** trên 412 ca. Gồm **306 UI mock** (153 desktop, 153 mobile) và **23 guard ẩn danh backend**. Các skip giữ điều kiện runtime hiện có. Kết quả đọc bằng tài khoản test được ghi riêng ở bảng live.
+
+## Phase B4 · Đóng góp, luyện tập, duyệt và báo lỗi
+
+| Truy vết | Kết quả |
+|---|---|
+| RT25 | Tìm phiên cá nhân qua q tối đa 200 ký tự, giữ môn, trạng thái và từ khóa trong URL. Giữ phân trang và điều kiện PENDING/can_propose của editor. |
+| RT26 | **BLOCKED** nhập ZIP vì Swagger chưa có contract. |
+| RT27 | Kiểm lại lọc và điều hướng danh mục, kết quả chấm từ server, kiểm tra trạng thái khi có lỗi, thống kê/rate và trạng thái câu bị thu hồi. Chấm/rate live trên câu có thể reset còn **BLOCKED**. |
+| RT28 | Hàng duyệt lưu lớp, q, sắp xếp và con trỏ before/after trong URL. Chọn ngày tạo hoặc mặc định. Mở phiên và đọc lại trạng thái bằng thao tác rõ ràng. UI gửi mã lý do cho batch reject và hiển thị đủ enum, gồm mã tự sinh từ backend. Khi lưu biên tập gặp 409/412, giữ bản soạn, khóa gửi lại và chỉ tải phiên khi người dùng bấm. Chỉ mở lại lưu khi server vẫn trả câu PENDING trong phiên chưa chốt. Swagger chưa có lọc status và chưa công bố các sort khác. Cần edit và bảo lưu điểm **BLOCKED** vì thiếu contract. |
+| RT29 | Rà soát guard can_retry_duplicate_check, bank_action, withdrawn và review_requested. Review DTO không render nguồn LLM. Cần payload thật từ phiên fixture để xác minh rò nguồn và cạnh tranh. |
+| RT30 | Rà soát cả sáu operation, giữ quyền can_report, bộ đếm, filter, lịch sử và xử lý từng report_key theo trạng thái. Live danh sách và đếm đạt. Ghi phiếu, quyết định đồng thời và tác động tới câu hỏi còn **BLOCKED**. Luật điểm Game 5 cần contract backend. |
+
+[Trạng thái 12 operation ngân hàng/đề xuất/luyện tập](FULL_API_AUDIT.md#ngân-hàng-đề-xuất-và-luyện-tập) · [9 operation duyệt/dò trùng](FULL_API_AUDIT.md#duyệt-câu-hỏi-và-dò-trùng) · [6 operation báo lỗi](FULL_API_AUDIT.md#báo-lỗi-câu-hỏi)
+
+Live đọc bằng một Student và năm Lecturer. Student nhận 200 từ q phiên cá nhân, danh mục luyện tập, lớp ghi danh và lịch sử phiếu. Năm Lecturer nhận 200 từ tìm hàng duyệt, nhóm báo lỗi và bộ đếm. Probe bổ sung đạt 200 với chi tiết luyện tập, thống kê và danh sách đánh giá cho Student, cùng chi tiết phiếu cho Lecturer. Một Lecturer có đủ dữ liệu kiểm cả next và previous theo con trỏ, 200 ở hai chiều. Không gọi GET chi tiết phiên duyệt live vì có side effect. Ca integration Student tạo, đọc, sửa và dọn phiên PENDING riêng đạt 1/1. Thao tác ghi live khác chờ fixture riêng. Các nhánh REVIEWING/RESOLVED, dò trùng, xử lý báo lỗi và tranh chấp thật cần fixture riêng.
+
+Functional coverage từ **64/157 (40,8%)** lên **65/157 (41,4%)**. GET phiên cá nhân chuyển P sang F. Hàng duyệt giữ P theo tiêu chí audit vì phạm vi sắp xếp và lọc chưa được chốt. Transport và call site **156/157**.
+
+File thay đổi gồm API học thuật, SubmissionPages, ReviewPages, components, academic-phase-b4.spec.ts, social-fixture.ts, social.spec.ts và bốn tài liệu audit.
+
+Build, lint, typecheck, inventory 191 operation và DTO 56 schema PASS. Toàn suite cuối **337 PASS, 0 FAIL, 83 SKIP** trên 420 ca, gồm 314 mock Chromium desktop/mobile và 23 guard API ẩn danh. Hai ca kết bạn của lượt đầu thiếu mock refresh khi reload. Sau khi cập nhật fixture, chạy nhóm social/auth/B4 đạt 78/78 và chạy lại toàn suite. Các ca lọc, cursor, xung đột 409 và khôi phục phiên đều đạt trên hai viewport. Mock layout học thuật đạt ở light/dark. Các lượt live có tài khoản ghi riêng ở trên.

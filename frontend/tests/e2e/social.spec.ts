@@ -318,7 +318,7 @@ test("friend request is sent by one session and accepted by another", async ({
     await expect(
       other.getByRole("heading", { name: "Danh sách đang trống" }),
     ).toBeVisible();
-    await page.reload(); // Memory-only auth requires a new login after a full reload.
+    await page.reload(); // This fixture has no refresh cookie, so the guard returns to login.
     await expect(page).toHaveURL("/login");
     await page.getByLabel("Email", { exact: true }).fill(profile.email);
     await page.getByLabel("Mật khẩu", { exact: true }).fill("dedicated-mock-password");

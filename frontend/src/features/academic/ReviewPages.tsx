@@ -1,3 +1,5 @@
+import { isAxiosError } from "axios";
+import { useBackTarget } from "../../lib/useBackTarget";
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams, useSearchParams } from "react-router";
@@ -6,7 +8,6 @@ import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { ErrorNotice, Loading } from "../../components/Feedback";
 import {
   EmptyState,
-  LoadMore,
   QueryError,
 } from "../../components/SocialFeedback";
 import { SelectMenu } from "../../components/ui/SelectMenu";
@@ -24,7 +25,7 @@ import {
   refreshAcademic,
   requireResult,
 } from "./api";
-import { AcademicPage, QuestionContent, QuestionRejectionReason, StatusBadge } from "./components";
+import { AcademicPage, QuestionContent, QuestionRejectionReason, rejectionLabels, StatusBadge } from "./components";
 import { ErrorReportQueue, ErrorReportReview } from "./ErrorReportReview";
 import { DuplicateMatches, RefineQuestion } from "./QuestionActions";
 import {
@@ -39,12 +40,25 @@ import type {
 } from "./types";
 
 export function ReviewListPage() {
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const reportQuestion = routeId(params.get("reportQuestion") ?? undefined);
-  const [courseClass, setCourseClass] = useState("");
+  const courseClass = params.get("class") || "";
+  const q = (params.get("q") || "").trim();
+  const sort = params.get("sort") === "default" ? undefined : "created_at";
+  const before = routeId(params.get("before") || undefined);
+  const after = before ? undefined : routeId(params.get("after") || undefined);
   const classes = useMyClasses();
-  const query = usePendingReviews(routeId(courseClass));
-  const sessions = query.data?.pages.flatMap((page) => page.items || []) || [];
+  const query = usePendingReviews({ courseClass: routeId(courseClass), q: q || undefined, sort, before, after });
+  const sessions = query.data?.items || [];
+  const pagination = query.data?.pagination;
+  function change(key: string, value: string) {
+    const next = new URLSearchParams(params);
+    next.delete("before");
+    next.delete("after");
+    if (value) next.set(key, value);
+    else next.delete(key);
+    setParams(next);
+  }
   return (
     <AcademicPage>
       {reportQuestion && <ErrorReportReview key={reportQuestion} questionId={reportQuestion} initiallyOpen />}
@@ -55,7 +69,7 @@ export function ReviewListPage() {
           <SelectMenu
             ariaLabel="Lớp học phần"
             value={courseClass}
-            onChange={setCourseClass}
+            onChange={(value) => change("class", value)}
             options={[
               { value: "", label: "Tất cả lớp được phân công" },
               ...(classes.data ?? []).map((item) => ({
@@ -65,6 +79,20 @@ export function ReviewListPage() {
             ]}
           />
         </label>
+      </div>
+      <form key={q} className="academic-filters" onSubmit={(event) => {
+        event.preventDefault();
+        change("q", String(new FormData(event.currentTarget).get("q") || "").trim());
+      }}>
+        <label className="field">Tìm phiên duyệt<input type="search" name="q" defaultValue={q} /></label>
+        <button type="submit" className="button button-secondary">Tìm phiên</button>
+      </form>
+      <div className="academic-filters">
+        <SelectMenu ariaLabel="Sắp xếp phiên" value={sort || "default"}
+          onChange={(value) => change("sort", value)} options={[
+            { value: "created_at", label: "Theo ngày tạo" },
+            { value: "default", label: "Mặc định của hệ thống" },
+          ]} />
       </div>
       {classes.error && (
         <QueryError
@@ -96,6 +124,7 @@ export function ReviewListPage() {
                     <Link
                       className="text-button"
                       to={`/lecturer/reviews/${session.session_id}`}
+                      state={{ backTo: params.size ? `/lecturer/reviews?${params}` : "/lecturer/reviews" }}
                     >
                       Xem phiên →
                     </Link>
@@ -110,11 +139,14 @@ export function ReviewListPage() {
               retry={() => void query.refetch()}
             />
           )}
-          <LoadMore
-            hasNext={!!query.hasNextPage}
-            pending={query.isFetchingNextPage}
-            load={() => void query.fetchNextPage()}
-          />
+          <div className="inline-actions">
+            {pagination?.has_prev && validId(pagination.before) && (
+              <button type="button" className="button button-secondary" onClick={() => change("before", String(pagination.before))}>Trang trước</button>
+            )}
+            {pagination?.has_next && validId(pagination.after) && (
+              <button type="button" className="button button-secondary" onClick={() => change("after", String(pagination.after))}>Trang sau</button>
+            )}
+          </div>
         </>
       )}
     </AcademicPage>
@@ -132,6 +164,7 @@ export function ReviewDetailPage() {
   );
 }
 function ReviewSession({ id }: { id: number }) {
+  const backTo = useBackTarget("/lecturer/reviews");
   const client = useQueryClient();
   const [questionTool, setQuestionTool] = useState<{
     id: number;
@@ -140,6 +173,7 @@ function ReviewSession({ id }: { id: number }) {
   const [review, setReview] = useState<SessionDetailReviewResponse>();
   const [selected, setSelected] = useState<number[]>([]);
   const [reason, setReason] = useState("");
+  const [rejectionCode, setRejectionCode] = useState<SessionQuestionReviewDto["rejection_code"]>();
   const [confirm, setConfirm] = useState<"approve" | "reject" | "complete">();
   const [completed, setCompleted] = useState(false);
   const [editing, setEditing] = useState<SessionQuestionReviewDto>();
@@ -155,7 +189,7 @@ function ReviewSession({ id }: { id: number }) {
   const action = useMutation({
     mutationFn: async (kind: "approve" | "reject" | "complete") => {
       if (kind === "approve") await approveQuestions(selected);
-      else if (kind === "reject") await rejectQuestions(selected, reason);
+      else if (kind === "reject") await rejectQuestions(selected, reason, rejectionCode);
       else await completeReview(id!);
       return kind;
     },
@@ -172,6 +206,7 @@ function ReviewSession({ id }: { id: number }) {
                   ? {
                       ...question,
                       status: kind === "approve" ? "APPROVED" : "REJECTED",
+                      ...(kind === "reject" ? { rejection_code: rejectionCode || undefined, rejection_reason: reason.trim() } : {}),
                     }
                   : question,
               ),
@@ -193,7 +228,7 @@ function ReviewSession({ id }: { id: number }) {
   const pending =
     review?.items?.filter((question) => question.status === "PENDING") || [];
   return (
-    <AcademicPage title={`Duyệt phiên #${id}`} backTo="/lecturer/reviews">
+    <AcademicPage title={`Duyệt phiên #${id}`} backTo={backTo}>
       {!review ? (
         <div className="surface review-start">
           <ClipboardCheck size={42} />
@@ -413,6 +448,15 @@ function ReviewSession({ id }: { id: number }) {
                 xử lý.
               </p>
               {selected.length > 0 && (
+                <SelectMenu ariaLabel="Mã lý do từ chối" value={rejectionCode || ""}
+                  disabled={action.isPending} onChange={(value) => setRejectionCode((value || undefined) as SessionQuestionReviewDto["rejection_code"])} options={[
+                    { value: "", label: "Chọn lý do (tùy chọn)" },
+                    ...Object.entries(rejectionLabels)
+                      .filter(([value]) => value !== "ERROR_REPORT_CONFIRMED" && value !== "AUTO_REJECTED_ON_COMPLETION")
+                      .map(([value, label]) => ({ value, label })),
+                  ]} />
+              )}
+              {selected.length > 0 && (
                 <label>
                   Lý do từ chối (tùy chọn)
                   <textarea
@@ -475,6 +519,13 @@ function ReviewSession({ id }: { id: number }) {
               key={editing.question_id}
               question={editing}
               subjectId={review.subject_id}
+              onReload={async () => {
+                const latest = await open.mutateAsync();
+                const updated = latest.items?.find((item) => item.question_id === editing.question_id);
+                if (latest.session_status === "RESOLVED" || updated?.status !== "PENDING") return false;
+                setEditing(updated);
+                return true;
+              }}
               onCancel={() => setEditing(undefined)}
               onSaved={(updated) => {
                 setReview((current) =>
@@ -530,10 +581,12 @@ function LecturerQuestionEditor({
   question,
   subjectId,
   onSaved,
+  onReload,
   onCancel,
 }: {
   question: SessionQuestionReviewDto;
   subjectId?: number;
+  onReload: () => Promise<boolean>;
   onSaved: (question: SessionQuestionReviewDto) => void;
   onCancel: () => void;
 }) {
@@ -598,9 +651,25 @@ function LecturerQuestionEditor({
       });
     },
   });
+  const conflict = isAxiosError(mutation.error) &&
+    [409, 412].includes(mutation.error.response?.status ?? 0);
+  const [reloading, setReloading] = useState(false);
+  const [reloadError, setReloadError] = useState("");
+  async function reload() {
+    setReloading(true);
+    setReloadError("");
+    try {
+      if (await onReload()) mutation.reset();
+      else setReloadError("Câu hỏi hiện không còn ở trạng thái chờ duyệt. Bản soạn vẫn được giữ.");
+    } catch (error) {
+      setReloadError(errorMessage(error));
+    } finally {
+      setReloading(false);
+    }
+  }
   function submit(event: FormEvent) {
     event.preventDefault();
-    if (mutation.isPending) return;
+    if (mutation.isPending || conflict) return;
     const message = validateQuestion(draft);
     setValidation(message);
     if (message) return;
@@ -657,6 +726,13 @@ function LecturerQuestionEditor({
         Tự động duyệt sau khi lưu
       </label>
       {validation && <ErrorNotice message={validation} />}
+      {reloadError && <ErrorNotice message={reloadError} />}
+      {conflict && !confirm && (
+        <button type="button" className="button button-secondary" disabled={reloading}
+          onClick={() => void reload()}>
+          {reloading ? "Đang tải trạng thái…" : "Tải trạng thái mới và giữ bản soạn"}
+        </button>
+      )}
       {mutation.isError && !confirm && (
         <ErrorNotice message={errorMessage(mutation.error)} />
       )}
@@ -671,7 +747,7 @@ function LecturerQuestionEditor({
         </button>
         <button
           className="button button-primary"
-          disabled={mutation.isPending || !validId(question.question_id)}
+          disabled={mutation.isPending || conflict || !validId(question.question_id)}
         >
           Lưu câu hỏi
         </button>
@@ -684,7 +760,7 @@ function LecturerQuestionEditor({
           pending={mutation.isPending}
           error={mutation.isError ? errorMessage(mutation.error) : undefined}
           onClose={() => setConfirm(false)}
-          onConfirm={() => mutation.mutate()}
+          onConfirm={() => { if (!conflict) mutation.mutate(); }}
         />
       )}
     </form>
