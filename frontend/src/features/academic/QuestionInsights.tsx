@@ -8,18 +8,25 @@ import { Avatar } from "../../components/Avatar";
 import { TabBar } from "../../components/ui/TabBar";
 import { useToast } from "../../components/ui/Toast";
 import { CommentSection } from "../posts/Comments";
-import { api, type ApiEnvelope, errorMessage, unwrap } from "../../lib/api";
+import { type ApiEnvelope, errorMessage } from "../../lib/api";
 import { formatTime, validId } from "../../lib/cursor";
 import { useProfile } from "../profile/api";
 import { QuestionReport } from "./QuestionActions";
 import { rateQuestion, useQuestionStats, useRatings } from "./api";
 
+import { ErrorReportReview } from "./ErrorReportReview";
+import type { MyInteractionDto } from "./types";
+
 export function QuestionInsights({
   questionId,
+  interaction,
+  withdrawn,
   canRate = true,
   withDiscussion = false,
 }: {
   questionId: number;
+  interaction?: MyInteractionDto;
+  withdrawn?: boolean;
   canRate?: boolean;
   withDiscussion?: boolean;
 }) {
@@ -35,31 +42,6 @@ export function QuestionInsights({
   const [comment, setComment] = useState("");
   const client = useQueryClient();
   const reviewer = useProfile().data?.role === "LECTURER";
-  const [reviewed, setReviewed] = useState<number[]>([]);
-  const reviewError = useMutation({
-    mutationFn: async ({
-      userId,
-      confirmed,
-    }: {
-      userId: number;
-      confirmed: boolean;
-    }) =>
-      unwrap(
-        await api.post<ApiEnvelope<unknown>>(
-          `/questions/${questionId}/ratings/${userId}/review-error`,
-          { is_comfirmed: confirmed },
-        ),
-      ),
-    onSuccess: async (_data, { userId }) => {
-      setReviewed((ids) => [...ids, userId]);
-      await Promise.all([
-        client.invalidateQueries({
-          queryKey: ["academic", "ratings", questionId],
-        }),
-        client.invalidateQueries({ queryKey: ["profile", "me"] }),
-      ]);
-    },
-  });
   const mutation = useMutation({
     mutationFn: () =>
       rateQuestion(questionId, {
@@ -96,8 +78,10 @@ export function QuestionInsights({
     <section className="question-insights" aria-label="Đánh giá và thảo luận câu hỏi">
       <header className="question-insights-header">
         <h3>Đánh giá câu hỏi</h3>
-        <QuestionReport questionId={questionId} />
+        {!withdrawn && interaction?.can_report !== false && <QuestionReport key={questionId} questionId={questionId} initialDescription={interaction?.report_description} />}
       </header>
+      {interaction?.reported && <p>Đã báo lỗi{interaction.report_description ? ` · ${interaction.report_description}` : ""}</p>}
+      {reviewer && <ErrorReportReview key={questionId} questionId={questionId} />}
       {stats.isPending ? (
         <Loading label="Đang tải thống kê…" />
       ) : stats.error ? (
@@ -226,47 +210,10 @@ export function QuestionInsights({
                   )}
                   {item.is_error && <span className="question-rating-score"> · Báo lỗi</span>}
                   {item.comment && <p>{item.comment}</p>}
-                  {reviewer &&
-                    item.is_error &&
-                    validId(item.user_id) &&
-                    !reviewed.includes(item.user_id) && (
-                      <div className="invite-actions">
-                        <button
-                          className="button button-secondary"
-                          disabled={reviewError.isPending}
-                          onClick={() =>
-                            reviewError.mutate({
-                              userId: item.user_id!,
-                              confirmed: true,
-                            })
-                          }
-                        >
-                          Xác nhận có lỗi
-                        </button>
-                        <button
-                          className="button button-secondary"
-                          disabled={reviewError.isPending}
-                          onClick={() =>
-                            reviewError.mutate({
-                              userId: item.user_id!,
-                              confirmed: false,
-                            })
-                          }
-                        >
-                          Bác báo lỗi
-                        </button>
-                      </div>
-                    )}
                 </div>
               </article>
             );
           })}
-          {reviewError.isError && (
-            <ErrorNotice message={errorMessage(reviewError.error)} />
-          )}
-          {reviewError.isSuccess && (
-            <p role="status">Đã ghi nhận kết quả xem xét báo lỗi.</p>
-          )}
           {ratings.isError && (
             <QueryError
               error={ratings.error}

@@ -1,14 +1,6 @@
 import { api, type ApiEnvelope, unwrap } from "../../lib/api";
 import type { CursorPaginationDto } from "../social/types";
-export interface Notification {
-  notification_id?: number;
-  type?: string;
-  title?: string;
-  body?: string;
-  read_at?: string;
-  created_at?: string;
-  target?: { type?: string; target_id?: number; url?: string };
-}
+export type Notification = import("../../lib/contracts/v2").NotificationDto;
 export interface NotificationList {
   items?: Notification[];
   pagination?: CursorPaginationDto;

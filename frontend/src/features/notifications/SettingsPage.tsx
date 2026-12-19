@@ -7,19 +7,13 @@ import { SwitchToggle } from "../../components/ui/SwitchToggle";
 import { api, errorMessage, type ApiEnvelope, unwrap } from "../../lib/api";
 import { WebPushSettings } from "./WebPushSettings";
 
-interface PushSettings {
-  push_enabled?: boolean;
-  sound_enabled?: boolean;
-  vibration_enabled?: boolean;
-  categories?: Record<string, { enabled?: boolean; description?: string }>;
-  quiet_hours?: { enabled?: boolean; start_time?: string; end_time?: string };
-}
+import type { PushSettingsResponseDto as PushSettings, UpdatePushSettingsRequestDto } from "../../lib/contracts/v2";
 
 async function fetchSettings() {
   return unwrap(await api.get<ApiEnvelope<PushSettings>>("/settings/push"));
 }
 
-async function updateSettings(value: PushSettings) {
+async function updateSettings(value: UpdatePushSettingsRequestDto) {
   return unwrap(
     await api.put<ApiEnvelope<PushSettings>>("/settings/push", value),
   );
@@ -51,8 +45,15 @@ export function NotificationSettingsPage() {
 }
 
 function PushSettingsForm({ initial }: { initial: PushSettings }) {
-  const [settings, setSettings] = useState<PushSettings>(() => ({
-    ...initial,
+  const [settings, setSettings] = useState<UpdatePushSettingsRequestDto>(() => ({
+    push_enabled: initial.push_enabled,
+    sound_enabled: initial.sound_enabled,
+    vibration_enabled: initial.vibration_enabled,
+    categories: initial.categories,
+    replies: initial.replies,
+    comments: initial.comments,
+    acceptances: initial.acceptances,
+    invitations: initial.invitations,
     quiet_hours: {
       enabled: false,
       ...initial.quiet_hours,

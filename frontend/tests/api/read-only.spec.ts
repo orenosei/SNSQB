@@ -37,7 +37,6 @@ const reads = [
   ["/games/my-predictions", "object"],
   ["/games/prediction/game-1/classes", "array"],
   ["/conversations", "object"],
-  ["/conversations/hidden", "object"],
 ] as const;
 
 test.describe("Real authenticated read-only operations", () => {
@@ -77,6 +76,10 @@ test.describe("Real authenticated read-only operations", () => {
     } finally {
       await client.dispose();
     }
+  });
+  test("GET /conversations/hidden requires unlocking the new session", async () => {
+    const response = await client.get(`${base}/conversations/hidden`);
+    expect(response.status()).toBe(403);
   });
   for (const [path, dataType] of reads) {
     test(`GET ${path} returns its documented data type`, async () => {

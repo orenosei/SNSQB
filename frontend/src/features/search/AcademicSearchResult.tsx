@@ -17,6 +17,7 @@ export function AcademicSearchResult({ item }: { item: SearchResultItemDto }) {
         <div className="question-tags">
           <span>{question.subject_name || "Câu hỏi"}</span>
           <StatusBadge value={question.status} />
+          {question.confirmed_error && <span>Đã thu hồi do sai sót</span>}
         </div>
         <h2>{question.question_code || "Câu hỏi cộng đồng"}</h2>
         {expanded ? (
@@ -42,7 +43,7 @@ export function AcademicSearchResult({ item }: { item: SearchResultItemDto }) {
                   Thống kê và đánh giá
                 </button>
                 {insights && (
-                  <QuestionInsights questionId={question.question_id} />
+                  <QuestionInsights questionId={question.question_id} withdrawn={question.confirmed_error} />
                 )}
                 <DiscussionToggle id={question.question_id} type="QUESTION" />
               </>

@@ -1,8 +1,14 @@
 # Checklist OpenAPI v2 · 18/12/2026
 
-[Đối chiếu contract, call site và kế hoạch](API_CHANGE_REPORT.md). Bảng hiện hành tính theo method + path trong snapshot v2. “Có transport” đo khả năng gửi qua allowlist của frontend/src/lib/api.ts và refresh client riêng. Chỉ số này không chứng minh có nút UI riêng, đúng mọi field hoặc đã gọi server thành công. Tất cả dòng v2 đều **chưa kiểm thử trong đợt khảo sát**.
+[Đối chiếu hai snapshot và kế hoạch](API_CHANGE_REPORT.md). Mẫu số gồm 163 operation ngoài hai prefix Admin trong 191 operation v2. Ba API native vẫn nằm trong mẫu số để so sánh nhất quán với lần khảo sát.
 
-Trong 191 operation, 28 thuộc prefix Admin. Trong 163 operation còn lại, 146 đi được qua transport (89,6%), gồm GET trạng thái multipart chưa thấy caller. 17 chưa có transport gồm 9 mới, 3 native, 2 tra cứu lớp/giảng viên, 2 media presign/verify và 1 AI streaming. UI đã dùng AI refine thường, upload thường và danh sách lớp của tôi. Cần xác minh quyền trước khi thêm tra cứu toàn bộ lớp hoặc danh sách giảng viên. Các API nội bộ như refresh, đồng bộ FID và ký từng part phục vụ luồng nền.
+| Chỉ số | Trước Phase 1 | Sau Phase 1 | Cách đọc |
+|---|---:|---:|---|
+| Transport | 146/163 | 149/163 (91,4%) | Allowlist theo method/path và refresh client riêng. GET trạng thái multipart có allowlist nhưng chưa có caller GET. |
+| Chức năng có đường gọi tĩnh từ UI hoặc tác vụ nền | 145/163 | 148/163 (90,8%) | Tính mỗi operation một lần dù có nhiều màn hình. Bao gồm refresh, đồng bộ FID và upload multipart. Một đường gọi có thể chỉ sử dụng một phần khả năng lọc/phân trang của operation. |
+| API mới nối vào UI duyệt phiếu | 0/3 | 3/3 | Danh sách chờ, chi tiết theo câu hỏi, quyết định theo mã phiếu. Trạng thái xác minh từng đường bên dưới. |
+
+14 operation chưa có transport gồm 6 mới dành cho các phase sau, 3 native, 2 tra cứu lớp/giảng viên, 2 media presign/verify và 1 AI streaming. UI đang dùng AI refine thường, upload thường và danh sách lớp của tôi. Các dòng “xem delta” trỏ đến báo cáo so sánh. Kết quả mock và backend thật được ghi riêng trong phần nghiệm thu Phase 1 bên dưới.
 
 | Method + path | operationId | Tích hợp tĩnh | File có cùng mẫu URL hoặc xây URL động (có thể dùng chung nhiều method) |
 | --- | --- | --- | --- |
@@ -63,30 +69,30 @@ Trong 191 operation, 28 thuộc prefix Admin. Trong 163 operation còn lại, 14
 | `GET /conversations/group/candidates` | candidates | Có transport | features/chat/GroupEditor.tsx |
 | `GET /conversations/group/invitations` | incoming | Có transport | features/chat/api.ts |
 | `DELETE /conversations/group/invitations/{id}` | decline | Có transport | features/chat/api.ts |
-| `POST /conversations/group/invitations/{id}/accept` | accept | Có transport | — |
+| `POST /conversations/group/invitations/{id}/accept` | accept | Có transport | features/chat/api.ts |
 | `GET /conversations/hidden` | getHiddenConversations | Có transport | features/chat/HiddenChats.tsx |
 | `POST /conversations/hidden/lock` | lockHiddenChat | Có transport | features/chat/HiddenChats.tsx |
 | `POST /conversations/hidden/unlock` | unlockHiddenChat | Có transport | features/chat/HiddenChats.tsx |
 | `GET /conversations/presence` | snapshot | Có transport | features/chat/api.ts |
 | `PUT /conversations/{id}` | updateGroupInfo | Có transport | features/chat/GroupEditor.tsx |
-| `PATCH /conversations/{id}/hide` | hideConversation | Có transport | — |
-| `POST /conversations/{id}/leave` | leaveGroup | Có transport | — |
-| `GET /conversations/{id}/members` | getGroupMembers | Có transport | — |
-| `POST /conversations/{id}/members` | addGroupMembers | Có transport | — |
-| `DELETE /conversations/{id}/members/{userId}` | removeGroupMember | Có transport | — |
-| `PUT /conversations/{id}/members/{userId}/role` | updateMemberRole | Có transport | — |
+| `PATCH /conversations/{id}/hide` | hideConversation | Có transport | features/chat/ChatPage.tsx |
+| `POST /conversations/{id}/leave` | leaveGroup | Có transport | features/chat/GroupEditor.tsx |
+| `GET /conversations/{id}/members` | getGroupMembers | Có transport | features/chat/GroupEditor.tsx |
+| `POST /conversations/{id}/members` | addGroupMembers | Có transport | features/chat/GroupEditor.tsx |
+| `DELETE /conversations/{id}/members/{userId}` | removeGroupMember | Có transport | features/chat/GroupEditor.tsx |
+| `PUT /conversations/{id}/members/{userId}/role` | updateMemberRole | Có transport | features/chat/GroupEditor.tsx |
 | `GET /conversations/{id}/messages` | getMessages | Có transport | features/chat/api.ts |
-| `PATCH /conversations/{id}/unhide` | unhideConversation | Có transport | — |
-| `PUT /cosmetics/equip` | equipCosmetic | Có transport | — |
+| `PATCH /conversations/{id}/unhide` | unhideConversation | Có transport | features/chat/ChatPage.tsx |
+| `PUT /cosmetics/equip` | equipCosmetic | Có transport | features/rewards/CosmeticsPage.tsx |
 | `GET /cosmetics/my-inventory` | getMyInventory | Có transport | features/rewards/CosmeticsPage.tsx |
 | `GET /cosmetics/shop` | getShop | Có transport | features/rewards/CosmeticsPage.tsx<br>features/rewards/RewardsPages.tsx |
-| `PUT /cosmetics/unequip` | unequipCosmetic | Có transport | — |
+| `PUT /cosmetics/unequip` | unequipCosmetic | Có transport | features/rewards/CosmeticsPage.tsx |
 | `POST /cosmetics/{id}/buy` | buyCosmetic | Có transport | features/rewards/CosmeticsPage.tsx |
 | `GET /devices` | getMyDevices | Có transport | features/devices/api.ts |
 | `POST /devices/fid` | syncFid | Có transport | features/notifications/webPush.ts |
 | `POST /devices/fid/unregister` | unregisterFid | Có transport | features/notifications/webPush.ts |
 | `DELETE /devices/{deviceId}` | deleteDevice | Có transport | features/devices/api.ts |
-| `POST /devices/{deviceId}/logout` | revokeDevice | Có transport | — |
+| `POST /devices/{deviceId}/logout` | revokeDevice | Có transport | features/devices/api.ts |
 | `GET /follows/followers` | getFollowers | Có transport | features/people/api.ts |
 | `GET /follows/following` | getFollowing | Có transport | features/people/api.ts |
 | `DELETE /follows/{targetUserId}` | unfollowUser | Có transport | features/people/api.ts |
@@ -101,11 +107,11 @@ Trong 191 operation, 28 thuộc prefix Admin. Trong 163 operation còn lại, 14
 | `DELETE /friendships/{friendId}` | unfriend | Có transport | features/people/api.ts |
 | `GET /games/check-in` | getCheckInStatus | Có transport | features/rewards/RewardsPages.tsx |
 | `POST /games/check-in` | checkInDaily | Có transport | features/rewards/RewardsPages.tsx |
-| `GET /games/error-reports` | groups | Chưa nối · v2 | — |
+| `GET /games/error-reports` | groups | Đã nối Phase 1 | features/academic/api.ts<br>features/academic/ErrorReportReview.tsx |
 | `GET /games/error-reports/counts` | counts | Chưa nối · v2 | — |
 | `GET /games/error-reports/mine` | mine | Chưa nối · v2 | — |
-| `GET /games/error-reports/{questionId}` | detail | Chưa nối · v2 | — |
-| `POST /games/error-reports/{questionId}/review` | review | Chưa nối · v2 | — |
+| `GET /games/error-reports/{questionId}` | detail | Đã nối Phase 1 | features/academic/api.ts<br>features/academic/ErrorReportReview.tsx |
+| `POST /games/error-reports/{questionId}/review` | review | Đã nối Phase 1 | features/academic/api.ts<br>features/academic/ErrorReportReview.tsx |
 | `GET /games/leaderboard` | getLeaderboard | Có transport · xem delta | features/rewards/RewardsPages.tsx |
 | `GET /games/leaderboard/search` | searchLeaderboard | Chưa nối · v2 | — |
 | `GET /games/my-predictions` | getMyPredictions | Có transport | features/rewards/MoreGames.tsx<br>features/rewards/RewardsPages.tsx |
@@ -144,7 +150,7 @@ Trong 191 operation, 28 thuộc prefix Admin. Trong 163 operation còn lại, 14
 | `POST /lecturer/sessions/{sessionId}/questions/{questionId}/duplicate-matches/{matchId}/resolve` | resolveBankConflict | Chưa nối · v2 | — |
 | `GET /lecturer/subjects/{subjectId}/topics` | list | Có transport | features/academic/TopicsPage.tsx |
 | `POST /lecturer/subjects/{subjectId}/topics` | create | Có transport | features/academic/TopicsPage.tsx |
-| `PUT /lecturer/subjects/{subjectId}/topics/{topicId}` | update | Có transport | — |
+| `PUT /lecturer/subjects/{subjectId}/topics/{topicId}` | update | Có transport | features/academic/TopicsPage.tsx |
 | `POST /medias/presign` | getPresignedUrls | Chưa nối | — |
 | `POST /medias/upload` | uploadMedia | Có transport | features/media/api.ts |
 | `POST /medias/verify` | verifyMedias | Chưa nối | — |
@@ -197,6 +203,18 @@ Trong 191 operation, 28 thuộc prefix Admin. Trong 163 operation còn lại, 14
 | `GET /users/{userId}/relationship-stats` | getRelationshipStats | Có transport | features/people/api.ts |
 | `GET /users/{userId}/sessions` | getUserProposedSessions | Có transport | features/people/UserContributions.tsx |
 | `GET /video-posts` | getVideoPosts | Có transport · xem delta | features/feed/VideoPage.tsx |
+
+## Nghiệm thu Phase 1
+
+| Phạm vi | Kết quả |
+|---|---|
+| Snapshot | Hai host trả HTTP 200 cho OpenAPI và JSON khớp toàn bộ với v2. GET counts thiếu JWT trả 401 ở cả hai host. |
+| Đăng nhập giảng viên | Backend thật snsqb.duckdns.org. Cả 5 tài khoản đăng nhập, đọc profile role LECTURER, đọc danh sách báo lỗi, counts và lịch sử cá nhân, rồi đăng xuất thành công. Hai tài khoản có câu chờ xét và đọc được chi tiết. hieudv.id.vn trả 403 khi thử đăng nhập bằng 5 tài khoản. |
+| GET danh sách và chi tiết | Playwright mock đạt trên desktop và mobile. Playwright backend thật đạt trên snsqb.duckdns.org, kiểm tra mã phiếu có mặt và duy nhất trong câu hỏi, cùng trạng thái do API trả về. |
+| POST quyết định | Playwright mock đạt cho xác nhận, 403 và 409. Hai phiếu của cùng một câu được xử lý độc lập và kết quả được đọc lại từ API. Backend thật chưa thử mutation vì chỉ tìm thấy phiếu có sẵn. |
+| Game 1, câu bị thu hồi, push | Các ca mock trên desktop và mobile đạt cho biên 1 và 1.000.000, giá trị ngoài biên, hiển thị báo lỗi trước đó và giới hạn thao tác với câu đã thu hồi, giữ tùy chọn push xã hội khi lưu. |
+
+[Chi tiết kiểm thử, các giới hạn nghiệm thu và file thay đổi](#báo-cáo-phase-1).
 
 ## Lịch sử tháng 10/2026
 
@@ -492,3 +510,25 @@ Cập nhật 2026-10-28. Bản Swagger online đã đồng bộ: [source/openapi
 - `getSessionDetailForReview` và `getMessages` là GET có side effect được mô tả; tránh prefetch/refetch tự động.
 - Mutation và xóa tài khoản/đổi password/revoke device/review/Coins chỉ dùng fixture test riêng; không tự retry toggle hoặc giao dịch khi kết quả chưa rõ.
 - Kiểu dữ liệu, required, constraints, role và response lấy trực tiếp từ operation/schema trong Swagger khi viết code; không cần sao chép toàn bộ schemas vào checklist.
+
+## Báo cáo Phase 1
+
+Frontend chuyển danh sách phiếu chờ duyệt, chi tiết câu hỏi và quyết định sang `GET /games/error-reports`, `GET /games/error-reports/{questionId}` và `POST /games/error-reports/{questionId}/review`. Quyết định dùng `report_key` từ chi tiết và có ghi chú tùy chọn. Khi quyết định thành công hoặc lỗi, UI đọc lại dữ liệu để hiển thị kết quả mới nhất. Trạng thái đã xử lý hoặc mất quyền không còn cung cấp hành động cho phiếu tương ứng. Luồng luyện tập đọc `can_report`, `report_description` và `confirmed_error`; ngân hàng và tìm kiếm hiển thị trạng thái thu hồi khi backend trả về. Game 1 kiểm giới hạn tại input, khi submit và trước request.
+
+Inventory được tái sinh từ snapshot v2. Bộ tạo DTO sinh toàn bộ 17 schema thay đổi, 16 schema mới và các schema phụ thuộc cần thiết. Các DTO bổ sung theo v2 chưa có giao diện tương ứng ở Phase 1 vẫn có thể dùng khi nối các luồng ở phase sau. Production proxy và cấu hình API host được giữ nguyên.
+
+| Kiểm tra | Kết quả |
+|---|---|
+| Kiểm tra tĩnh | Lint, typecheck, production build, kiểm tra inventory và DTO sinh tự động. |
+| Playwright tập trung | 12/12 đạt trên Chromium desktop và viewport Pixel 7 với API mock. |
+| Toàn bộ `npm test` | 151 đạt, 114 lỗi, 82 bỏ qua. 76 lỗi desktop do Chromium chưa được cài lúc bắt đầu. Chạy lại nhóm 76 sau khi cài được 69 đạt và 7 lỗi. Ba lỗi ngoài luồng Phase 1 đã tái hiện trên commit c08f306, gồm thông báo, profile và chỉnh sửa bình luận. Các lỗi khác của suite chưa được đối chứng đầy đủ. |
+| Playwright backend thật | Ca đọc danh sách và chi tiết phiếu giảng viên đạt. Bộ đọc hồi quy với phiên giảng viên đạt 58/59 trước khi cập nhật kỳ vọng của kho hội thoại ẩn. Phản hồi 403 khi kho chưa mở khóa khớp Swagger. Lần chạy lại sau chỉnh sửa bị hệ thống duyệt tự động chặn ở bước nhập secret vì workspace hết credits. |
+| Kiểm thử thật còn thiếu | Chưa có fixture báo lỗi riêng để thử quyết định, ghi dự đoán hoặc xác minh cạnh tranh thật. Cần backend xác nhận lý do login 403 trên hieudv.id.vn, phạm vi quyền duyệt giữa các lớp và mã lỗi khi phiếu vừa được giảng viên khác xử lý. |
+
+| Nhóm | File thay đổi |
+|---|---|
+| Contract và inventory | `docs/source/openapi_v2.json`, `docs/analysis/generate-api-audit.py`, `docs/analysis/generate-v2-types.py`, `docs/analysis/api-inventory.csv`, `frontend/src/lib/contracts/v2.ts`, `frontend/src/lib/api.ts` |
+| Học thuật | `frontend/src/features/academic/{api.ts,types.ts,BankPage.tsx,ErrorReportReview.tsx,PracticePage.tsx,QuestionActions.tsx,QuestionInsights.tsx,ReviewPages.tsx}`, `frontend/src/features/search/AcademicSearchResult.tsx` |
+| Rewards, bảng tin và thông báo | `frontend/src/features/rewards/RewardsPages.tsx`, `frontend/src/features/feed/FeedPage.tsx`, `frontend/src/features/social/types.ts`, `frontend/src/features/notifications/{api.ts,SettingsPage.tsx}` |
+| Kiểm thử | `frontend/tests/e2e/{confirmed-features,error-reports,improvements}.spec.ts`, `frontend/tests/api/{error-reports,read-only}.spec.ts` |
+| Báo cáo | `docs/API_CHECKLIST.md` |

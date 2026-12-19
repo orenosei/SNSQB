@@ -1,3 +1,4 @@
+import { PendingErrorReports } from "./ErrorReportReview";
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "react-router";
@@ -44,6 +45,7 @@ export function ReviewListPage() {
   const sessions = query.data?.pages.flatMap((page) => page.items || []) || [];
   return (
     <AcademicPage>
+      <PendingErrorReports />
       <div className="academic-filters">
         <label className="academic-select">
           Lớp học phần

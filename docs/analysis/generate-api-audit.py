@@ -14,7 +14,7 @@ import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-SPEC = ROOT / 'docs/source/openapi.json'
+SPEC = ROOT / 'docs/source/openapi_v2.json'
 OUTPUT = ROOT / 'docs/analysis/api-inventory.csv'
 CASES = ROOT / 'docs/testing/test-case-matrix.csv'
 REFERENCES = ROOT / 'docs/testing/test-reference-data.csv'
@@ -86,8 +86,6 @@ def generate(spec, previous, cases, references):
             # none exists outside these prefixes. Never treat a Bearer role as Admin.
             security = operation.get('security', spec.get('security', []))
             auth = 'PUBLIC (security: [])' if not security else 'Bearer JWT'
-            if any('bearerAuth' in requirement for requirement in security):
-                auth += '; bearerAuth alias of BearerAuth assumed (PLAN.md); source unchanged'
             linked = [r for r in references if oid in r['operation_ids'].split(';')]
             historical = saved.get('historical_reference_ids', saved.get('decision_dependencies', ''))
             categories = sorted({r['category'] for r in cases
@@ -139,7 +137,7 @@ def main():
         action = 'CHECK_OK'
     else:
         with OUTPUT.open('w', encoding='utf-8-sig', newline='') as stream:
-            writer = csv.DictWriter(stream, fieldnames=list(rows[0]))
+            writer = csv.DictWriter(stream, fieldnames=list(rows[0]), lineterminator="\n")
             writer.writeheader()
             writer.writerows(rows)
         action = 'GENERATED'

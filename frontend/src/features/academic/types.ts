@@ -1,4 +1,5 @@
-// Contract DTOs from docs/source/openapi.json. UI-only state is kept separately.
+import type * as V2 from "../../lib/contracts/v2";
+// Contract DTOs from docs/source/openapi_v2.json. UI-only state is kept separately.
 import type { CursorPaginationDto, AuthorDto } from "../social/types";
 
 export interface SubjectResponse {
@@ -19,13 +20,7 @@ export interface CourseClassOptionResponse {
   can_propose?: boolean;
 }
 
-export interface QuestionOption {
-  key?: string;
-  text?: string;
-  is_correct?: boolean;
-  media_url?: string;
-  media_id?: number;
-}
+export type QuestionOption = V2.QuestionOption;
 
 export interface QuestionProposeDto {
   content: string;
@@ -97,18 +92,7 @@ export interface SubmissionsResponse {
   pagination?: CursorPaginationDto;
 }
 
-export interface MySubmissionQuestionDto {
-  question_id?: number;
-  content?: string;
-  image_urls?: Array<string>;
-  options?: Array<QuestionOption>;
-  explanation?: string;
-  source?: "LLM" | "HOMO_SAPIENS";
-  confidence_score?: number;
-  comment_count?: number;
-  react_count?: number;
-  rating_count?: number;
-}
+export type MySubmissionQuestionDto = V2.MySubmissionQuestionDto;
 
 export interface MySubmissionDetailResponse {
   session_id?: number;
@@ -131,31 +115,11 @@ export interface MySubmissionDetailResponse {
   questions?: Array<MySubmissionQuestionDto>;
 }
 
-export interface MyInteractionDto {
-  answered?: boolean;
-  rated?: boolean;
-}
+export type MyInteractionDto = V2.MyInteractionDto;
 
-export interface HiddenFieldsDto {
-  correct_answer?: string;
-  explanation?: string;
-}
+export type HiddenFieldsDto = V2.HiddenFieldsDto;
 
-export interface PracticeQuestionDto {
-  question_id?: number;
-  question_code?: string;
-  content?: string;
-  image_urls?: Array<string>;
-  options?: Array<QuestionOption>;
-  source?: "LLM" | "HOMO_SAPIENS";
-  created_at?: string;
-  updated_at?: string;
-  my_interaction?: MyInteractionDto;
-  hidden_fields?: HiddenFieldsDto;
-  react_count?: number;
-  comment_count?: number;
-  rating_count?: number;
-}
+export type PracticeQuestionDto = V2.PracticeQuestionDto;
 
 export interface SessionQuestionsResponse {
   session_id?: number;
@@ -235,30 +199,11 @@ export interface PendingSessionsResponse {
   pagination?: CursorPaginationDto;
 }
 
-export interface QuestionEditLogDto {
-  edit_log_id?: number;
-  actor_type?: string;
-  actor_name?: string;
-  status?: string;
-  before_state?: Record<string, unknown>;
-  after_state?: Record<string, unknown>;
-  hallucination_audit?: Record<string, unknown>;
-  created_at?: string;
-}
+export type QuestionEditLogDto = V2.QuestionEditLogDto;
 
-export interface SessionQuestionReviewDto {
+// Existing review responses can explicitly clear topic_id.
+export interface SessionQuestionReviewDto extends Omit<V2.SessionQuestionReviewDto, "topic_id"> {
   topic_id?: number | null;
-  topic_name?: string;
-  duplicate_check_status?: string;
-  can_retry_duplicate_check?: boolean;
-  question_id?: number;
-  content?: string;
-  image_urls?: Array<string>;
-  options?: Array<QuestionOption>;
-  correct_answer?: string;
-  explanation?: string;
-  status?: string;
-  edit_log?: QuestionEditLogDto;
 }
 
 export interface DuplicateWarning {
@@ -292,10 +237,7 @@ export interface ApproveQuestionsResponse {
   points_earned?: number;
 }
 
-export interface RejectQuestionsRequest {
-  question_ids: Array<number>;
-  reason?: string;
-}
+export type RejectQuestionsRequest = V2.RejectQuestionsRequest;
 
 export interface EditQuestionRequest {
   topic_id?: number;

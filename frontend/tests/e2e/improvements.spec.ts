@@ -95,15 +95,17 @@ test("quiet hours submit the default times displayed by the form", async ({
   await page.route("**/api/v1/settings/push", (route) => {
     if (route.request().method() === "PUT")
       body = route.request().postDataJSON();
-    return route.fulfill({ json: ok({ push_enabled: true, categories: {} }) });
+    return route.fulfill({ json: ok({ push_enabled: true, categories: {}, social_trial: true, replies: false }) });
   });
   await signIn(page);
   await goTo(page, "/settings/notifications");
-  await page.getByLabel("Bật khung giờ yên tĩnh").check();
+  await page.getByRole("switch", { name: "Bật khung giờ yên tĩnh" }).press("Space");
   await expect(page.getByLabel("Bắt đầu")).toHaveValue("22:00");
   await page.getByRole("button", { name: "Lưu cài đặt", exact: true }).click();
   await expect(page.getByText("Đã lưu cài đặt.")).toBeVisible();
+  expect(body).not.toHaveProperty("social_trial");
   expect(body).toMatchObject({
+    replies: false,
     quiet_hours: { enabled: true, start_time: "22:00", end_time: "07:00" },
   });
 });

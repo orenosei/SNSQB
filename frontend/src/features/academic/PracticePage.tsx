@@ -176,6 +176,7 @@ function PracticeSession({ id }: { id: number }) {
     if (
       !validId(question?.question_id) ||
       mutation.isPending ||
+      question.confirmed_error ||
       question.my_interaction?.answered ||
       reloadRequired.has(question.question_id)
     )
@@ -304,10 +305,12 @@ function PracticeSession({ id }: { id: number }) {
                 content={question.content}
                 images={question.image_urls}
               />
+              {question.confirmed_error && <p role="status">Câu hỏi đã bị thu hồi do sai sót.</p>}
               <form onSubmit={submit} aria-label="Trả lời câu hỏi">
                 <fieldset
                   disabled={
                     mutation.isPending ||
+                    question.confirmed_error ||
                     !!question.my_interaction?.answered ||
                     (validId(question.question_id) &&
                       reloadRequired.has(question.question_id))
@@ -364,7 +367,7 @@ function PracticeSession({ id }: { id: number }) {
                       }
                     />
                   )}
-                {!question.my_interaction?.answered && (
+                {!question.confirmed_error && !question.my_interaction?.answered && (
                   <div className="practice-submit">
                     <p>Mỗi câu chỉ được gửi đáp án một lần.</p>
                     <button
@@ -418,6 +421,8 @@ function PracticeSession({ id }: { id: number }) {
                   key={question.question_id}
                   questionId={question.question_id}
                   canRate={!question.my_interaction?.rated}
+                  withdrawn={question.confirmed_error}
+                  interaction={question.my_interaction}
                   withDiscussion
                 />
               )}

@@ -1,3 +1,4 @@
+import type { Game5Detail, PageGroup, ReviewErrorRequest } from "../../lib/contracts/v2";
 import {
   useInfiniteQuery,
   useQuery,
@@ -41,6 +42,15 @@ export const getAcademic = async <T>(
 ) => unwrap(await api.get<ApiEnvelope<T>>(path, { params, signal }));
 const post = async <T>(path: string, body?: unknown) =>
   unwrap(await api.post<ApiEnvelope<T>>(path, body));
+export const getPendingErrorReports = (page: number, signal: AbortSignal) =>
+  getAcademic<PageGroup>("/games/error-reports", { status: "PENDING", page }, signal).then(requireResult);
+
+export const getErrorReportDetail = (questionId: number, signal: AbortSignal) =>
+  getAcademic<Game5Detail>(`/games/error-reports/${questionId}`, undefined, signal).then(requireResult);
+
+export const reviewErrorReport = (questionId: number, decision: ReviewErrorRequest) =>
+  post<string>(`/games/error-reports/${questionId}/review`, decision);
+
 export const useSubjects = (enabled = true) =>
   useQuery({
     queryKey: ["academic", "subjects"],

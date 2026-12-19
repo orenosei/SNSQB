@@ -111,7 +111,16 @@ test("checks in and submits a prediction for an eligible class", async ({
   await classPicker.press("ArrowDown");
   await classPicker.press("Enter");
   await expect(classPicker).toHaveText("9001 · Công nghệ Web và dịch vụ trực tuyến · 20261");
-  await page.getByLabel("Số người dự đoán").fill("5");
+  const count = page.getByLabel("Số người dự đoán");
+  for (const value of ["0", "1000001"]) {
+    await count.fill(value);
+    await expect(page.getByRole("button", { name: "Gửi dự đoán" })).toBeDisabled();
+  }
+  for (const value of ["1", "1000000"]) {
+    await count.fill(value);
+    await expect(page.getByRole("button", { name: "Gửi dự đoán" })).toBeEnabled();
+  }
+  await count.fill("5");
   await page.getByRole("button", { name: "Gửi dự đoán" }).click();
   await expect(page.getByText("Đã dự đoán 5 người.")).toBeVisible();
   await expect(page.getByText("Đang chờ kết quả")).toBeVisible();

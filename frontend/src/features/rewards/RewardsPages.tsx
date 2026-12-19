@@ -16,7 +16,8 @@ import {
 import { SelectMenu } from "../../components/ui/SelectMenu";
 import { StickyHeader } from "../../components/ui/StickyHeader";
 import { TabBar } from "../../components/ui/TabBar";
-import { api, type ApiEnvelope, errorMessage, unwrap } from "../../lib/api";
+import type { Game1PredictionRequest } from "../../lib/contracts/v2";
+import { api, ApiError, type ApiEnvelope, errorMessage, unwrap } from "../../lib/api";
 import { formatTime, routeId, validId } from "../../lib/cursor";
 import { useSubjects } from "../academic/api";
 import { MoreGames } from "./MoreGames";
@@ -42,6 +43,9 @@ type PredictionClass = {
   already_predicted?: boolean;
   predicted_count?: number;
 };
+const maximumParticipants = 1_000_000;
+const validParticipantCount = (n: number) => Number.isInteger(n) && n >= 1 && n <= maximumParticipants;
+
 type Prediction = {
   prediction_id: number;
   game_type?: string;
@@ -282,16 +286,16 @@ function Predictions() {
     (item) => item.course_class_id === routeId(selected),
   );
   const prediction = useMutation({
-    mutationFn: async (payload: {
-      course_class_id: number;
-      predicted_count: number;
-    }) =>
-      unwrap(
+    mutationFn: async (payload: Game1PredictionRequest) => {
+      if (!validParticipantCount(payload.predicted_count))
+        throw new ApiError("Số người dự đoán phải là số nguyên từ 1 đến 1.000.000.");
+      return unwrap(
         await api.post<ApiEnvelope<Prediction>>(
           "/games/prediction/participants",
           payload,
         ),
-      ),
+      );
+    },
     onSuccess: async () => {
       setCount("");
       await Promise.all([
@@ -307,8 +311,7 @@ function Predictions() {
   const canSubmit =
     selectedClass &&
     !selectedClass.already_predicted &&
-    validId(predictedCount) &&
-    predictedCount <= 2147483647;
+    validParticipantCount(predictedCount);
   return (
     <>
       <section className="surface rewards-panel">
@@ -371,7 +374,7 @@ function Predictions() {
                 <input
                   type="number"
                   min="1"
-                  max="2147483647"
+                  max={maximumParticipants}
                   required
                   value={count}
                   disabled={prediction.isPending}

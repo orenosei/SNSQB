@@ -24,7 +24,7 @@ export function BankPage() {
   const type = params.get("type") === "QUESTION" ? "QUESTION" : "SESSION";
   const term = params.get("query") || "";
   const [draft, setDraft] = useState(term);
-  const [selected, setSelected] = useState<QuestionSearchResultDto>();
+  const [selection, setSelected] = useState<QuestionSearchResultDto>();
   const [insights, setInsights] = useState(false);
 
   useEffect(() => {
@@ -36,6 +36,7 @@ export function BankPage() {
   const query = useBankSearch(term, type);
   const subjects = useSubjects();
   const items = query.data?.pages.flatMap((page) => page.items || []) || [];
+  const selected = selection && (items.find(item => item.question?.question_id === selection.question_id)?.question ?? selection);
   const backToBank = params.size ? `/question-bank?${params}` : "/question-bank";
 
   function submit(event: FormEvent) {
@@ -103,6 +104,7 @@ export function BankPage() {
           </div>
           <div className="x-bank-tags">
             <StatusBadge value={selected.status} />
+            {selected.confirmed_error && <span>Đã thu hồi do sai sót</span>}
             {selected.subject_name && (
               <span className="x-subject-pill">{selected.subject_name}</span>
             )}
@@ -139,7 +141,7 @@ export function BankPage() {
             </div>
           )}
           {insights && validId(selected.question_id) && (
-            <QuestionInsights questionId={selected.question_id} />
+            <QuestionInsights questionId={selected.question_id} withdrawn={selected.confirmed_error} />
           )}
           {validId(selected.question_id) && (
             <DiscussionToggle
@@ -183,6 +185,7 @@ export function BankPage() {
                   title={item.question.content || "Câu hỏi"}
                   subject={item.question.subject_name}
                   metadata={[
+                    item.question.confirmed_error ? "Đã thu hồi do sai sót" : undefined,
                     item.question.topic_name,
                     item.question.question_code,
                     item.question.status ? bankQuestionStatus[item.question.status] || item.question.status : undefined,

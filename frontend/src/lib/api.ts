@@ -67,6 +67,7 @@ const allowed = new Set([
   "delete /users/me",
   "get /users/me/deletion",
   "delete /users/me/deletion",
+  "get /games/error-reports",
   "get /games/check-in",
   "post /games/check-in",
   "get /games/leaderboard",
@@ -143,7 +144,8 @@ const allowed = new Set([
 ]);
 const resourceOperations = [
   /^post \/lecturer\/questions\/[1-9]\d*\/retry-duplicate-check$/,
-  /^post \/questions\/[1-9]\d*\/ratings\/[1-9]\d*\/review-error$/,
+  /^get \/games\/error-reports\/[1-9]\d*$/,
+  /^post \/games\/error-reports\/[1-9]\d*\/review$/,
   /^(get|put|delete) \/lecturer\/medias\/lecture-uploads\/[a-f0-9-]{36}$/,
   /^post \/lecturer\/medias\/lecture-uploads\/[a-f0-9-]{36}\/(complete|parts\/[1-9]\d*)$/,
   /^put \/conversations\/[1-9]\d*$/,

@@ -1,4 +1,5 @@
-// Contract fields from docs/source/openapi.json. Do not add undocumented response fields.
+import type * as V2 from "../../lib/contracts/v2";
+// Contract fields from docs/source/openapi_v2.json. Do not add undocumented response fields.
 
 export interface Relationship {
   is_friend?: boolean;
@@ -35,35 +36,9 @@ export interface ProfileResponse {
   relationships?: Relationship;
 }
 
-export interface AuthorDto {
-  user_id?: number;
-  full_name?: string;
-  avatar_url?: string;
-  frame_url?: string;
-}
+export type AuthorDto = V2.AuthorDto;
 
-export interface ActivityFeedItemDto {
-  feed_id?: number;
-  target_type?:
-    | "POST"
-    | "QUESTION"
-    | "SESSION"
-    | "BADGE"
-    | "COSMETIC"
-    | "USER"
-    | "SUBJECT";
-  target_id?: number;
-  action_type?:
-    | "CREATED_POST"
-    | "PUBLISHED_LECTURE_VIDEO"
-    | "SESSION_RESOLVED_APPROVED"
-    | "EARNED_BADGE"
-    | "REACHED_MILESTONE";
-  actor?: AuthorDto;
-  content?: Record<string, unknown>;
-  created_at?: string;
-  weight?: number;
-}
+export type ActivityFeedItemDto = V2.ActivityFeedItemDto;
 
 export interface CursorPaginationDto {
   before?: number;
@@ -132,19 +107,7 @@ export interface UpdatePostResponseDto {
   updated_at?: string;
 }
 
-export interface CommentResponseDto {
-  comment_id?: number;
-  target_type?: string;
-  target_id?: number;
-  parent_comment_id?: number;
-  content?: string;
-  media_url?: string;
-  author?: AuthorDto;
-  created_at?: string;
-  deleted?: boolean;
-  reply_count?: number;
-  replies?: Array<CommentResponseDto>;
-}
+export type CommentResponseDto = V2.CommentResponseDto;
 
 export interface CreateCommentRequest {
   target_type: "POST" | "SESSION" | "QUESTION";
@@ -367,24 +330,10 @@ export interface QuestionOptionDto {
   media_url?: string;
 }
 
-export interface QuestionSearchResultDto {
-  question_id?: number;
-  question_code?: string;
-  subject_id?: number;
-  subject_name?: string;
-  topic_id?: number;
-  topic_name?: string;
+// Older search results can carry status and a published explanation.
+export interface QuestionSearchResultDto extends V2.QuestionSearchResultDto {
   status?: "PENDING" | "APPROVED" | "REJECTED";
-  difficulty?: "UNCLASSIFIED" | "EASY" | "MEDIUM" | "HARD";
-  content?: string;
-  options?: Array<QuestionOptionDto>;
   explanation?: string;
-  image_urls?: Array<string>;
-  avg_rating?: number;
-  rating_count?: number;
-  react_count?: number;
-  comment_count?: number;
-  created_at?: string;
 }
 
 export interface SessionSearchResultDto {

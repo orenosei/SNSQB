@@ -41,6 +41,7 @@ function FeedItem({ item }: { item: ActivityFeedItemDto }) {
   }
 
   const labels = {
+    LEADERBOARD_HONOR_PUBLISHED: "được vinh danh trên bảng xếp hạng",
     SESSION_RESOLVED_APPROVED: "có phiên đóng góp được duyệt",
     EARNED_BADGE: "vừa đạt huy hiệu",
     REACHED_MILESTONE: "vừa đạt cột mốc mới",

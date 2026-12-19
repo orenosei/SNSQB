@@ -1,3 +1,4 @@
+import type { DuplicateMatchResponse } from "../../lib/contracts/v2";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Flag } from "lucide-react";
@@ -30,10 +31,11 @@ type Proposal = {
   };
 };
 
-export function QuestionReport({ questionId }: { questionId: number }) {
+export function QuestionReport({ questionId, initialDescription }: { questionId: number; initialDescription?: string }) {
   const toast = useToast();
   const [open, setOpen] = useState(false);
   const [description, setDescription] = useState("");
+  const client = useQueryClient();
   const report = useMutation({
     mutationFn: async () =>
       unwrap(
@@ -44,6 +46,10 @@ export function QuestionReport({ questionId }: { questionId: number }) {
     onSuccess: () => {
       setOpen(false);
       toast.success("Đã lưu báo lỗi.");
+      return Promise.all([
+        client.invalidateQueries({ queryKey: ["academic", "practice"] }),
+        client.invalidateQueries({ queryKey: ["academic", "error-reports"] }),
+      ]);
     },
   });
   return (
@@ -54,6 +60,7 @@ export function QuestionReport({ questionId }: { questionId: number }) {
             type="button"
             onClick={() => {
               close();
+              setDescription(initialDescription ?? "");
               report.reset();
               setOpen(true);
             }}
@@ -117,7 +124,7 @@ export function DuplicateMatches({
   const matches = useQuery({
     queryKey: ["academic", "duplicate-matches", sessionId, questionId],
     queryFn: ({ signal }) =>
-      getAcademic<QuestionPreview[]>(
+      getAcademic<DuplicateMatchResponse[]>(
         `/lecturer/sessions/${sessionId}/questions/${questionId}/duplicate-matches`,
         undefined,
         signal,
