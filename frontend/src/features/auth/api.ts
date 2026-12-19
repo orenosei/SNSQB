@@ -1,3 +1,4 @@
+import { suppressSessionRestore } from "./session";
 import { api, type ApiEnvelope, ApiError, unwrap } from "../../lib/api";
 import type { AuthResponse, LoginRequest } from "./types";
 import axios from "axios";
@@ -18,5 +19,6 @@ export async function login(payload: LoginRequest) {
 }
 
 export async function logout() {
+  suppressSessionRestore();
   unwrap(await api.post<ApiEnvelope<unknown>>("/auth/logout", undefined, { withCredentials: true }));
 }

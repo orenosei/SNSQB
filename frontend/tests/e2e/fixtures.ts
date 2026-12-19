@@ -55,6 +55,8 @@ export const test = base.extend<{ apiMock: void }>({
           return route.fulfill({
             json: ok({ ...tokens, user_id: 101, role: "STUDENT" }),
           });
+        if (path === "/auth/refresh" && method === "POST" && !route.request().postData())
+          return route.fulfill({ status: 401, json: { code: "TOKEN_INVALID_OR_EXPIRED" } });
         if (path === "/auth/refresh" && method === "POST")
           return route.fulfill({
             json: ok({

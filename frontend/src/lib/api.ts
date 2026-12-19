@@ -1,6 +1,6 @@
 import axios, { AxiosError } from "axios";
 import type { InternalAxiosRequestConfig } from "axios";
-import { getSession, rotateTokens, setSession } from "../features/auth/session";
+import { getSession, rotateTokens, setSession, sessionRestoreSuppressed } from "../features/auth/session";
 import type { RefreshTokenResponse, Tokens } from "../features/auth/types";
 
 export interface ApiEnvelope<T> {
@@ -222,26 +222,61 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
+// Cookie rotation is shared across tabs on the same origin.
+export async function withSessionCookie<T>(action: () => Promise<T>): Promise<T> {
+  return navigator.locks ? navigator.locks.request("snsqb.session-cookie", action) : action();
+}
+
+async function requestRefresh(refreshToken?: string | null) {
+  const response = await refreshClient.post<ApiEnvelope<RefreshTokenResponse>>(
+    "/auth/refresh",
+    refreshToken ? { refresh_token: refreshToken } : undefined,
+    { withCredentials: !refreshToken },
+  );
+  return requireTokens(unwrap(response));
+}
+
+let bootstrapFlight: Promise<void> | undefined;
+let anonymousRevision: number | undefined;
+export function restoreWebSession(): Promise<void> {
+  const { tokens, revision } = getSession();
+  if (tokens || revision !== 0 || sessionRestoreSuppressed() || anonymousRevision === revision) return Promise.resolve();
+  if (bootstrapFlight) return bootstrapFlight;
+
+  bootstrapFlight = withSessionCookie(async () => {
+    if (getSession().revision !== revision || sessionRestoreSuppressed()) return;
+    try {
+      const restored = await requestRefresh();
+      if (getSession().revision === revision && !sessionRestoreSuppressed()) setSession(restored);
+    } catch (error) {
+      if (getSession().revision !== revision || sessionRestoreSuppressed()) return;
+      if (axios.isAxiosError(error) && error.response?.status === 401) {
+        anonymousRevision = revision;
+        return;
+      }
+      throw error;
+    }
+  }).finally(() => { bootstrapFlight = undefined; });
+  return bootstrapFlight;
+}
+
 let refreshFlight: { session: Tokens; promise: Promise<Tokens> } | null = null;
 async function refreshSession(session: Tokens): Promise<Tokens> {
   if (refreshFlight?.session === session) return refreshFlight.promise;
   const promise = (async () => {
     try {
-      const response = await refreshClient.post<
-        ApiEnvelope<RefreshTokenResponse>
-      >(
-        "/auth/refresh",
-        session.refresh_token ? { refresh_token: session.refresh_token } : undefined,
-        { withCredentials: !session.refresh_token },
-      );
-      const tokens = requireTokens(unwrap(response));
+      const tokens = await withSessionCookie(() => {
+        if (getSession().tokens !== session || sessionRestoreSuppressed())
+          throw new ApiError("Phiên đăng nhập đã thay đổi.");
+        return requestRefresh(session.refresh_token);
+      });
       // Logout or a new login may have happened while refresh was in flight.
-      if (getSession().tokens !== session)
+      if (getSession().tokens !== session || sessionRestoreSuppressed())
         throw new ApiError("Phiên đăng nhập đã thay đổi.");
       rotateTokens(tokens);
       return tokens;
     } catch (error) {
-      if (getSession().tokens === session)
+      if (getSession().tokens === session && !sessionRestoreSuppressed())
         setSession(null, "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.");
       throw error;
     }

@@ -276,13 +276,14 @@ test("shows pending login and prevents duplicate submission", async ({
 
 for (const path of ["/", "/me", "/settings/profile"]) {
   test(`protects ${path} without a session`, async ({ page }) => {
-    let calls = 0;
+    const calls: string[] = [];
     page.on("request", (request) => {
-      if (request.url().includes("/api/v1/")) calls++;
+      const path = new URL(request.url()).pathname;
+      if (path.startsWith("/api/v1/")) calls.push(path);
     });
     await page.goto(path);
     await expect(page).toHaveURL("/login");
-    expect(calls).toBe(0);
+    expect(calls).toEqual(["/api/v1/auth/refresh"]);
   });
 }
 
@@ -386,12 +387,39 @@ test("logout clears local session even if server is unreachable", async ({
   await expect(page).toHaveURL("/login");
 });
 
-test("reload requires login because tokens are memory-only", async ({
-  page,
-}) => {
+test("reload restores a cookie session once before fetching protected data", async ({ page }) => {
+  let calls = 0;
+  await page.route("**/auth/refresh", async (route) => {
+    calls++;
+    expect(route.request().postData()).toBeNull();
+    expect(await route.request().headerValue("cookie")).toContain("refreshToken=fixture-cookie");
+    return route.fulfill({ json: ok({ access_token: "restored", refresh_token: null }) });
+  });
   await signIn(page);
+  await page.context().addCookies([{
+    name: "refreshToken", value: "fixture-cookie", url: "http://127.0.0.1:4173",
+    httpOnly: true, sameSite: "Strict",
+  }]);
+  const me = page.waitForRequest(request =>
+    request.url().endsWith("/users/me") && request.headers().authorization === "Bearer restored",
+  );
   await page.reload();
+  await me;
+  await expect(page).toHaveURL("/me");
+  expect(calls).toBe(1);
+});
+
+test("startup network failure preserves the deep link and offers retry", async ({ page }) => {
+  let calls = 0;
+  await page.route("**/auth/refresh", (route) => ++calls === 1
+    ? route.abort()
+    : route.fulfill({ status: 401, json: { code: "TOKEN_INVALID_OR_EXPIRED" } }));
+  await page.goto("/settings/password");
+  await expect(page.getByRole("alert")).toContainText("Không thể kiểm tra phiên");
+  await expect(page).toHaveURL("/settings/password");
+  await page.getByRole("button", { name: "Thử lại" }).click();
   await expect(page).toHaveURL("/login");
+  expect(calls).toBe(2);
 });
 
 test("explains an upstream origin rejection without reporting a locked account", async ({ page }) => {

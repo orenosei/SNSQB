@@ -1,4 +1,5 @@
-import { lazy, useEffect } from "react";
+import { restoreWebSession } from "../lib/api";
+import { lazy, useEffect, useState } from "react";
 import { Navigate, Outlet, Route, Routes, Link, useLocation } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { AppShell } from "./AppShell";
@@ -106,7 +107,31 @@ const TopicsPage = lazy(() => import("../features/academic/TopicsPage").then((mo
 function ProtectedRoute() {
   const { tokens } = useSession();
   const location = useLocation();
-  return tokens ? <Outlet /> : <Navigate to="/login" state={{from: location.pathname + location.search}} replace />;
+  const [status, setStatus] = useState<"pending" | "anonymous" | "error">("pending");
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    if (tokens) return;
+    let current = true;
+    restoreWebSession().then(
+      () => { if (current) setStatus("anonymous"); },
+      () => { if (current) setStatus("error"); },
+    );
+    return () => { current = false; };
+  }, [attempt, tokens]);
+
+  if (tokens) return <Outlet />;
+  if (status === "pending") return <main role="status">Đang kiểm tra phiên đăng nhập…</main>;
+  if (status === "error") return (
+    <main className="workspace-page">
+      <p role="alert">Không thể kiểm tra phiên đăng nhập. Hãy kiểm tra kết nối và thử lại.</p>
+      <button type="button" className="button button-primary" onClick={() => {
+        setStatus("pending");
+        setAttempt((value) => value + 1);
+      }}>Thử lại</button>
+      <Link to="/login" state={{ from: location.pathname + location.search }}>Đến trang đăng nhập</Link>
+    </main>
+  );
+  return <Navigate to="/login" state={{ from: location.pathname + location.search + location.hash }} replace />;
 }
 
 export function App() {
