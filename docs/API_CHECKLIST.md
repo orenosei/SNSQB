@@ -788,3 +788,72 @@ Host dùng khi chạy là snsqb.duckdns.org. Đăng nhập bằng runtime secret
 Build, lint và typecheck PASS. Inventory PASS với 191 operation, gồm 163 ngoài Admin. Kiểm DTO PASS với 56 schema được sinh. Lượt mock ban đầu phát hiện fixture phản hồi lỗi không theo hành vi UI hiện hành và một mock mặc định đưa vào my_reaction ở ca chuyên kiểm server chỉ có reacted_by_me. Fixture đã được chỉnh để kiểm đúng hai tình huống và giữ các assertion nghiệp vụ. Ca verify video đợi response của verify trước khi kiểm UI vì PUT mô phỏng 4 MiB có thể vượt thời gian chờ assertion.
 
 Lượt Playwright đầy đủ cuối cùng **319 PASS, 0 FAIL, 83 SKIP** trên 402 ca. Có **296 PASS UI mock** (148 desktop Chromium, 148 mobile Chromium), gồm hai theme và 10 ca Phase B1 mới, cùng **23 PASS guard backend không JWT**. Các ca skip vẫn giữ điều kiện runtime/fixture hiện có (82 API xác thực, một STOMP). Kết quả live theo tài khoản và fixture ghi ở bảng riêng phía trên.
+
+## Phase B2 · Chat và realtime
+
+Phạm vi STUDENT/LECTURER Web theo RT17–RT21 và G09. Tài liệu STOMP ở tr.64 và 186–192 của PDF. Quyền chat nhóm, danh sách ẩn và PIN giữ theo Swagger v2. [Ma trận yêu cầu](REQUIREMENT_TRACEABILITY_MATRIX.md) · [Ma trận 22 operation](FULL_API_AUDIT.md#tin-nhắn-và-nhóm).
+
+| Yêu cầu | Kết quả B2 |
+|---|---|
+| RT17 · Direct, danh sách và lịch sử | Giữ tạo hoặc mở hội thoại qua POST direct. Danh sách thường và kho ẩn gửi nguyên next_cursor qua cursor, dùng after cho DTO cũ thiếu field và chặn cursor lặp. Lịch sử giữ after theo message ID, ưu tiên bản mới khi giao trang và giữ vị trí cuộn khi tải ngược. Tự cuộn xuống khi mở thread, khi gửi hoặc đang ở gần cuối. List hiển thị preview, unread và thứ tự từ REST. |
+| RT18 · Realtime | Một subscription inbox, một subscription typing của thread hiện hành. Reconnect kiểm phiên qua REST và dùng token đã refresh nếu gặp 401. Khi mất kết nối giữ draft, không tự phát lại SEND. Tin đợi xác nhận có bước kiểm lịch sử và cho phép tiếp tục sửa draft sau xác nhận thủ công. Receipt nhận từ backend qua STOMP. Refresh REST ưu tiên thread liên quan và hoãn khi trang lịch sử cũ đang tải. Lịch sử đang mở có đối chiếu định kỳ khi tab hiển thị. GET 401/403/404 ngừng đối chiếu định kỳ và ẩn lịch sử cũ. |
+| RT19 · ME và EVERYONE | ME dành cho tin hiển thị với thành viên, EVERYONE dành cho tác giả của tin chưa thu hồi. Có xác nhận và trạng thái lỗi. Cập nhật cache lịch sử theo scope, rồi đối chiếu preview/list từ REST. Hai context mock xác nhận ME ẩn một phía và EVERYONE thu hồi hai phía. |
+| RT20 · Nhóm | Giữ tạo/sửa nhóm, tìm ứng viên, gửi/nhận/từ chối lời mời, roster, thêm/xóa/đổi quyền và rời nhóm. Các nhánh cũ dùng regression hiện có. **NEED_CONFIRMATION** vì PDF tr.25/27 khác Swagger về phạm vi nhóm. |
+| RT21 · Kho ẩn và presence | Giữ hide/unhide, thiết lập/đổi PIN, unlock/lock và xóa lịch sử cache của thread ẩn khi khóa. Cùng logic cursor cho kho. Presence theo REST, được đọc lại sau reconnect. **BLOCKED** nghiệm thu vòng PIN thật khi chưa có tài khoản và kho riêng. |
+
+### Năm destination STOMP
+
+| Destination | Mock Chromium | Backend thật |
+|---|---|---|
+| SUB /user/queue/messages | **PASS** đăng ký một lần mỗi kết nối, giao NEW_MESSAGE và MESSAGE_READ, đối chiếu REST khi nhận hai event trùng ID. | **PASS** CONNECT và SUBSCRIBE trên context Student và Lecturer. **BLOCKED** broadcast trên hội thoại thật. |
+| SUB /topic/conv.{id}.typing | **PASS** đăng ký thread đang mở, resume sau reconnect, hiện/ẩn typing dựa trên user_id và is_typing. | **BLOCKED** cần thread fixture. |
+| SEND /app/chat.send | **PASS** giao giữa hai context mock, giữ draft khi mất kết nối và không tự gửi lại khi chưa xác nhận. | **BLOCKED** cần hội thoại và tin fixture có cleanup. Swagger có tạo/mở direct nhưng thiếu đường dọn hội thoại direct. |
+| SEND /app/chat.read | **PASS** gửi mốc message_id theo thread, đọc receipt có reader.user_id, giữ unread và list do REST cấp. | **BLOCKED** cần baseline unread hai phía độc lập. GET trang lịch sử đầu có tác động đến mốc đọc. |
+| SEND /app/chat.typing | **PASS** gửi is_typing theo PDF, giới hạn tần suất, tắt khi rỗng/rời thread hoặc ngừng gõ. | **BLOCKED** cần thread fixture để xác nhận cách backend nhận field typing. |
+
+### Trạng thái các operation tin nhắn
+
+| Operation | Trạng thái và bằng chứng B2 |
+|---|---|
+| GET /conversations | **FULLY_IMPLEMENTED**. **PASS live** cả hai role. Browser tải trang mặc định 200/1000. Probe REST limit=1 nhận next_cursor, gửi nguyên chuỗi và nhận một hội thoại khác ở trang hai (200/1000). Mock kiểm chặn trùng và hết trang. |
+| POST /conversations/direct | **PARTIALLY_IMPLEMENTED** theo tiêu chí audit. Mock tạo/mở đạt. Ghi live **BLOCKED** do thiếu fixture hoặc đường dọn direct. |
+| POST /conversations/group | **NEED_CONFIRMATION** phạm vi nhóm. Mock tạo nhóm và xem roster có regression. Live cần cleanup. |
+| GET /conversations/group/candidates | **NEED_CONFIRMATION** phạm vi nhóm. Giữ lookup, filter và trang hiện có. |
+| GET /conversations/group/invitations | **NEED_CONFIRMATION** phạm vi nhóm. Giữ danh sách lời mời. |
+| DELETE /conversations/group/invitations/{id} | **NEED_CONFIRMATION** phạm vi nhóm. Giữ từ chối lời mời theo chủ sở hữu. |
+| POST /conversations/group/invitations/{id}/accept | **NEED_CONFIRMATION** phạm vi nhóm. Regression mock kiểm chấp nhận và mở thread. |
+| GET /conversations/hidden | **PARTIALLY_IMPLEMENTED**. Dùng next_cursor và kiểm mock quyền kho. Live cần kho/PIN fixture. |
+| POST /conversations/hidden/lock | **PARTIALLY_IMPLEMENTED**. Mock khóa và xóa cache. Live cần kiểm nhiều phiên trên kho riêng. |
+| POST /conversations/hidden/unlock | **PARTIALLY_IMPLEMENTED**. Mock PIN đúng/sai và thời hạn. Live cần fixture. |
+| GET /conversations/presence | **FULLY_IMPLEMENTED** đường đọc. Mock ánh xạ theo ID và đối chiếu khi reconnect. Giữ bằng chứng live lịch sử. |
+| PUT /conversations/{id} | **NEED_CONFIRMATION** phạm vi nhóm. Giữ quyền sửa thông tin theo vai trò. |
+| PATCH /conversations/{id}/hide | **PARTIALLY_IMPLEMENTED**. Giữ workflow và loại cache. Live cần thread riêng. |
+| POST /conversations/{id}/leave | **NEED_CONFIRMATION** phạm vi nhóm. Giữ rời nhóm và chuyển trưởng khi cần. |
+| GET /conversations/{id}/members | **NEED_CONFIRMATION** phạm vi nhóm. Giữ xem roster theo quyền. |
+| POST /conversations/{id}/members | **NEED_CONFIRMATION** phạm vi nhóm. Giữ thêm/mời thành viên. |
+| DELETE /conversations/{id}/members/{userId} | **NEED_CONFIRMATION** phạm vi nhóm. Giữ xóa thành viên theo vai trò. |
+| PUT /conversations/{id}/members/{userId}/role | **NEED_CONFIRMATION** phạm vi nhóm. Giữ quyền đổi vai trò. |
+| GET /conversations/{id}/messages | **PARTIALLY_IMPLEMENTED** theo tiêu chí audit. Mock lịch sử, giao trang, cursor lặp, vị trí cuộn và 403 đạt. Live **BLOCKED** vì GET trang mới ghi mốc đọc. |
+| PATCH /conversations/{id}/unhide | **PARTIALLY_IMPLEMENTED**. Giữ workflow mở lại và làm mới list. Live cần kho riêng. |
+| DELETE /messages/{id} | **PARTIALLY_IMPLEMENTED** theo tiêu chí audit. Mock ME/EVERYONE hai phía đạt. Live **BLOCKED** vì thiếu tin fixture và chưa xác nhận server phát sự kiện thu hồi. |
+| POST /users/me/hidden-chat-pin | **PARTIALLY_IMPLEMENTED**. Giữ form 6 số và PIN cũ khi đổi. Live cần tài khoản test PIN riêng. |
+
+### Backend thật và giới hạn
+
+Student và Lecturer đăng nhập qua cùng origin Vite 5173 tới snsqb.duckdns.org, mỗi tài khoản trong context Chromium riêng. Cả hai đọc danh sách 200/1000, nhận CONNECTED và đăng ký queue, logout 200. Cả hai có 0 request lịch sử. Probe GET danh sách với limit=1 xác minh cursor live cho cả hai vai trò, trang hai trả đúng một hội thoại khác và logout 200. Chưa có thread test biệt lập đã được xác nhận hoặc cơ chế dọn direct. Reconnect khi đang giao tin, receipt, typing, lịch sử, ME/EVERYONE và block/unblock theo hội thoại live giữ **BLOCKED**. Nhánh read-only này tách khỏi test hai context mock. Ứng dụng hiện về login khi hard reload theo RT02. Sau khi đăng nhập lại, mở hội thoại dùng dữ liệu REST và tạo subscriptions mới.
+
+Swagger và PDF chưa chỉ định khóa chống gửi trùng hoặc ACK riêng cho SEND. Cần xác nhận sự kiện thu hồi và lỗi theo từng tin. Receipt của phía nhận được hiển thị khi có sự kiện STOMP, còn REST chỉ công bố mốc đã đọc của người gọi. B2 giữ bản soạn khi chưa đủ bằng chứng server nhận. Cần backend xác nhận các field và cung cấp hai tài khoản cùng fixture thread có thể reset unread, tin, trạng thái block và PIN, cùng môi trường kiểm staging. [RT02 và bootstrap cookie](#khôi-phục-phiên-sau-reload).
+
+### Coverage và file thay đổi
+
+Transport và call site giữ **156/157 (99,4%)**, riêng chat **22/22**. Functional coverage chat từ **1/22 (4,5%)** lên **2/22 (9,1%)**. Functional coverage Web từ **62/157 (39,5%)** lên **63/157 (40,1%)**. GET /conversations chuyển từ P sang F. Mẫu bằng chứng lịch sử backend giữ **93/157 (59,2%)**, B2 kiểm lại operation có sẵn. [Ma trận coverage](FULL_API_AUDIT.md#thống-kê).
+
+- Frontend chat gồm ChatPage.tsx, ChatConnection.tsx, realtime.ts, api.ts, HiddenChats.tsx và styles/chat.css.
+- Playwright bổ sung chat-phase-b2.spec.ts.
+- Audit cập nhật API_CHECKLIST.md, FULL_API_AUDIT.md, FUNCTIONAL_GAP_REPORT.md và REQUIREMENT_TRACEABILITY_MATRIX.md.
+
+### Kiểm tra giao diện và hồi quy
+
+Chromium mock kiểm trực tiếp list, thread và composer ở desktop 1366×768 và mobile 393×851, light/dark **4/4 PASS**. Chuỗi dài không tràn ngang, giữ dock trên mobile và rail trên desktop. Thread mở ở cuối lịch sử. Mock Playwright kiểm giữ vị trí khi tải trang cũ. Build, lint, typecheck, inventory 191 operation và DTO 56 schema PASS. Bộ ca B2 chạy hai lượt ở desktop và mobile **12/12 PASS**.
+
+Playwright toàn suite cuối cùng **325 PASS, 0 FAIL, 83 SKIP** trên 408 ca. Gồm **302 PASS UI mock** (151 desktop, 151 mobile) và **23 PASS guard backend thiếu JWT**. Các skip là điều kiện runtime có sẵn của 82 ca API xác thực và một ca STOMP. Đối chứng live của Phase B2 nằm ở bảng riêng phía trên.

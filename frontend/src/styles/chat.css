@@ -419,3 +419,20 @@
     border-right: none;
   }
 }
+
+.x-chat-messages {
+  overflow-anchor: none;
+}
+
+.x-chat-message-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.x-chat-message-actions button {
+  display: grid;
+  place-items: center;
+  min-width: 28px;
+  min-height: 28px;
+}

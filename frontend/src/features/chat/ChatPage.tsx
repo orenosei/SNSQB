@@ -1,10 +1,12 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import {
+  type InfiniteData,
   useInfiniteQuery,
   useMutation,
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
+import { isAxiosError } from "axios";
 import {
   ArrowLeft,
   Eye,
@@ -37,14 +39,20 @@ import {
   getChatPresence,
   getConversations,
   getMessages,
+  nextConversationCursor,
+  uniqueConversations,
   type Conversation,
+  type MessageDeleteScope,
+  type MessageList,
 } from "./api";
 import { useChatConnection } from "./ChatConnection";
 import { CreateChatGroup, ManageChatGroup } from "./GroupEditor";
 import { GroupInvitations } from "./GroupInvitations";
 import { HiddenChats, hiddenKey } from "./HiddenChats";
 
-type PendingSends = Record<number, { content: string; knownIds: number[] }>;
+type PendingSends = Record<number, { content: string; knownIds: number[]; mediaUrls: string[] }>;
+type ChatAttachment = { file: File; url?: string };
+type DeleteTarget = { id: number; conversationId: number; scope: MessageDeleteScope };
 
 export function ChatPage() {
   const client = useQueryClient();
@@ -54,7 +62,16 @@ export function ChatPage() {
   const [hiddenExpiry, setHiddenExpiry] = useState(0);
   const [hiddenThread, setHiddenThread] = useState<Conversation>();
   const [groupDialog, setGroupDialog] = useState<"create" | "manage">();
-  const [attachment, setAttachment] = useState<{ id: number; file: File }>();
+  const [attachments, setAttachments] = useState<Record<number, ChatAttachment>>({});
+  const messagePane = useRef<HTMLDivElement>(null);
+  const scrollThread = useRef<number | undefined>(undefined);
+  const atBottom = useRef(true);
+  const historyAnchor = useRef<{ id: number; height: number; top: number } | undefined>(undefined);
+  const [confirmedRead, setConfirmedRead] = useState<{ id: number; messageId: number }>();
+  const [deleteTarget, setDeleteTarget] = useState<DeleteTarget>();
+  const lastReadSent = useRef(new Map<number, number>());
+  const lastTyping = useRef(0);
+  const typingIdle = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [uploadingChat, setUploadingChat] = useState(false);
   const [activeError, setActiveError] = useState("");
   const fileInput = useRef<HTMLInputElement>(null);
@@ -62,6 +79,16 @@ export function ChatPage() {
   const hiddenId = hiddenThread?.conversation_id;
   const showingHidden = hiddenExpiry > Date.now() && validId(hiddenId);
   const activeId = showingHidden ? hiddenId : Number(params.get("id"));
+  const attachment = attachments[activeId];
+
+  function clearAttachment(id: number) {
+    setAttachments((current) => {
+      if (!current[id]) return current;
+      const next = { ...current };
+      delete next[id];
+      return next;
+    });
+  }
   const activeConversation = useRef(activeId);
   const privateIds = useRef(new Set<number>());
 
@@ -80,7 +107,7 @@ export function ChatPage() {
         setHiddenExpiry(0);
         setHiddenThread(undefined);
         setGroupDialog(undefined);
-        setAttachment(undefined);
+        if (hiddenId) clearAttachment(hiddenId);
         client.removeQueries({ queryKey: hiddenKey });
         if (hiddenId)
           client.removeQueries({ queryKey: ["chat-messages", hiddenId] });
@@ -137,9 +164,9 @@ export function ChatPage() {
 
   const conversations = useInfiniteQuery({
     queryKey: ["conversations"],
-    initialPageParam: undefined as number | undefined,
-    queryFn: ({ pageParam }) => getConversations(pageParam),
-    getNextPageParam: (last, _pages, cursor) => nextCursor(last, cursor),
+    initialPageParam: undefined as string | number | undefined,
+    queryFn: ({ pageParam, signal }) => getConversations(pageParam, signal),
+    getNextPageParam: nextConversationCursor,
   });
 
   const messages = useInfiniteQuery({
@@ -148,8 +175,17 @@ export function ChatPage() {
     enabled: validId(activeId),
     refetchOnMount: "always",
     initialPageParam: undefined as number | undefined,
-    queryFn: ({ pageParam }) => getMessages(activeId, pageParam),
-    getNextPageParam: (last, _pages, cursor) => nextCursor(last, cursor),
+    refetchOnWindowFocus: true,
+    refetchInterval: ({ state }: { state: { error: unknown } }) => {
+      const error = state.error;
+      return isAxiosError(error) && [401, 403, 404].includes(error.response?.status ?? 0)
+        ? false : 30000;
+    },
+    queryFn: ({ pageParam, signal }) => getMessages(activeId, pageParam, signal),
+    getNextPageParam: (last, _pages, cursor, used) => {
+      const next = nextCursor(last, cursor);
+      return used.includes(next) ? undefined : next;
+    },
   });
 
   useEffect(() => {
@@ -172,12 +208,19 @@ export function ChatPage() {
     );
   }, [client, drafts, sent]);
 
+  const entries = uniqueConversations(conversations.data?.pages);
+  const firstPage = messages.data?.pages[0];
   const current =
     (showingHidden ? hiddenThread : undefined) ||
-    conversations.data?.pages
-      .flatMap((p) => p.items || [])
-      .find((c) => c.conversation_id === activeId);
-  const entries = conversations.data?.pages.flatMap((p) => p.items || []) || [];
+    entries.find((entry) => entry.conversation_id === activeId) ||
+    (firstPage && {
+      conversation_id: activeId,
+      type: firstPage.conversation_type,
+      display_name: firstPage.group_name,
+      display_avatar_url: firstPage.group_avatar_url,
+    });
+  const historyDenied = isAxiosError(messages.error) &&
+    [401, 403, 404].includes(messages.error.response?.status ?? 0);
   const directIds = [
     ...new Set(
       entries
@@ -195,14 +238,42 @@ export function ChatPage() {
     queryFn: ({ signal }) => getChatPresence(directIds, signal),
   });
 
-  const sorted = [
-    ...(messages.data?.pages.flatMap((p) => p.messages || []) || []),
-  ].filter((m) => validId(m.message_id));
-  const unique = [
-    ...new Map(sorted.map((m) => [m.message_id, m])).values(),
-  ].sort(
-    (a, b) => Date.parse(a.created_at || "") - Date.parse(b.created_at || ""),
+  const byId = new Map<number, NonNullable<MessageList["messages"]>[number]>();
+  if (!historyDenied) {
+    // The latest page wins at overlapping cursor boundaries.
+    for (const page of [...(messages.data?.pages || [])].reverse()) {
+      for (const message of page.messages || []) {
+        if (validId(message.message_id)) byId.set(message.message_id, message);
+      }
+    }
+  }
+  const unique = [...byId.values()].sort((a, b) =>
+    (Date.parse(a.created_at || "") - Date.parse(b.created_at || "")) ||
+    (a.message_id! - b.message_id!),
   );
+  const newestId = unique.at(-1)?.message_id;
+
+  useLayoutEffect(() => {
+    const pane = messagePane.current;
+    if (!pane) return;
+    const changedThread = scrollThread.current !== activeId;
+    scrollThread.current = activeId;
+    const anchor = historyAnchor.current;
+    if (!changedThread && anchor?.id === activeId && messages.isFetchingNextPage) return;
+    if (anchor?.id === activeId && !changedThread) {
+      pane.scrollTop = anchor.top + pane.scrollHeight - anchor.height;
+      historyAnchor.current = undefined;
+    } else if (changedThread || atBottom.current) {
+      pane.scrollTop = pane.scrollHeight;
+    }
+    atBottom.current = pane.scrollHeight - pane.clientHeight - pane.scrollTop < 64;
+  }, [activeId, newestId, messages.isFetchingNextPage, messages.data]);
+
+  useEffect(() => {
+    if (!firstPage || historyDenied) return;
+    // The newest REST history page also advances the viewer's server read position.
+    void client.invalidateQueries({ queryKey: showingHidden ? hiddenKey : ["conversations"] });
+  }, [firstPage, historyDenied, showingHidden, client]);
 
   useEffect(() => {
     return () => {
@@ -214,38 +285,54 @@ export function ChatPage() {
   useEffect(() => {
     setTyping(false);
     clearTimeout(typingTimer.current);
-    if (!connected || !validId(activeId)) return;
-    const unsubscribe = connection?.subscribeTyping(activeId, (event) => {
-      if (event.sender_id !== profile.data?.user_id) {
-        clearTimeout(typingTimer.current);
-        setTyping(!!(event.typing ?? event.is_typing));
-        if (event.typing ?? event.is_typing)
-          typingTimer.current = setTimeout(() => setTyping(false), 4000);
+    lastTyping.current = 0;
+    if (!connection || !validId(activeId) || !validId(profile.data?.user_id) || historyDenied) return;
+    const userId = profile.data.user_id;
+    const unsubscribe = connection.subscribeTyping(activeId, (event) => {
+      const typist = event.user_id ?? event.sender_id;
+      if (!validId(typist) || typist === userId) return;
+      const isTyping = event.is_typing ?? event.typing;
+      clearTimeout(typingTimer.current);
+      setTyping(!!isTyping);
+      if (isTyping) typingTimer.current = setTimeout(() => setTyping(false), 4000);
+    });
+    const unsubscribeEvents = connection.subscribeEvents?.((event) => {
+      if (event.event_type === "MESSAGE_READ" && event.conversation_id === activeId &&
+          validId(event.message_id) && validId(event.reader?.user_id) && event.reader.user_id !== userId) {
+        setConfirmedRead({ id: activeId, messageId: event.message_id });
       }
     });
     return () => {
-      unsubscribe?.();
+      unsubscribe();
+      unsubscribeEvents?.();
       clearTimeout(typingTimer.current);
-      connection?.send("/app/chat.typing", {
-        conversation_id: activeId,
-        typing: false,
-      });
+      clearTimeout(typingIdle.current);
+      if (lastTyping.current)
+        connection.send("/app/chat.typing", { conversation_id: activeId, is_typing: false });
     };
-  }, [activeId, connected, connection, profile.data?.user_id]);
+  }, [activeId, connection, historyDenied, profile.data?.user_id]);
+
+  useEffect(() => {
+    if (connected) return;
+    lastReadSent.current.clear();
+    lastTyping.current = 0;
+    clearTimeout(typingTimer.current);
+    setTyping(false);
+  }, [connected]);
 
   useEffect(() => {
     const pending = sent[activeId];
     if (!pending) return;
-    const echoed = messages.data?.pages
-      .flatMap((page) => page.messages || [])
-      .some(
+    const echoed = messages.data?.pages[0]?.messages?.some(
         (message) =>
           message.sender_id === profile.data?.user_id &&
-          message.content === pending.content &&
+          !message.revoked && message.content === pending.content &&
+          JSON.stringify(message.media_urls || []) === JSON.stringify(pending.mediaUrls || []) &&
           validId(message.message_id) &&
           !pending.knownIds.includes(message.message_id),
       );
     if (echoed) {
+      clearAttachment(activeId);
       pendingSends.current.delete(activeId);
       setDrafts((current) =>
         current[activeId]?.trim() === pending.content
@@ -274,20 +361,41 @@ export function ChatPage() {
   });
 
   const remove = useMutation({
-    mutationFn: deleteMessage,
-    onSuccess: () =>
-      void client.invalidateQueries({ queryKey: ["chat-messages", activeId] }),
+    mutationFn: (target: DeleteTarget) => deleteMessage(target),
+    onSuccess: async (_data, target) => {
+      setDeleteTarget(undefined);
+      const key = ["chat-messages", target.conversationId];
+      await client.cancelQueries({ queryKey: key });
+      client.setQueriesData<InfiniteData<MessageList>>({ queryKey: key }, (previous) =>
+        previous && {
+          ...previous,
+          pages: previous.pages.map((page) => ({
+            ...page,
+            messages: page.messages?.flatMap((message) => {
+              if (message.message_id !== target.id) return [message];
+              return target.scope === "ME" ? [] :
+                [{ ...message, revoked: true, media_urls: [], content: "" }];
+            }),
+          })),
+        },
+      );
+      await Promise.all([
+        client.invalidateQueries({ queryKey: key }),
+        client.invalidateQueries({ queryKey: ["conversations"] }),
+        client.invalidateQueries({ queryKey: hiddenKey }),
+      ]);
+    },
   });
 
   async function send(event: FormEvent) {
     event.preventDefault();
-    const file = attachment?.id === activeId ? attachment.file : undefined;
+    const file = attachment?.file;
     const content = draft.trim() || file?.name || "";
     if (
       !content ||
       !validId(activeId) ||
       pendingSends.current.has(activeId) ||
-      !messages.data
+      !messages.data || historyDenied
     )
       return;
     pendingSends.current.add(activeId);
@@ -297,8 +405,12 @@ export function ChatPage() {
     if (file) {
       setUploadingChat(true);
       try {
-        const uploaded = await uploadMedia(file, "CHAT");
-        mediaUrls = [uploaded.url!];
+        const url = attachment?.url || (await uploadMedia(file, "CHAT")).url!;
+        mediaUrls = [url];
+        setAttachments((current) => current[activeId]?.file === file
+          ? { ...current, [activeId]: { file, url } }
+          : current);
+
         messageType = file.type.startsWith("video/")
           ? "VIDEO"
           : file.type === "image/gif"
@@ -337,15 +449,12 @@ export function ChatPage() {
       }));
       return;
     }
-    if (file)
-      setAttachment((current) =>
-        current?.file === file ? undefined : current,
-      );
     setSent((current) => ({
       ...current,
       [activeId]: {
         content,
         knownIds: unique.map((message) => message.message_id!),
+        mediaUrls,
       },
     }));
     setSendErrors((current) => ({
@@ -353,10 +462,11 @@ export function ChatPage() {
       [activeId]:
         "Đã gửi qua kết nối. Đang kiểm tra tin nhắn trên máy chủ; bản soạn được giữ lại.",
     }));
-    connection?.send("/app/chat.typing", {
-      conversation_id: activeId,
-      typing: false,
-    });
+    atBottom.current = true;
+    clearTimeout(typingIdle.current);
+    if (lastTyping.current)
+      connection?.send("/app/chat.typing", { conversation_id: activeId, is_typing: false });
+    lastTyping.current = 0;
     const timer = setTimeout(() => {
       void client.invalidateQueries({ queryKey: ["chat-messages", activeId] });
       timers.current.delete(timer);
@@ -364,27 +474,21 @@ export function ChatPage() {
     timers.current.add(timer);
   }
 
+  const lastIncoming = [...unique].reverse().find((message) =>
+    validId(message.sender_id) && message.sender_id !== profile.data?.user_id,
+  )?.message_id;
   useEffect(() => {
-    const last = unique.at(-1);
-    if (
-      connected &&
-      validId(activeId) &&
-      validId(last?.message_id) &&
-      last?.sender_id !== profile.data?.user_id
-    ) {
-      connection?.send("/app/chat.read", {
-        conversation_id: activeId,
-        message_id: last!.message_id,
-      });
+    function markRead() {
+      if (!connected || document.visibilityState !== "visible" || !validId(activeId) ||
+          !validId(lastIncoming) || !validId(profile.data?.user_id)) return;
+      if ((lastReadSent.current.get(activeId) || 0) >= lastIncoming) return;
+      if (connection?.send("/app/chat.read", { conversation_id: activeId, message_id: lastIncoming }))
+        lastReadSent.current.set(activeId, lastIncoming);
     }
-  }, [
-    activeId,
-    connected,
-    unique.at(-1)?.message_id,
-    unique.at(-1)?.sender_id,
-    profile.data?.user_id,
-    connection,
-  ]);
+    markRead();
+    document.addEventListener("visibilitychange", markRead);
+    return () => document.removeEventListener("visibilitychange", markRead);
+  }, [activeId, connected, lastIncoming, profile.data?.user_id, connection]);
 
   return (
     <div
@@ -503,7 +607,7 @@ export function ChatPage() {
               <Avatar name={c.display_name} url={c.display_avatar_url} />
               <span className="x-chat-row-body">
                 <strong>{c.display_name || "Hội thoại"}</strong>
-                <small>{c.last_message?.content || "Chưa có tin nhắn"}</small>
+                <small>{c.last_message?.revoked ? "Tin nhắn đã được thu hồi" : c.last_message?.content || "Chưa có tin nhắn"}</small>
                 {c.type === "DIRECT" &&
                   validId(c.conversation_id) &&
                   !presence.isError &&
@@ -554,7 +658,7 @@ export function ChatPage() {
             setHiddenExpiry(0);
             setHiddenThread(undefined);
             setGroupDialog(undefined);
-            setAttachment(undefined);
+            if (hiddenId) clearAttachment(hiddenId);
             client.removeQueries({ queryKey: hiddenKey });
             if (hiddenId)
               client.removeQueries({ queryKey: ["chat-messages", hiddenId] });
@@ -630,7 +734,7 @@ export function ChatPage() {
                 />
                 <div className="x-chat-main-identity">
                   <strong title={current?.display_name}>{current?.display_name || "Hội thoại"}</strong>
-                  {!connected && <span className="x-chat-conn">Đang kết nối…</span>}
+                  {!connected && <span className="x-chat-conn" role="status">Mất kết nối hoặc đang kết nối lại…</span>}
                 </div>
               </div>
               <div className="x-chat-main-actions">
@@ -650,7 +754,7 @@ export function ChatPage() {
                   className="x-icon-btn"
                   aria-label={hiddenThread ? "Bỏ ẩn" : "Ẩn hội thoại"}
                   title={hiddenThread ? "Bỏ ẩn" : "Ẩn hội thoại"}
-                  disabled={visibility.isPending}
+                  disabled={visibility.isPending || historyDenied}
                   onClick={() =>
                     visibility.mutate({ id: activeId, hide: !hiddenThread })
                   }
@@ -660,18 +764,30 @@ export function ChatPage() {
               </div>
             </header>
 
-            <div className="x-chat-messages" aria-live="polite">
+            <div
+              className="x-chat-messages"
+              aria-live="polite"
+              ref={messagePane}
+              onScroll={(event) => {
+                const pane = event.currentTarget;
+                atBottom.current = pane.scrollHeight - pane.clientHeight - pane.scrollTop < 64;
+              }}
+            >
               {messages.isPending ? (
                 <Loading label="Đang tải tin nhắn…" />
               ) : (
                 <>
-                  {messages.hasNextPage && (
+                  {messages.hasNextPage && !historyDenied && (
                     <button
                       type="button"
                       className="button button-secondary"
                       style={{ alignSelf: "center" }}
                       disabled={messages.isFetchingNextPage}
-                      onClick={() => void messages.fetchNextPage()}
+                      onClick={() => {
+                        const pane = messagePane.current;
+                        if (pane) historyAnchor.current = { id: activeId, height: pane.scrollHeight, top: pane.scrollTop };
+                        void messages.fetchNextPage();
+                      }}
                     >
                       {messages.isFetchingNextPage
                         ? "Đang tải…"
@@ -729,21 +845,38 @@ export function ChatPage() {
                               </a>
                             );
                           })}
-                        {m.sender_id === profile.data?.user_id && !m.revoked && (
+                        {confirmedRead?.id === activeId && confirmedRead.messageId === m.message_id &&
+                          m.sender_id === profile.data?.user_id && !m.revoked && <small>Đã đọc</small>}
+                        <div className="x-chat-message-actions">
                           <button
                             type="button"
                             className="x-chat-revoke"
-                            title="Thu hồi tin nhắn"
-                            aria-label="Thu hồi tin nhắn"
+                            aria-label="Xóa tin nhắn phía tôi"
+                            title="Xóa phía tôi"
                             disabled={remove.isPending}
-                            onClick={() =>
-                              validId(m.message_id) &&
-                              remove.mutate(m.message_id!)
-                            }
+                            onClick={() => {
+                              remove.reset();
+                              setDeleteTarget({ id: m.message_id!, conversationId: activeId, scope: "ME" });
+                            }}
                           >
-                            <Trash2 size={14} />
+                            <EyeOff size={14} />
                           </button>
-                        )}
+                          {validId(profile.data?.user_id) && m.sender_id === profile.data.user_id && !m.revoked && (
+                            <button
+                              type="button"
+                              className="x-chat-revoke"
+                              aria-label="Thu hồi tin nhắn"
+                              title="Thu hồi tin nhắn"
+                              disabled={remove.isPending}
+                              onClick={() => {
+                                remove.reset();
+                                setDeleteTarget({ id: m.message_id!, conversationId: activeId, scope: "EVERYONE" });
+                              }}
+                            >
+                              <Trash2 size={14} />
+                            </button>
+                          )}
+                        </div>
                       </div>
                     ),
                   )}
@@ -774,7 +907,7 @@ export function ChatPage() {
               )}
               {activeError && <ErrorNotice message={activeError} />}
 
-              {attachment?.id === activeId && (
+              {attachment && (
                 <div className="x-chat-attach-chip">
                   <span>{attachment.file.name}</span>
                   <button
@@ -782,7 +915,8 @@ export function ChatPage() {
                     className="x-icon-btn"
                     style={{ width: 22, height: 22 }}
                     aria-label={`Bỏ tệp ${attachment.file.name}`}
-                    onClick={() => setAttachment(undefined)}
+                    disabled={uploadingChat || !!sent[activeId] || historyDenied}
+                    onClick={() => clearAttachment(activeId)}
                   >
                     <X size={14} />
                   </button>
@@ -799,11 +933,11 @@ export function ChatPage() {
                   accept="image/*,video/*"
                   className="sr-only"
                   aria-label="Đính kèm ảnh hoặc video"
-                  disabled={uploadingChat || !!sent[activeId]}
+                  disabled={uploadingChat || !!sent[activeId] || historyDenied}
                   onChange={(event) => {
                     const file = event.target.files?.[0];
                     if (file && /^(image|video)\//.test(file.type))
-                      setAttachment({ id: activeId, file });
+                      setAttachments((current) => ({ ...current, [activeId]: { file } }));
                     event.target.value = "";
                   }}
                 />
@@ -811,7 +945,7 @@ export function ChatPage() {
                   type="button"
                   className="x-icon-btn"
                   aria-label="Đính kèm ảnh hoặc video"
-                  disabled={uploadingChat || !!sent[activeId]}
+                  disabled={uploadingChat || !!sent[activeId] || historyDenied}
                   onClick={() => fileInput.current?.click()}
                 >
                   <ImagePlus size={19} />
@@ -820,14 +954,27 @@ export function ChatPage() {
                   aria-label="Nội dung tin nhắn"
                   placeholder="Viết tin nhắn…"
                   value={draft}
-                  disabled={!!sent[activeId]}
+                  disabled={!!sent[activeId] || historyDenied}
                   maxLength={2000}
                   onChange={(e) => {
                     setDraft(e.target.value);
-                    connection?.send("/app/chat.typing", {
+                    clearTimeout(typingIdle.current);
+                    const typingNow = !!e.target.value.trim();
+                    const stopTyping = () => {
+                      if (lastTyping.current)
+                        connection?.send("/app/chat.typing", { conversation_id: activeId, is_typing: false });
+                      lastTyping.current = 0;
+                    };
+                    if (!typingNow) {
+                      stopTyping();
+                      return;
+                    }
+                    const now = Date.now();
+                    if (now - lastTyping.current >= 2000 && connection?.send("/app/chat.typing", {
                       conversation_id: activeId,
-                      typing: !!e.target.value.trim(),
-                    });
+                      is_typing: true,
+                    })) lastTyping.current = now;
+                    typingIdle.current = setTimeout(stopTyping, 3000);
                   }}
                 />
                 <button
@@ -835,10 +982,10 @@ export function ChatPage() {
                   className="button button-primary"
                   disabled={
                     uploadingChat ||
-                    (!draft.trim() && attachment?.id !== activeId) ||
+                    (!draft.trim() && !attachment) ||
                     !connected ||
                     !!sent[activeId] ||
-                    !messages.data
+                    !messages.data || historyDenied
                   }
                 >
                   <Send size={16} />
@@ -874,6 +1021,20 @@ export function ChatPage() {
           </>
         )}
       </section>
+
+      {deleteTarget && (
+        <ConfirmDialog
+          title={deleteTarget.scope === "ME" ? "Xóa tin nhắn phía tôi?" : "Thu hồi tin nhắn?"}
+          description={deleteTarget.scope === "ME"
+            ? "Tin nhắn sẽ biến mất khỏi lịch sử của bạn."
+            : "Tin nhắn sẽ được thu hồi với mọi thành viên."}
+          confirmLabel={deleteTarget.scope === "ME" ? "Xóa phía tôi" : "Thu hồi"}
+          pending={remove.isPending}
+          error={remove.isError ? errorMessage(remove.error) : undefined}
+          onClose={() => setDeleteTarget(undefined)}
+          onConfirm={() => remove.mutate(deleteTarget)}
+        />
+      )}
 
       {editPending !== undefined && (
         <ConfirmDialog

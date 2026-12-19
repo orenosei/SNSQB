@@ -4,10 +4,8 @@ import { ErrorNotice, Loading } from "../../components/Feedback";
 import { Modal } from "../../components/Modal";
 import { LoadMore, QueryError } from "../../components/SocialFeedback";
 import { api, type ApiEnvelope, errorMessage, unwrap } from "../../lib/api";
-import { validId, type CursorPage } from "../../lib/cursor";
-import type { Conversation } from "./api";
-
-type HiddenPage = CursorPage<Conversation> & { next_cursor?: string };
+import { validId } from "../../lib/cursor";
+import { getConversations, nextConversationCursor, uniqueConversations, type Conversation } from "./api";
 export const hiddenKey = ["hidden-conversations"];
 const sixDigits = /^[0-9]{6}$/;
 
@@ -38,23 +36,8 @@ export function HiddenChats({
     gcTime: 0,
     retry: false,
     initialPageParam: undefined as string | number | undefined,
-    queryFn: async ({ signal, pageParam }) =>
-      unwrap(
-        await api.get<ApiEnvelope<HiddenPage>>("/conversations/hidden", {
-          signal,
-          params: {
-            cursor: typeof pageParam === "string" ? pageParam : undefined,
-            after: typeof pageParam === "number" ? pageParam : undefined,
-            limit: 20,
-          },
-        }),
-      ),
-    getNextPageParam: (page, _pages, cursor) => {
-      const next =
-        page.next_cursor ||
-        (page.pagination?.has_next ? page.pagination.after : undefined);
-      return next === cursor ? undefined : next;
-    },
+    queryFn: ({ signal, pageParam }) => getConversations(pageParam, signal, true),
+    getNextPageParam: nextConversationCursor,
   });
 
   async function submit() {
@@ -113,7 +96,7 @@ export function HiddenChats({
     }
   }
 
-  const items = query.data?.pages.flatMap((page) => page.items || []) || [];
+  const items = uniqueConversations(query.data?.pages);
 
   return (
     <Modal title="Kho chat ẩn" pending={pending} onClose={onClose}>

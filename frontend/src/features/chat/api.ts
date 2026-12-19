@@ -1,4 +1,5 @@
 import { api, type ApiEnvelope, unwrap } from "../../lib/api";
+import { nextCursor } from "../../lib/cursor";
 import type { CursorPaginationDto } from "../social/types";
 
 export interface Conversation {
@@ -7,7 +8,7 @@ export interface Conversation {
   display_name?: string;
   display_avatar_url?: string;
   unread_count?: number;
-  last_message?: { message_id?: number; content?: string; created_at?: string };
+  last_message?: Pick<Message, "message_id" | "content" | "created_at" | "message_type" | "revoked">;
   updated_at?: string;
 }
 export interface Message {
@@ -23,22 +24,57 @@ export interface Message {
 export interface ConversationList {
   items?: Conversation[];
   pagination?: CursorPaginationDto;
+  next_cursor?: string | null;
 }
 export interface MessageList {
   conversation_id?: number;
+  conversation_type?: Conversation["type"];
+  group_name?: string;
+  group_avatar_url?: string;
+  last_read_message_id?: number;
   messages?: Message[];
   pagination?: CursorPaginationDto;
 }
-export async function getConversations(after?: number) {
+type ConversationCursor = string | number | undefined;
+export function nextConversationCursor(
+  page: ConversationList,
+  _pages: ConversationList[],
+  previous: ConversationCursor,
+  used: ConversationCursor[],
+) {
+  const cursor = page.next_cursor === undefined
+    ? nextCursor(page, typeof previous === "number" ? previous : undefined)
+    : page.next_cursor || undefined;
+  return used.includes(cursor) ? undefined : cursor;
+}
+
+export function uniqueConversations(pages?: ConversationList[]) {
+  const entries = new Map<number, Conversation>();
+  for (const { items = [] } of pages || []) {
+    for (const item of items) {
+      if (item.conversation_id && !entries.has(item.conversation_id))
+        entries.set(item.conversation_id, item);
+    }
+  }
+  return [...entries.values()];
+}
+
+export async function getConversations(cursor: ConversationCursor, signal: AbortSignal, hidden = false) {
   return unwrap(
-    await api.get<ApiEnvelope<ConversationList>>("/conversations", {
-      params: { after, limit: 20 },
+    await api.get<ApiEnvelope<ConversationList>>(hidden ? "/conversations/hidden" : "/conversations", {
+      signal,
+      params: {
+        cursor: typeof cursor === "string" ? cursor : undefined,
+        after: typeof cursor === "number" ? cursor : undefined,
+        limit: 20,
+      },
     }),
   );
 }
-export async function getMessages(id: number, after?: number) {
+export async function getMessages(id: number, after: number | undefined, signal: AbortSignal) {
   return unwrap(
     await api.get<ApiEnvelope<MessageList>>(`/conversations/${id}/messages`, {
+      signal,
       params: { after, limit: 30 },
     }),
   );
@@ -51,10 +87,11 @@ export async function createDirectConversation(target_user_id: number) {
     ),
   );
 }
-export async function deleteMessage(id: number) {
+export type MessageDeleteScope = "ME" | "EVERYONE";
+export async function deleteMessage({ id, scope }: { id: number; scope: MessageDeleteScope }) {
   return unwrap(
-    await api.delete<ApiEnvelope<{ message_id?: number }>>(`/messages/${id}`, {
-      data: { scope: "EVERYONE" },
+    await api.delete<ApiEnvelope<{ message_id?: number; scope?: MessageDeleteScope }>>(`/messages/${id}`, {
+      data: { scope },
     }),
   );
 }
