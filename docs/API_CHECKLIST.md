@@ -857,3 +857,32 @@ Transport và call site giữ **156/157 (99,4%)**, riêng chat **22/22**. Functi
 Chromium mock kiểm trực tiếp list, thread và composer ở desktop 1366×768 và mobile 393×851, light/dark **4/4 PASS**. Chuỗi dài không tràn ngang, giữ dock trên mobile và rail trên desktop. Thread mở ở cuối lịch sử. Mock Playwright kiểm giữ vị trí khi tải trang cũ. Build, lint, typecheck, inventory 191 operation và DTO 56 schema PASS. Bộ ca B2 chạy hai lượt ở desktop và mobile **12/12 PASS**.
 
 Playwright toàn suite cuối cùng **325 PASS, 0 FAIL, 83 SKIP** trên 408 ca. Gồm **302 PASS UI mock** (151 desktop, 151 mobile) và **23 PASS guard backend thiếu JWT**. Các skip là điều kiện runtime có sẵn của 82 ca API xác thực và một ca STOMP. Đối chứng live của Phase B2 nằm ở bảng riêng phía trên.
+
+## Phase B3 · Lớp học phần, sinh viên và chủ đề
+
+- RT22 dùng dữ liệu các lớp được phân công để xây bộ lọc học kỳ và tách cache theo phạm vi. Hàng duyệt và tạo đề dùng chung query mặc định của học kỳ hiện tại. Student xem học kỳ/trạng thái ghi danh trên bộ chọn và chỉ gửi đề xuất mới khi can_propose cho phép, lớp lịch sử bị loại khỏi lựa chọn mới. Phiên cũ giữ lớp đã lưu khi chỉnh các trường khác.
+- RT23 tạo lớp trong kỳ hiện tại với giảng viên là người gọi. Kiểm mã rỗng và giới hạn 50 ký tự, hiển thị 409 nếu trùng. Ghi danh dùng student_codes, loại mục nhập lặp và dùng số lượng đã thêm, đã có và mã không tìm thấy từ server. Làm mới lớp, chi tiết và roster sau ghi.
+- RT24 giữ validation tên chủ đề tối đa 100 ký tự và version server. Khi xung đột 412, tải lại danh mục, giữ draft và yêu cầu xác nhận version mới. Làm mới danh mục quản lý, topic công khai và kho tạo đề theo môn sau ghi.
+
+| Operation | Trạng thái audit |
+|---|---|
+| GET /lecturer/course-classes/my-classes | **F**. Mock nhiều kỳ. Live 200 mặc định và include_history ở năm Lecturer, hai người có lớp kiểm semester_id đạt. |
+| POST /lecturer/course-classes | **P**. Mock tạo lớp chính chủ. Live **BLOCKED** vì thiếu fixture có cleanup. |
+| GET /lecturer/course-classes/{courseClassId} | **F**. Live chính chủ 200, chéo lớp 403. |
+| GET /lecturer/course-classes/{courseClassId}/students | **F**. Live chính chủ 200, chéo lớp 403. |
+| POST /lecturer/course-classes/{courseClassId}/students | **P**. Mock kết quả gán một phần. Live **BLOCKED**. |
+| GET /subjects | **F**. Live cả hai role 200. |
+| GET /subjects/{subjectId}/topics | **F**. Live cả hai role 200. |
+| GET /lecturer/subjects/{subjectId}/topics | **F**. Live hai Lecturer được giao kiểm đọc 200, ba tài khoản không có lớp nhận 403 với môn thử. |
+| POST /lecturer/subjects/{subjectId}/topics | **P**. Mock tạo đạt. Live **BLOCKED**. |
+| PUT /lecturer/subjects/{subjectId}/topics/{topicId} | **P**. Mock lưu và xung đột version. Live **BLOCKED**. |
+
+GET /sessions/my-enrolled-course-classes thuộc nhóm ngân hàng/đề xuất trong audit. Student test đọc 200 với một lớp ở một kỳ, gọi danh sách giảng viên nhận 403. Thiếu fixture live cho Student chưa ghi danh, dữ liệu đa kỳ và các ca lỗi ghi 400/404/409/412. Không thực hiện ghi lớp, roster và chủ đề thật do thiếu vòng dọn dẹp. Ca 401 được kiểm trong regression nếu chạy đầy đủ.
+
+Coverage Web giữ **156/157 transport và call site**, functional từ **63/157 (40,1%)** lên **64/157 (40,8%)**. Nhóm lớp, môn và chủ đề từ **5/10** lên **6/10**, GET my-classes chuyển P sang F.
+
+File thay đổi gồm ClassPages.tsx, ClassDialogs.tsx, API lớp, API/types học thuật, SubmissionPages.tsx, TopicsPage.tsx, classes-phase-b3.spec.ts và bốn tài liệu audit.
+
+Build, lint, typecheck, inventory (191 operation) và DTO (56 schema) PASS. Playwright mock ca lọc học kỳ và giữ draft khi version 412 PASS trên desktop và mobile. Các ca kiểm màn học thuật của Student và Lecturer PASS ở cả light/dark.
+
+Playwright toàn suite **329 PASS, 0 FAIL, 83 SKIP** trên 412 ca. Gồm **306 UI mock** (153 desktop, 153 mobile) và **23 guard ẩn danh backend**. Các skip giữ điều kiện runtime hiện có. Kết quả đọc bằng tài khoản test được ghi riêng ở bảng live.

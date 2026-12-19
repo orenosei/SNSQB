@@ -1,3 +1,4 @@
+import { isAxiosError } from "axios";
 import { useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router";
@@ -77,7 +78,9 @@ export function CreateClassDialog({ onClose }: { onClose: () => void }) {
           {subjects.isSuccess && !subjects.data?.length && (
             <p className="notice">Chưa có môn học để tạo lớp.</p>
           )}
-          {save.isError && <ErrorNotice message={errorMessage(save.error)} />}
+          {save.isError && <ErrorNotice message={isAxiosError(save.error) && save.error.response?.status === 409
+            ? "Mã lớp đã tồn tại trong học kỳ đang kích hoạt."
+            : errorMessage(save.error)} />}
           <div className="form-actions">
             <button
               type="button"
@@ -109,14 +112,8 @@ export function EnrollDialog({
   onClose: () => void;
 }) {
   const [draft, setDraft] = useState("");
-  const codes = [
-    ...new Set(
-      draft
-        .split(/[\s,;]+/)
-        .map((code) => code.trim())
-        .filter(Boolean),
-    ),
-  ];
+  const entered = draft.split(/[\s,;]+/).filter(Boolean);
+  const codes = [...new Set(entered)];
   const client = useQueryClient();
   const save = useMutation({
     mutationFn: () => enrollStudents(classId, codes),
@@ -153,7 +150,7 @@ export function EnrollDialog({
               }}
             />
           </label>
-          <p className="field-hint">{codes.length} mã không trùng lặp.</p>
+          <p className="field-hint">{codes.length} mã không trùng lặp. {entered.length > codes.length && `Đã bỏ ${entered.length - codes.length} mục nhập lặp.`}</p>
           {save.isError && <ErrorNotice message={errorMessage(save.error)} />}
           {save.isSuccess && (
             <div role="status" className="notice notice-success">

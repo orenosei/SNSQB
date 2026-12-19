@@ -323,6 +323,7 @@ export interface CourseClassResponse {
   subject_name?: string;
   semester_id?: number;
   semester_name?: string;
+  active_semester?: boolean;
   lecturer_id?: number;
   lecturer_name?: string;
   total_students?: number;

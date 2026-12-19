@@ -1,3 +1,4 @@
+import { useAssignedClasses } from "../course-classes/api";
 import type { BankConflictRequest, Game5Counts, Game5Detail, PageGroup, PageSubmission, Report, ReviewErrorRequest } from "../../lib/contracts/v2";
 import {
   useInfiniteQuery,
@@ -31,7 +32,6 @@ import type {
   ExamDetailResponse,
   ExamListResponse,
   ExportResponse,
-  CourseClassResponse,
 } from "./types";
 
 export const academicKey = ["academic"] as const;
@@ -231,16 +231,7 @@ export const editQuestion = async (id: number, body: EditQuestionRequest) =>
     await api.put<ApiEnvelope<EditQuestionResponse>>(`/lecturer/questions/${id}`, body),
   );
 
-export const useMyClasses = () =>
-  useQuery({
-    queryKey: ["academic", "my-classes"],
-    queryFn: ({ signal }) =>
-      getAcademic<CourseClassResponse[]>(
-        "/lecturer/course-classes/my-classes",
-        undefined,
-        signal,
-      ),
-  });
+export const useMyClasses = useAssignedClasses;
 export const useExams = (subject?: number) =>
   useInfiniteQuery({
     queryKey: ["academic", "exams", subject],

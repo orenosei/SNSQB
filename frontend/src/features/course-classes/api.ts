@@ -13,14 +13,14 @@ export const classKeys = {
   detail: (id: number) => ["course-classes", "detail", id] as const,
   roster: (id: number) => ["course-classes", "students", id] as const,
 };
-export const useAssignedClasses = () =>
+export const useAssignedClasses = (semesterId?: number, includeHistory = false) =>
   useQuery({
-    queryKey: [...classKeys.all, "mine"],
+    queryKey: [...classKeys.all, "mine", semesterId, includeHistory],
     queryFn: async ({ signal }) =>
       unwrap(
         await api.get<ApiEnvelope<CourseClassResponse[]>>(
           "/lecturer/course-classes/my-classes",
-          { signal },
+          { signal, params: { semester_id: semesterId, include_history: !semesterId && includeHistory ? true : undefined } },
         ),
       ),
   });
@@ -65,6 +65,5 @@ export const enrollStudents = async (id: number, student_codes: string[]) =>
 export async function refreshClasses(client: QueryClient) {
   await Promise.all([
     client.invalidateQueries({ queryKey: classKeys.all }),
-    client.invalidateQueries({ queryKey: ["academic", "my-classes"] }),
   ]);
 }

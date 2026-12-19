@@ -4,6 +4,7 @@ import { Plus, School, UserPlus, ArrowUpRight } from "lucide-react";
 import { Loading, ListSkeleton, ErrorNotice } from "../../components/Feedback";
 import { EmptyState, QueryError } from "../../components/SocialFeedback";
 import { StickyHeader } from "../../components/ui/StickyHeader";
+import { SelectMenu } from "../../components/ui/SelectMenu";
 import { TabBar } from "../../components/ui/TabBar";
 import { formatTime, routeId, validId } from "../../lib/cursor";
 import { useProfile } from "../profile/api";
@@ -11,10 +12,18 @@ import { useAssignedClasses, useClassDetail, useRoster } from "./api";
 import { CreateClassDialog, EnrollDialog } from "./ClassDialogs";
 
 export function ClassesPage() {
-  const query = useAssignedClasses();
+  const [scope, setScope] = useState("current");
+  const [semester, setSemester] = useState("");
+  const catalog = useAssignedClasses(undefined, true);
+  const query = useAssignedClasses(routeId(semester), scope !== "current");
+  const semesters = new Map<number, string>();
+  for (const item of catalog.data || []) {
+    if (validId(item.semester_id)) semesters.set(item.semester_id, item.semester_name || String(item.semester_id));
+  }
   const [filter, setFilter] = useState("");
   const [creating, setCreating] = useState(false);
   const classes = (query.data || []).filter((item) =>
+    (scope !== "history" || item.active_semester === false) &&
     [
       item.class_code,
       item.subject_code,
@@ -53,6 +62,30 @@ export function ClassesPage() {
       </StickyHeader>
       <div className="workspace-page">
       <div className="surface list-toolbar">
+        <div className="field">
+          <span>Phạm vi lớp</span>
+          <SelectMenu ariaLabel="Phạm vi lớp" value={scope} onChange={(value) => {
+            setScope(value);
+            setSemester("");
+          }} options={[
+            { value: "current", label: "Lớp hiện tại" },
+            { value: "history", label: "Lớp lịch sử" },
+            { value: "all", label: "Tất cả lớp" },
+          ]} />
+        </div>
+        <div className="field">
+          <span>Học kỳ</span>
+          <SelectMenu ariaLabel="Học kỳ" value={semester} onChange={(value) => {
+            setScope("all");
+            setSemester(value);
+          }} disabled={!semesters.size} options={[
+            { value: "", label: "Theo phạm vi lớp" },
+            ...Array.from(semesters, ([id, label]) => ({ value: String(id), label })),
+          ]} />
+        </div>
+        {catalog.isError && scope === "current" && (
+          <QueryError error={catalog.error} retry={() => void catalog.refetch()} />
+        )}
         <label className="field">
           Tìm trong danh sách lớp
           <input
@@ -130,7 +163,11 @@ export function ClassesPage() {
                       </div>
                     </div>
                   </td>
-                  <td data-label="Học kỳ">{item.semester_name || "—"}</td>
+                  <td data-label="Học kỳ">{item.semester_name || "—"}
+                    {typeof item.active_semester === "boolean" && (
+                      <small>{item.active_semester ? "Hiện tại" : "Lịch sử"}</small>
+                    )}
+                  </td>
                   <td data-label="Sinh viên">{item.total_students ?? "—"}</td>
                   <td>
                     {validId(item.course_class_id) && (
@@ -168,6 +205,7 @@ function ClassDetail({ id }: { id: number }) {
   const query = useClassDetail(id);
   const me = useProfile();
   const owned =
+    !query.isError &&
     validId(query.data?.lecturer_id) &&
     query.data.lecturer_id === me.data?.user_id;
   const roster = useRoster(id, owned);

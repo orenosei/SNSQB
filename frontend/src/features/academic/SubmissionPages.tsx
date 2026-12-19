@@ -349,8 +349,10 @@ function SubmissionForm({
   const selectedClass = classes.data?.find(
     (item) => item.course_class_id === Number(courseClass),
   );
+  const canPropose = (item?: { can_propose?: boolean; active_semester?: boolean }) =>
+    item?.can_propose === true && item.active_semester !== false;
   const eligibleClasses = classes.data?.filter(
-    (item) => validId(item.course_class_id) && item.can_propose === true,
+    (item) => validId(item.course_class_id) && canPropose(item),
   );
   const choices = [...(classes.data || [])];
   if (
@@ -436,7 +438,7 @@ function SubmissionForm({
     }
     if (
       needsClass &&
-      (!validId(Number(courseClass)) || selectedClass?.can_propose !== true)
+      (!validId(Number(courseClass)) || !canPropose(selectedClass))
     ) {
       setValidation(
         "Chọn lớp học phần được phép đề xuất trong học kỳ hiện tại.",
@@ -521,10 +523,11 @@ function SubmissionForm({
                     item.class_code || `Lớp ${item.course_class_id}`,
                     item.subject_code || item.subject_name || "Chưa có tên môn",
                     item.semester_name || "Chưa rõ học kỳ",
-                    item.can_propose !== true ? "Không thể gửi đề xuất mới" : undefined,
+                    item.active_semester === false ? "Lớp lịch sử" : item.active_semester === true ? "Lớp hiện tại" : undefined,
+                    !canPropose(item) ? "Không thể gửi đề xuất mới" : undefined,
                   ].filter(Boolean).join(" · "),
                   disabled:
-                      item.can_propose !== true &&
+                      !canPropose(item) &&
                       item.course_class_id !== initial?.course_class_id,
                 })),
               ]}
