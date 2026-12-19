@@ -1,4 +1,4 @@
-import type { Game5Detail, PageGroup, ReviewErrorRequest } from "../../lib/contracts/v2";
+import type { BankConflictRequest, Game5Counts, Game5Detail, PageGroup, PageSubmission, Report, ReviewErrorRequest } from "../../lib/contracts/v2";
 import {
   useInfiniteQuery,
   useQuery,
@@ -42,8 +42,37 @@ export const getAcademic = async <T>(
 ) => unwrap(await api.get<ApiEnvelope<T>>(path, { params, signal }));
 const post = async <T>(path: string, body?: unknown) =>
   unwrap(await api.post<ApiEnvelope<T>>(path, body));
-export const getPendingErrorReports = (page: number, signal: AbortSignal) =>
-  getAcademic<PageGroup>("/games/error-reports", { status: "PENDING", page }, signal).then(requireResult);
+export type ErrorReportFilters = {
+  status: NonNullable<Report["status"]>;
+  class_id?: number;
+  q?: string;
+  page: number;
+};
+
+export const errorReportsKey = ["academic", "error-reports"] as const;
+
+export const getErrorReportGroups = (filters: ErrorReportFilters, signal: AbortSignal) =>
+  getAcademic<PageGroup>("/games/error-reports", filters, signal).then(requireResult);
+
+export const getErrorReportCounts = (signal: AbortSignal) =>
+  getAcademic<Game5Counts>("/games/error-reports/counts", undefined, signal).then(requireResult);
+
+export const getMyErrorReports = (page: number, signal: AbortSignal) =>
+  getAcademic<PageSubmission>("/games/error-reports/mine", { page }, signal).then(requireResult);
+
+export const resolveBankConflict = (
+  sessionId: number, questionId: number, matchId: number, body: BankConflictRequest,
+) => post<void>(
+  `/lecturer/sessions/${sessionId}/questions/${questionId}/duplicate-matches/${matchId}/resolve`,
+  body,
+);
+
+export async function refreshQuestionViews(client: QueryClient) {
+  await Promise.all([
+    refreshAcademic(client),
+    client.invalidateQueries({ queryKey: ["search"] }),
+  ]);
+}
 
 export const getErrorReportDetail = (questionId: number, signal: AbortSignal) =>
   getAcademic<Game5Detail>(`/games/error-reports/${questionId}`, undefined, signal).then(requireResult);
@@ -193,7 +222,7 @@ export const approveQuestions = (ids: number[]) =>
 export const rejectQuestions = (ids: number[], reason: string) =>
   post<unknown>("/lecturer/sessions/reject", {
     question_ids: ids,
-    ...(reason ? { reason } : {}),
+    ...(reason.trim() ? { reason: reason.trim() } : {}),
   });
 export const completeReview = (id: number) =>
   post<unknown>(`/lecturer/sessions/${id}/complete-review`);

@@ -257,6 +257,7 @@ function PracticeSession({ id }: { id: number }) {
                   images={item.image_urls}
                   options={item.options}
                 />
+                {item.confirmed_error && <p>Đã thu hồi do sai sót</p>}
                 {item.my_interaction?.answered ? (
                   <AnswerFeedback question={item} answer={saved(item)} />
                 ) : (

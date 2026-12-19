@@ -462,9 +462,7 @@ for (const scenario of [
         "không có quyền truy cập",
       );
     else
-      await expect(page.getByRole("status")).toContainText(
-        "Không có lớp học phần được phép đề xuất",
-      );
+      await expect(page.getByRole("status").filter({ hasText: "Không có lớp học phần được phép đề xuất" })).toBeVisible();
     await expect(
       page.getByRole("button", { name: "Gửi đề xuất", exact: true }),
     ).toBeDisabled();

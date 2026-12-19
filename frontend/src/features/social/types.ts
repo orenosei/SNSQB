@@ -76,6 +76,7 @@ export interface PostResponseDto {
   created_at?: string;
   updated_at?: string;
   lecturer_note?: string;
+  can_edit_lecturer_note?: boolean;
   lecturer_note_added_at?: string;
   noted_lecturer?: AuthorDto;
   subject_id?: number;

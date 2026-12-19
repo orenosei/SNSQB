@@ -8,7 +8,7 @@
 | Chức năng có đường gọi tĩnh từ UI hoặc tác vụ nền | 145/163 | 148/163 (90,8%) | Tính mỗi operation một lần dù có nhiều màn hình. Bao gồm refresh, đồng bộ FID và upload multipart. Một đường gọi có thể chỉ sử dụng một phần khả năng lọc/phân trang của operation. |
 | API mới nối vào UI duyệt phiếu | 0/3 | 3/3 | Danh sách chờ, chi tiết theo câu hỏi, quyết định theo mã phiếu. Trạng thái xác minh từng đường bên dưới. |
 
-14 operation chưa có transport gồm 6 mới dành cho các phase sau, 3 native, 2 tra cứu lớp/giảng viên, 2 media presign/verify và 1 AI streaming. UI đang dùng AI refine thường, upload thường và danh sách lớp của tôi. Các dòng “xem delta” trỏ đến báo cáo so sánh. Kết quả mock và backend thật được ghi riêng trong phần nghiệm thu Phase 1 bên dưới.
+Tại thời điểm kết thúc Phase 1, 14 operation chưa có transport. UI đang dùng AI refine thường, upload thường và danh sách lớp của tôi. Các dòng “xem delta” trỏ đến báo cáo so sánh. Kết quả mock và backend thật được ghi riêng trong phần nghiệm thu Phase 1 bên dưới.
 
 | Method + path | operationId | Tích hợp tĩnh | File có cùng mẫu URL hoặc xây URL động (có thể dùng chung nhiều method) |
 | --- | --- | --- | --- |
@@ -108,8 +108,8 @@
 | `GET /games/check-in` | getCheckInStatus | Có transport | features/rewards/RewardsPages.tsx |
 | `POST /games/check-in` | checkInDaily | Có transport | features/rewards/RewardsPages.tsx |
 | `GET /games/error-reports` | groups | Đã nối Phase 1 | features/academic/api.ts<br>features/academic/ErrorReportReview.tsx |
-| `GET /games/error-reports/counts` | counts | Chưa nối · v2 | — |
-| `GET /games/error-reports/mine` | mine | Chưa nối · v2 | — |
+| `GET /games/error-reports/counts` | counts | Đã nối Phase 2 | features/academic/api.ts<br>features/academic/ErrorReportReview.tsx |
+| `GET /games/error-reports/mine` | mine | Đã nối Phase 2 | features/academic/api.ts<br>features/academic/ErrorReportReview.tsx<br>features/rewards/RewardsPages.tsx |
 | `GET /games/error-reports/{questionId}` | detail | Đã nối Phase 1 | features/academic/api.ts<br>features/academic/ErrorReportReview.tsx |
 | `POST /games/error-reports/{questionId}/review` | review | Đã nối Phase 1 | features/academic/api.ts<br>features/academic/ErrorReportReview.tsx |
 | `GET /games/leaderboard` | getLeaderboard | Có transport · xem delta | features/rewards/RewardsPages.tsx |
@@ -147,7 +147,7 @@
 | `GET /lecturer/sessions/{sessionId}` | getSessionDetailForReview | Có transport · xem delta | features/academic/api.ts |
 | `POST /lecturer/sessions/{sessionId}/complete-review` | completeSessionReview | Có transport | features/academic/api.ts |
 | `GET /lecturer/sessions/{sessionId}/questions/{questionId}/duplicate-matches` | getDuplicateMatches | Có transport · xem delta | features/academic/QuestionActions.tsx |
-| `POST /lecturer/sessions/{sessionId}/questions/{questionId}/duplicate-matches/{matchId}/resolve` | resolveBankConflict | Chưa nối · v2 | — |
+| `POST /lecturer/sessions/{sessionId}/questions/{questionId}/duplicate-matches/{matchId}/resolve` | resolveBankConflict | Đã nối Phase 2 | features/academic/api.ts<br>features/academic/QuestionActions.tsx |
 | `GET /lecturer/subjects/{subjectId}/topics` | list | Có transport | features/academic/TopicsPage.tsx |
 | `POST /lecturer/subjects/{subjectId}/topics` | create | Có transport | features/academic/TopicsPage.tsx |
 | `PUT /lecturer/subjects/{subjectId}/topics/{topicId}` | update | Có transport | features/academic/TopicsPage.tsx |
@@ -215,6 +215,20 @@
 | Game 1, câu bị thu hồi, push | Các ca mock trên desktop và mobile đạt cho biên 1 và 1.000.000, giá trị ngoài biên, hiển thị báo lỗi trước đó và giới hạn thao tác với câu đã thu hồi, giữ tùy chọn push xã hội khi lưu. |
 
 [Chi tiết kiểm thử, các giới hạn nghiệm thu và file thay đổi](#báo-cáo-phase-1).
+
+## Phase 2 · Học thuật và giảng viên
+
+| Mức bao phủ | Phase 1 | Phase 2 |
+|---|---:|---:|
+| Transport trên 163 operation ngoài hai prefix Admin | 149 (91,4%) | 152 (93,3%) |
+| Call site từ UI hoặc tác vụ nền trên cùng mẫu số | 148 (90,8%) | 151 (92,6%) |
+| Riêng 30 operation dưới `/lecturer/` | 27 transport, 26 call site | 28 transport, 27 call site |
+| Chức năng UI học thuật thay đổi trong phase | — | 7/7 operation phục vụ trực tiếp việc gửi, tra cứu, đếm, xem, xét và theo dõi báo lỗi hoặc giải quyết xung đột. Chỉ số theo các operation của nhóm tính năng này. |
+| Backend thật trong đợt Phase 2 | — | 22 operation có ít nhất một phản hồi thành công. 19 trong số đó đi được qua transport hiện tại. Riêng nhóm `/lecturer/` có 15/30 operation đã trả 2xx. |
+
+Tính theo method + path, không nhân theo số tài khoản hay biến thể filter. 11 operation ngoài hai prefix Admin chưa có transport, gồm 3 native, 3 social/rewards của phase tiếp theo, 2 tra cứu lớp/giảng viên, 2 media presign/verify và 1 AI streaming. Hai API tra cứu lớp/giảng viên trả 200 khi gọi trực tiếp. UI quản lý lớp vẫn dùng lớp đã được giao, vì danh sách học kỳ và dropdown chỉ định giảng viên không phục vụ quyền chỉ định lớp của role LECTURER. GET trạng thái upload bài giảng được backend xác minh nhưng frontend tiếp tục dùng PUT idempotent để nhận tiến độ khi bắt đầu hoặc tiếp tục.
+
+[Ma trận kiểm thử và danh sách file Phase 2](#báo-cáo-phase-2).
 
 ## Lịch sử tháng 10/2026
 
@@ -531,4 +545,50 @@ Inventory được tái sinh từ snapshot v2. Bộ tạo DTO sinh toàn bộ 17
 | Học thuật | `frontend/src/features/academic/{api.ts,types.ts,BankPage.tsx,ErrorReportReview.tsx,PracticePage.tsx,QuestionActions.tsx,QuestionInsights.tsx,ReviewPages.tsx}`, `frontend/src/features/search/AcademicSearchResult.tsx` |
 | Rewards, bảng tin và thông báo | `frontend/src/features/rewards/RewardsPages.tsx`, `frontend/src/features/feed/FeedPage.tsx`, `frontend/src/features/social/types.ts`, `frontend/src/features/notifications/{api.ts,SettingsPage.tsx}` |
 | Kiểm thử | `frontend/tests/e2e/{confirmed-features,error-reports,improvements}.spec.ts`, `frontend/tests/api/{error-reports,read-only}.spec.ts` |
+| Báo cáo | `docs/API_CHECKLIST.md` |
+
+## Báo cáo Phase 2
+
+- Trang duyệt của giảng viên có bộ đếm toàn phạm vi, lọc trạng thái và lớp được giao, tìm theo nội dung và phân trang theo `has_more`. Tab **Báo lỗi của tôi** tại Hoạt động & Thành tích dùng `reviewed`. Người gửi chỉ thấy phiếu đã được xử lý hay đang chờ xử lý.
+- Đối sánh hiển thị hai trạng thái thu hồi và yêu cầu xem xét. Modal giải quyết xung đột dùng đúng thao tác trong `bank_action`, giới hạn lý do 500 ký tự và dùng ID câu đối sánh làm `matchId`. Sau xử lý, dữ liệu đối sánh và dữ liệu học thuật liên quan được tải lại. UI không gửi yêu cầu duyệt hay từ chối câu đề xuất trong cùng thao tác.
+- Phiên duyệt và chi tiết đề xuất hiển thị lý do `ERROR_REPORT_CONFIRMED`. Phiên duyệt có thao tác tải lại chủ động để đọc quyết định từ giảng viên khác. GET mở phiên có side effect nên không tự gọi lại khi xử lý đối sánh. Ngân hàng dừng hiển thị bản cũ nếu câu biến mất khỏi kết quả mới. Trang kết quả luyện tập đánh dấu câu đã thu hồi.
+- Nút ghi chú chuyên môn chỉ xuất hiện trên bài thông báo duyệt câu hỏi khi backend trả `can_edit_lecturer_note: true` cho giảng viên. Trước đó điều kiện chỉ kiểm role và hiển thị cả trên bài thường.
+- Tài khoản và host dùng ở runtime. Production host, proxy và chính sách Admin/Native giữ nguyên.
+
+### Backend thật · snsqb.duckdns.org
+
+| Chức năng | Kết quả | Phạm vi |
+|---|---|---|
+| Xác thực, role và đăng xuất | PASS | 5/5 đăng nhập, đọc role LECTURER, đăng xuất. |
+| Lớp học phần, roster | PASS / BLOCKED | 5/5 đọc danh sách lớp được giao, danh sách học kỳ và danh sách giảng viên. Hai tài khoản có lớp để đọc chi tiết và roster. Bốn phép đọc roster ngoài lớp được giao trả 403/1009 đúng quyền. Tạo lớp và thêm sinh viên chưa có fixture dọn được. |
+| Chủ đề môn học | PASS / BLOCKED | Hai tài khoản có lớp đọc được chủ đề. Ba lần đọc môn chưa được giao trả 403. Tạo/sửa chủ đề thật thiếu môn test riêng. |
+| Duyệt, chỉnh sửa, từ chối câu hỏi | PASS / BLOCKED | 5/5 đọc được danh sách phiên có thể duyệt. Mở phiên PENDING có thể chuyển trạng thái. Chưa có phiên fixture riêng cho mở, chỉnh sửa, duyệt, từ chối và chốt. |
+| Dò trùng, xử lý xung đột | BLOCKED | Chưa có phiên đề xuất và câu đối sánh do đợt test tự tạo. Cả hai thao tác được kiểm bằng mock. |
+| Ngân hàng câu hỏi | PASS | Hai tài khoản đọc được tổng quan và xuất tài liệu ôn tập theo môn phụ trách. Ba tài khoản không được phân công bị từ chối khi đọc môn đối chứng. |
+| Tạo, xem và xuất đề thi | PASS / BLOCKED | 5/5 đọc danh sách. Hai tài khoản có đề riêng đọc được chi tiết và nhận phản hồi export 200. Một lần export timeout ở lần thử đầu, chạy lại thành công. Tạo đề thật chưa có ngân hàng fixture và API dọn đề. |
+| Đăng bài giảng | PASS / BLOCKED | Khởi tạo UUID upload riêng trả 200, chủ phiên đọc trạng thái 200, tài khoản khác đọc trả 403/1009, chủ phiên hủy trả 204. PUT binary, complete và đăng bài được kiểm bằng mock. Đợt backend này dừng tại vòng đời phiên upload. |
+| Báo lỗi câu hỏi | PASS / BLOCKED | 5/5 đọc counts, danh sách và lịch sử của mình; 2/5 có phiếu chờ để lọc theo lớp/từ khóa và đọc chi tiết. Quyết định và cạnh tranh thật cần phiếu fixture riêng. |
+| Ghi chú giảng viên và AI | BLOCKED | Chưa có bài hoặc câu hỏi fixture phù hợp để ghi chú, tinh chỉnh hoặc áp dụng. |
+
+### Kiểm thử giao diện và hồi quy
+
+Các ca Playwright dùng API mock được chạy trong Chromium với cấu hình desktop và Pixel 7. Modal xử lý xung đột được kiểm ở light mode và dark mode. Bộ test ở từng luồng vẫn kiểm payload, quyền, tải lại và dữ liệu hiển thị. Các test đăng xuất đi qua đúng menu của từng viewport; test trạng thái lọc theo nội dung cần xác nhận để tránh đọc nhầm splash trong lúc chuyển trang.
+
+| Kiểm tra | Kết quả |
+|---|---|
+| Build, lint, typecheck, inventory và DTO | PASS. |
+| Mock nghiệm thu chức năng giảng viên | 36/36 PASS trên desktop và mobile. Bao gồm quyền roster, tạo lớp và ghi danh, topic có version, duyệt và biên tập câu hỏi, xử lý xung đột, xem và xuất đề, upload bài giảng và quyền ghi chú. |
+| Mock kiểm tập trung và sửa locator | 28/28 PASS. Các xác nhận nghiệp vụ về đăng xuất, session hết hạn và lớp được phép đề xuất giữ nguyên. |
+| Toàn suite với Chromium | 237 PASS, 38 FAIL, 83 SKIP trong lần chạy đầy đủ trước vòng sửa cuối. 23 ca trong nhóm PASS là GET backend thật thiếu JWT. Các skip là điều kiện có sẵn của suite, gồm thiếu secret runtime trong lệnh toàn suite hoặc thiếu origin STOMP. |
+| Đối chứng c08f306 | 44 ca được chọn từ lỗi Phase 1. 37 FAIL, 7 PASS. 34 trong 38 lỗi của lần chạy toàn suite Phase 2 tái hiện theo cùng test và viewport trên c08f306. Thư mục baseline dùng chung node_modules và Vite báo thiếu quyền đọc một số font, nên kết quả đối chứng layout cần đọc cùng log lần chạy chính. |
+| Chạy lại các ca cần đối chứng | Practice catalog và ghi chú giảng viên đạt trên cả hai viewport. Cosmetic desktop còn timeout ở đường dẫn menu và đã có cùng lỗi trong lần chạy lại Phase 1. Chat nhóm còn lỗi nhãn vai trò, tái hiện trên c08f306. |
+
+### File thay đổi
+
+| Nhóm | File |
+|---|---|
+| API và component chung | `frontend/src/lib/api.ts`, `frontend/src/components/SearchForm.tsx` |
+| Học thuật | `frontend/src/features/academic/{api.ts,BankPage.tsx,components.tsx,ErrorReportReview.tsx,PracticePage.tsx,QuestionActions.tsx,ReviewPages.tsx,SubmissionPages.tsx}` |
+| Lịch sử cá nhân và quyền ghi chú | `frontend/src/features/rewards/RewardsPages.tsx`, `frontend/src/features/posts/PostCard.tsx`, `frontend/src/features/social/types.ts` |
+| Playwright | `frontend/tests/e2e/{academic-phase2.spec.ts,academic.spec.ts,auth.spec.ts,error-reports.spec.ts,fixtures.ts,publishing.spec.ts}` |
 | Báo cáo | `docs/API_CHECKLIST.md` |

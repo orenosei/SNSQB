@@ -101,6 +101,12 @@ export const questionStatus = {
   APPROVED: "Đã duyệt",
   REJECTED: "Từ chối",
 };
+export function QuestionRejectionReason({ code, reason }: { code?: string; reason?: string }) {
+  const label = code === "ERROR_REPORT_CONFIRMED" ? "Từ chối do báo lỗi đã được xác nhận" : undefined;
+  if (!label && !reason) return null;
+  return <p className="academic-help">{[label, reason].filter(Boolean).join(" · ")}</p>;
+}
+
 export function StatusBadge({ value, inline = false }: { value?: string; inline?: boolean }) {
   const labels: Record<string, string> = {
     ...sessionStatus,

@@ -36,7 +36,9 @@ export function BankPage() {
   const query = useBankSearch(term, type);
   const subjects = useSubjects();
   const items = query.data?.pages.flatMap((page) => page.items || []) || [];
-  const selected = selection && (items.find(item => item.question?.question_id === selection.question_id)?.question ?? selection);
+  const selected = selection && (query.isSuccess && validId(selection.question_id)
+    ? items.find(item => item.question?.question_id === selection.question_id)?.question
+    : selection);
   const backToBank = params.size ? `/question-bank?${params}` : "/question-bank";
 
   function submit(event: FormEvent) {
@@ -53,11 +55,11 @@ export function BankPage() {
 
   return (
     <AcademicPage
-      title={selected ? "Chi tiết câu hỏi" : undefined}
-      onBack={selected ? closeQuestion : undefined}
-      tabsOnly={!selected}
+      title={selection ? "Chi tiết câu hỏi" : undefined}
+      onBack={selection ? closeQuestion : undefined}
+      tabsOnly={!selection}
     >
-      {!selected && (
+      {!selection && (
         <>
           <div className="x-academic-toolbar">
             <SearchForm
@@ -151,6 +153,8 @@ export function BankPage() {
             />
           )}
         </section>
+      ) : selection ? (
+        <EmptyState title="Câu hỏi không còn trong kết quả hiện tại" />
       ) : query.isPending ? (
         <Loading label="Đang tải ngân hàng câu hỏi…" />
       ) : (
@@ -215,7 +219,7 @@ export function BankPage() {
         </>
       )}
 
-      {!selected && (
+      {!selection && (
         <section className="x-bank-subjects x-bank-subjects-mobile">
           <div className="x-bank-subjects-head">
             <h2>Danh mục môn học</h2>

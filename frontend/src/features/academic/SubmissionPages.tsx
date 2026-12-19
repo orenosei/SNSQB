@@ -30,7 +30,7 @@ import {
   deleteSubmission,
   refreshAcademic,
 } from "./api";
-import { AcademicPage, QuestionContent, StatusBadge, SubjectSelect } from "./components";
+import { AcademicPage, QuestionContent, QuestionRejectionReason, StatusBadge, SubjectSelect } from "./components";
 import { QuestionSetRow } from "./QuestionSetRow";
 import { DiscussionToggle } from "../posts/DiscussionToggle";
 import {
@@ -253,6 +253,7 @@ export function SubmissionDetailPage() {
                       : ""}
                   </span>
                 </div>
+                <QuestionRejectionReason code={question.rejection_code} reason={question.rejection_reason} />
                 <QuestionContent
                   content={question.content}
                   images={question.image_urls}

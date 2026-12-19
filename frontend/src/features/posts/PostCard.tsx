@@ -242,7 +242,8 @@ export function PostCard({
               </button>
               {!owner && <ReportButton targetType="POST" targetId={id} iconOnly />}
             </div>
-            {me.data?.role === "LECTURER" && (
+            {me.data?.role === "LECTURER" && post.post_type === "QUESTION_APPROVED_NOTIFICATION" &&
+              post.can_edit_lecturer_note === true && (
               <button
                 type="button"
                 className="x-action-btn self-end"

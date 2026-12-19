@@ -10,6 +10,7 @@ for (const outcome of ["success", "conflict", "forbidden"] as const) {
     let posted = 0;
     await page.route("**/api/v1/games/error-reports**", route => {
       const url = new URL(route.request().url());
+      if (url.pathname.endsWith("/counts")) return route.fulfill({ json: ok({ pending: 2 }) });
       if (url.pathname.endsWith("/review")) {
         expect(url.pathname).toBe("/api/v1/games/error-reports/42/review");
         expect(route.request().postDataJSON()).toEqual({ report_key: "opaque-B", confirmed: outcome === "success", notes: "Đã đối chiếu" });

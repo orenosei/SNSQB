@@ -99,6 +99,11 @@ test("lecturer note editor saves through lecturer-notes and refreshes displayed 
   page,
 }) => {
   const state = socialState();
+  Object.assign(state.posts.get(10)!, {
+    post_type: "QUESTION_APPROVED_NOTIFICATION",
+    can_edit_lecturer_note: true,
+    session_id: 70,
+  });
   await installSocialMock(page, state);
   await page.route("**/api/v1/users/me", (route) =>
     route.fulfill({ json: ok({ ...profile, role: "LECTURER" }) }),
@@ -112,9 +117,12 @@ test("lecturer note editor saves through lecturer-notes and refreshes displayed 
     return route.fulfill({ json: ok(null) });
   });
   await signIn(page);
+  await goTo(page, "/posts/11");
+  await expect(page.getByText(state.posts.get(11)!.content!)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Nhận xét", exact: true })).toHaveCount(0);
   await goTo(page, "/posts/10");
   await page
-    .getByRole("button", { name: "Thêm nhận xét chuyên môn", exact: true })
+    .getByRole("button", { name: "Nhận xét", exact: true })
     .click();
   await page
     .getByLabel("Nội dung nhận xét", { exact: true })
@@ -122,7 +130,7 @@ test("lecturer note editor saves through lecturer-notes and refreshes displayed 
   await page.getByRole("button", { name: "Lưu nhận xét", exact: true }).click();
   await expect(page.getByRole("dialog")).not.toBeVisible();
   await expect(
-    page.locator(".lecturer-note"),
+    page.getByRole("complementary").filter({ hasText: "Ghi chú của giảng viên" }),
   ).toContainText("Chú ý điều kiện biên.");
   expect(payload).toEqual({ content: "Chú ý điều kiện biên." });
 });

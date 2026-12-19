@@ -1,4 +1,3 @@
-import { PendingErrorReports } from "./ErrorReportReview";
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "react-router";
@@ -25,7 +24,8 @@ import {
   refreshAcademic,
   requireResult,
 } from "./api";
-import { AcademicPage, QuestionContent, StatusBadge } from "./components";
+import { AcademicPage, QuestionContent, QuestionRejectionReason, StatusBadge } from "./components";
+import { ErrorReportQueue } from "./ErrorReportReview";
 import { DuplicateMatches, RefineQuestion } from "./QuestionActions";
 import {
   emptyQuestion,
@@ -45,7 +45,7 @@ export function ReviewListPage() {
   const sessions = query.data?.pages.flatMap((page) => page.items || []) || [];
   return (
     <AcademicPage>
-      <PendingErrorReports />
+      <ErrorReportQueue />
       <div className="academic-filters">
         <label className="academic-select">
           Lớp học phần
@@ -145,6 +145,7 @@ function ReviewSession({ id }: { id: number }) {
     onSuccess: (result) => {
       const data = requireResult(result);
       setReview(data);
+      setSelected([]);
       setCompleted(data.session_status === "RESOLVED");
     },
   });
@@ -209,6 +210,11 @@ function ReviewSession({ id }: { id: number }) {
         </div>
       ) : (
         <>
+          <button className="text-button" disabled={open.isPending || action.isPending || !!editing}
+            onClick={() => open.mutate()}>
+            {open.isPending ? "Đang tải lại phiên…" : "Tải lại trạng thái phiên"}
+          </button>
+          {open.isError && <ErrorNotice message={errorMessage(open.error)} />}
           {!!review.duplicate_warnings?.length && (
             <div className="notice review-warnings" role="status">
               <div>
@@ -285,6 +291,7 @@ function ReviewSession({ id }: { id: number }) {
                   </label>
                   <StatusBadge value={question.status} />
                 </div>
+                <QuestionRejectionReason code={question.rejection_code} reason={question.rejection_reason} />
                 <QuestionContent
                   content={question.content}
                   images={question.image_urls}
@@ -350,6 +357,7 @@ function ReviewSession({ id }: { id: number }) {
           </div>
           {id && questionTool?.type === "matches" && (
             <DuplicateMatches
+              readOnly={completed}
               canRetry={
                 !completed &&
                 review.items?.find(
@@ -406,6 +414,7 @@ function ReviewSession({ id }: { id: number }) {
                   Lý do từ chối (tùy chọn)
                   <textarea
                     value={reason}
+                    maxLength={1000}
                     onChange={(event) => setReason(event.target.value)}
                     disabled={action.isPending}
                     rows={2}

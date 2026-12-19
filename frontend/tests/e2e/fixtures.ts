@@ -97,7 +97,7 @@ export async function openNavigation(page: Page) {
     exact: true,
   });
   // URL updates can precede the authenticated shell's commit. isVisible alone does not wait.
-  await page.getByRole("banner").waitFor({ state: "visible" });
+  await page.getByRole("main").waitFor({ state: "visible" });
   if (await toggle.isVisible()) {
     await toggle.click();
     await expect(

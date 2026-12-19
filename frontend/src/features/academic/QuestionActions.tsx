@@ -1,4 +1,4 @@
-import type { DuplicateMatchResponse } from "../../lib/contracts/v2";
+import type { BankConflictRequest, DuplicateMatchResponse } from "../../lib/contracts/v2";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Flag } from "lucide-react";
@@ -9,7 +9,7 @@ import { ErrorNotice, Loading } from "../../components/Feedback";
 import { QueryError } from "../../components/SocialFeedback";
 import { api, type ApiEnvelope, errorMessage, unwrap } from "../../lib/api";
 import { validId } from "../../lib/cursor";
-import { getAcademic } from "./api";
+import { errorReportsKey, getAcademic, refreshQuestionViews, resolveBankConflict } from "./api";
 import { QuestionContent } from "./components";
 import type { QuestionOption } from "./types";
 
@@ -48,7 +48,7 @@ export function QuestionReport({ questionId, initialDescription }: { questionId:
       toast.success("Đã lưu báo lỗi.");
       return Promise.all([
         client.invalidateQueries({ queryKey: ["academic", "practice"] }),
-        client.invalidateQueries({ queryKey: ["academic", "error-reports"] }),
+        client.invalidateQueries({ queryKey: errorReportsKey }),
       ]);
     },
   });
@@ -110,17 +110,29 @@ export function QuestionReport({ questionId, initialDescription }: { questionId:
   );
 }
 
+function availableBankAction(match?: DuplicateMatchResponse) {
+  if (!match || match.withdrawn || (match.review_requested && match.bank_action === "REQUEST_REVIEW"))
+    return undefined;
+  return match.bank_action;
+}
+
 export function DuplicateMatches({
   sessionId,
   questionId,
   canRetry,
+  readOnly,
   onClose,
 }: {
   sessionId: number;
   questionId: number;
   canRetry: boolean;
+  readOnly: boolean;
   onClose: () => void;
 }) {
+  const client = useQueryClient();
+  const toast = useToast();
+  const [target, setTarget] = useState<{ matchId: number; action: BankConflictRequest["action"] }>();
+  const [reason, setReason] = useState("");
   const matches = useQuery({
     queryKey: ["academic", "duplicate-matches", sessionId, questionId],
     queryFn: ({ signal }) =>
@@ -139,8 +151,45 @@ export function DuplicateMatches({
       ),
     onSuccess: () => matches.refetch(),
   });
+  const resolve = useMutation({
+    mutationFn: ({ matchId, action, reason }: BankConflictRequest & { matchId: number }) =>
+      resolveBankConflict(sessionId, questionId, matchId, { action, reason }),
+    onSuccess: () => {
+      toast.success("Đã ghi nhận xử lý câu hỏi trong ngân hàng.");
+      setTarget(undefined);
+    },
+    onSettled: () => refreshQuestionViews(client),
+  });
+
+  if (target) {
+    const withdraw = target.action === "WITHDRAW";
+    const label = withdraw ? "Thu hồi câu ngân hàng" : "Gửi đề nghị xem xét";
+    const current = matches.data?.find(item => item.question_id === target.matchId);
+    const available = !readOnly && !matches.isError && availableBankAction(current) === target.action;
+    return (
+      <Modal key="resolve" title={label} onClose={() => setTarget(undefined)} pending={resolve.isPending}>
+        <p>Thao tác áp dụng cho câu đã có trong ngân hàng. Quyết định duyệt câu đề xuất được thực hiện riêng.</p>
+        <form className="rewards-form" onSubmit={event => {
+          event.preventDefault();
+          if (available && !matches.isFetching && !resolve.isPending && reason.trim() && reason.trim().length <= 500)
+            resolve.mutate({ ...target, reason: reason.trim() });
+        }}>
+          <label>Lý do xử lý
+            <textarea rows={3} required maxLength={500} value={reason} disabled={resolve.isPending}
+              onChange={event => setReason(event.target.value)} />
+          </label>
+          {resolve.error && <ErrorNotice message={errorMessage(resolve.error)} />}
+          {!available && !resolve.isPending && <p role="status">Thao tác này hiện không còn khả dụng.</p>}
+          <button className="button button-primary" disabled={!available || !reason.trim() || matches.isFetching || resolve.isPending}>
+            Xác nhận {withdraw ? "thu hồi" : "gửi đề nghị"}
+          </button>
+        </form>
+      </Modal>
+    );
+  }
+
   return (
-    <Modal title="Đối sánh câu hỏi" onClose={onClose} pending={retry.isPending}>
+    <Modal key="matches" title="Đối sánh câu hỏi" onClose={onClose} pending={retry.isPending}>
       {canRetry && (
         <button
           className="button button-secondary"
@@ -174,6 +223,20 @@ export function DuplicateMatches({
             reveal
           />
           {item.explanation && <p>{item.explanation}</p>}
+          {item.withdrawn && <p>Đã thu hồi khỏi ngân hàng</p>}
+          {item.review_requested && <p>Đã gửi đề nghị xem xét</p>}
+          {!readOnly && validId(item.question_id) && availableBankAction(item) && (
+            <button className="button button-secondary" disabled={matches.isFetching || matches.isError || resolve.isPending}
+              onClick={() => {
+                const action = availableBankAction(item);
+                if (!validId(item.question_id) || !action) return;
+                setReason("");
+                resolve.reset();
+                setTarget({ matchId: item.question_id, action });
+              }}>
+              {item.bank_action === "WITHDRAW" ? "Thu hồi câu ngân hàng" : "Đề nghị xem xét câu ngân hàng"}
+            </button>
+          )}
         </article>
       ))}
     </Modal>

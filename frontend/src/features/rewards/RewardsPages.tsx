@@ -20,6 +20,7 @@ import type { Game1PredictionRequest } from "../../lib/contracts/v2";
 import { api, ApiError, type ApiEnvelope, errorMessage, unwrap } from "../../lib/api";
 import { formatTime, routeId, validId } from "../../lib/cursor";
 import { useSubjects } from "../academic/api";
+import { MyErrorReports } from "../academic/ErrorReportReview";
 import { MoreGames } from "./MoreGames";
 import { readRewards, useRewardsPages } from "./api";
 import type { CursorPaginationDto } from "../social/types";
@@ -430,6 +431,7 @@ const tabs = [
   ["leaderboard", "Xếp hạng"],
   ["predictions", "Dự đoán"],
   ["games", "Minigame"],
+  ["error-reports", "Báo lỗi của tôi"],
 ] as const;
 
 export function RewardsPage() {
@@ -448,6 +450,8 @@ export function RewardsPage() {
           <Leaderboard />
         ) : active === "predictions" ? (
           <Predictions />
+        ) : active === "error-reports" ? (
+          <MyErrorReports />
         ) : (
           <MoreGames />
         )}

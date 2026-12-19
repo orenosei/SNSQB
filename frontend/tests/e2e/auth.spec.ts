@@ -2,11 +2,22 @@ import {
   test,
   expect,
   signIn,
-  openNavigation,
   profile,
   tokens,
   ok,
 } from "./fixtures";
+
+async function clickLogout(page: import("@playwright/test").Page) {
+  const drawer = page.getByRole("button", { name: "Mở điều hướng", exact: true });
+  if (await drawer.isVisible()) {
+    await drawer.click();
+    await page.getByRole("dialog", { name: "Điều hướng SNSQB" })
+      .getByRole("button", { name: "Đăng xuất", exact: true }).click();
+  } else {
+    await page.getByRole("button", { name: "Thêm tùy chọn" }).click();
+    await page.getByRole("menuitem", { name: "Đăng xuất", exact: true }).click();
+  }
+}
 
 test("renders Vietnamese login without unsupported registration", async ({
   page,
@@ -180,8 +191,7 @@ for (const refreshToken of [null, undefined]) {
     await expect(
       page.getByRole("heading", { name: profile.full_name }),
     ).toBeVisible();
-    await openNavigation(page);
-    await page.getByRole("button", { name: "Đăng xuất", exact: true }).click();
+    await clickLogout(page);
     await expect(page).toHaveURL("/login");
     await expect(page.getByRole("status")).toContainText("đăng xuất an toàn");
   });
@@ -214,9 +224,7 @@ test("returns to login on 401 without sending a null refresh token", async ({
   await page.getByLabel("Email", { exact: true }).fill(profile.email);
   await page.getByLabel("Mật khẩu", { exact: true }).fill("password");
   await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
-  await expect(page.getByRole("status")).toContainText(
-    "Phiên đăng nhập đã hết hạn",
-  );
+  await expect(page.getByRole("status").filter({ hasText: "Phiên đăng nhập đã hết hạn" })).toBeVisible();
   await expect(page).toHaveURL("/login");
   expect(refreshCalls).toBe(0);
 });
@@ -305,9 +313,8 @@ test("refreshes once on 401, retries with new token, then logs out without body"
     page.getByRole("heading", { name: profile.full_name }),
   ).toBeVisible();
   expect(refreshes).toBe(1);
-  await openNavigation(page);
   const logoutRequest = page.waitForRequest("**/auth/logout");
-  await page.getByRole("button", { name: "Đăng xuất", exact: true }).click();
+  await clickLogout(page);
   const request = await logoutRequest;
   expect(request.headers().authorization).toBe("Bearer new-access");
   expect(request.postData()).toBeNull();
@@ -331,9 +338,7 @@ test("expires session when refresh fails", async ({ page }) => {
   await page.getByLabel("Email", { exact: true }).fill(profile.email);
   await page.getByLabel("Mật khẩu", { exact: true }).fill("password");
   await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
-  await expect(page.getByRole("status")).toContainText(
-    "Phiên đăng nhập đã hết hạn",
-  );
+  await expect(page.getByRole("status").filter({ hasText: "Phiên đăng nhập đã hết hạn" })).toBeVisible();
   await expect(page).toHaveURL("/login");
   expect(refreshes).toBe(1);
 });
@@ -372,8 +377,7 @@ test("logout clears local session even if server is unreachable", async ({
   await page.route("**/auth/logout", (route) =>
     route.abort("internetdisconnected"),
   );
-  await openNavigation(page);
-  await page.getByRole("button", { name: "Đăng xuất", exact: true }).click();
+  await clickLogout(page);
   await expect(page).toHaveURL("/login");
   await expect(page.getByRole("status")).toContainText(
     "Chưa thể xác nhận thu hồi phiên",

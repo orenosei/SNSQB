@@ -8,6 +8,7 @@ export function SearchForm({
   onSubmit,
   placeholder,
   required = false,
+  maxLength,
   compact = false,
 }: {
   label: string;
@@ -16,6 +17,7 @@ export function SearchForm({
   onSubmit: (event: FormEvent) => void;
   placeholder: string;
   required?: boolean;
+  maxLength?: number;
   compact?: boolean;
 }) {
   const id = useId();
@@ -29,6 +31,7 @@ export function SearchForm({
         onChange={(event) => onChange(event.target.value)}
         placeholder={placeholder}
         required={required}
+        maxLength={maxLength}
       />
     </>
   );
