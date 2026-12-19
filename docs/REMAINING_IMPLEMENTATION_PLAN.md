@@ -1,52 +1,57 @@
-# Remaining Implementation Plan · SNSQB
+# Remaining Implementation Plan · SNSQB Web
 
-Đề xuất để review sau audit commit `507b525`. Chỉ gồm phạm vi cần bổ sung cho Web và các điều kiện xác nhận liên quan. Giữ rail/dock, modal chung, giao diện X, light/dark và trải nghiệm mobile đã thống nhất. [Báo cáo chức năng](FUNCTIONAL_GAP_REPORT.md) · [Ma trận và contract](FULL_API_AUDIT.md).
+Cập nhật audit `fa89ee3` theo xác nhận trực tiếp của giảng viên. Chỉ triển khai nghiệp vụ **STUDENT và LECTURER**. Các API dành riêng ADMIN, Admin Panel và Native ở ngoài phạm vi. Giữ nguyên allowlist và cơ chế từ chối Admin API. Giữ phong cách X, rail/dock, component chung, desktop/mobile và light/dark. [Báo cáo gap](FUNCTIONAL_GAP_REPORT.md) · [Ma trận API](FULL_API_AUDIT.md) · [Truy vết yêu cầu](REQUIREMENT_TRACEABILITY_MATRIX.md).
 
-## Thứ tự và điểm chặn
+| Ưu tiên | Tiêu chí |
+|---|---|
+| P0 | Lỗi đã tái hiện ảnh hưởng quyền truy cập hoặc chặn nghiệm thu staging. |
+| P1 | Nghiệp vụ cốt lõi trong đề bài, thiếu validation ảnh hưởng người dùng hoặc cần hoàn thành vòng nghiệp vụ. |
+| P2 | Phần nâng cao trong đề bài hoặc khai thác thêm contract có nhu cầu xác định. |
+| P3 | Mở rộng tùy chọn, chỉ lên lịch khi có lợi ích UX hoặc tiêu chí đánh giá đã chốt. |
 
-| Ưu tiên | Ý nghĩa | Điều kiện hoàn tất |
+## Phase A · P0 · Sửa lỗi đã tái hiện và chuẩn bị staging
+
+| Mã · Truy vết | Công việc, vị trí và API | Điều kiện nghiệm thu |
 |---|---|---|
-| P0 | Chặn nghiệm thu staging hoặc có rủi ro quyền/dữ liệu | Có quyết định phạm vi, đáp ứng quyền và kiểm thật trong staging hoặc fixture biệt lập. |
-| P1 | Phần core thiếu hoặc lỗi ảnh hưởng trình bày đề tài | Có màn/luồng đúng role, request/response và test nghiệp vụ. |
-| P2 | Hoàn thiện chức năng nâng cao, UX và contract mở rộng | Đáp ứng nhánh có giá trị sử dụng, có bằng chứng kiểm scope và trạng thái. |
-| P3 | Tùy chọn hoặc phụ thuộc đề nghị của giảng viên | Chỉ mở khi rõ nhu cầu, tài liệu và fixture. |
+| A1 · RT16, G02 | Sửa `UserPage`, `UserContributions` và mock `publishing.spec.ts`. Tab của tài khoản khác dừng gọi `GET /users/{userId}/sessions` vốn chỉ dành cho chủ tài khoản. Nếu đề bài cần đóng góp công khai, chờ hợp đồng riêng quy định dữ liệu công khai, phân trang và quyền. Luồng phiên của mình dùng `GET /sessions/my-submissions`. | Hai chiều Student/Lecturer không gửi request owner-only khi xem chéo. Nội dung riêng không lộ. Chỉ hiển thị kết quả công khai khi backend có hợp đồng phù hợp. |
+| A2 · RT01–02, RT36, RT48 · G04/G05/G14 | Đối chứng login 403 do origin, refresh cookie, proxy và CORS bucket trên staging. Xác nhận phạm vi `GET /notifications/{id}`, giữ xử lý 404 theo type và quyền, dùng ID từ danh sách hợp lệ. | Sửa thông báo CORS khi xác định được nguyên nhân; 401 → single-flight refresh bằng cookie → logout qua proxy thật. Test chi tiết notification cho type được công bố, lỗi đích mất và 403/404 không làm hỏng danh sách. |
+| A3 · G14 | Chuẩn bị hai Student, hai Lecturer cùng/khác lớp, lớp/nhóm/topic test, ngân hàng, đề thi và ví có reset, hộp thư/FCM, hội thoại dành riêng và fixture AI. | Dùng secret runtime, tách mock và live, có baseline trạng thái/rollback hoặc vòng đời dọn được. Chỉ GET không side effect trên dữ liệu sẵn có. |
 
-## Phase A · Chốt phạm vi, sửa đường chặn trước staging
+## Phase B · P1 · Nghiệp vụ cộng đồng và học thuật cốt lõi
 
-| Mã · Ưu tiên | Công việc, vị trí và API | Nghiệm thu |
+| Mã · Truy vết | Công việc, vị trí và API | Điều kiện nghiệm thu |
 |---|---|---|
-| A1 · P0 · G01/G03/G13 | Xin xác nhận Admin Panel tối thiểu, danh sách operation bắt buộc, cách cấp tài khoản đầu kỳ, lớp IT4788 hay Web, và phiên bản yêu cầu cho public-only/LIKE-only/chat nhóm/comment edit/tự xóa. Chốt một phụ lục rubric mapping trước khi sửa UI. | Mỗi mục có owner, bằng chứng, trạng thái bắt buộc/tùy chọn, ca chấm và trường hợp loại phạm vi có căn cứ. |
-| A2 · P0 · G02 | Sửa `UserPage`/ `UserContributions` và query keys theo quyền. Nếu cần đóng góp công khai, backend cần endpoint với danh sách session công khai, role, phân trang và quyền 403 rõ. Nếu chỉ được xem của mình, nối trang cá nhân vào `GET /sessions/my-submissions` và xử lý tab công khai theo rubric đã chốt. | Test hai context STUDENT/LECTURER, chủ phiên và người xem khác, dữ liệu PRIVATE/APPROVED, lỗi 403/404, cursor, desktop/mobile. Chỉ một endpoint được phép dùng cho nhánh này. |
-| A3 · P0 · G04/G05 | Cài origin staging và bucket allowlist. Kiểm WEB auth và cookie phía proxy, FCM VAPID/env; tài liệu local chốt origin được phép và thông báo CORS thay vì lỗi role chung khi có bằng chứng. Chốt `GET /notifications/{id}` hỗ trợ type nào và lỗi nào. | Browser trên origin staging đăng nhập, 401 → single-flight refresh cookie → logout. API notification detail đạt trên fixture thuộc type được công bố; type không hỗ trợ và đích bị xóa dùng trạng thái rõ, không đánh dấu trên dữ liệu có sẵn khi test. |
-| A4 · P0 · G14 | Chuẩn bị fixture hai sinh viên, giảng viên cùng/khác lớp, Admin với dữ liệu giới hạn, mailbox/Firebase staging, lớp/môn và lịch học kỳ có thể reset, hội thoại test với tombstone, ngân hàng test/đề và ví có reset. Đưa riêng bí mật runtime, tắt trace chứa dữ liệu thật. | Bộ fixture có owner và cleanup; test 401/403/409/412 có thể tái lập; tùy chọn chạy REST/STOMP thật không tác động bản ghi người dùng có sẵn. |
+| B1 · RT04–15 · G03/G06/G07 | Chốt các chính sách mâu thuẫn giữa PDF/Swagger. Hoàn thiện validation tại `PostForm`, `Comments` và media client. Kiểm giới hạn 500 từ, ảnh động/định dạng, dung lượng và số ảnh theo rubric đã chốt, video theo purpose. Thêm Xem thêm cho nội dung dài nếu tiêu chí còn áp dụng. Kiểm báo cáo và hành vi block đồng bộ feed/hồ sơ/chat. | Boundary 499/500/501, ảnh đúng/sai biên và nhiều tệp, nội dung bị từ chối, attachment không verify; giữ draft và phân quyền. Bộ social kiểm đúng rule visibility, LIKE và quyền sửa/xóa comment đã xác nhận. |
+| B2 · RT17–21 · G09 | Nghiệm thu chat 1-1 và STOMP send/read/typing/reconnect. Dùng đúng `next_cursor`/query `cursor` cho `GET /conversations` khi có, giữ chế độ tương thích đã xác minh. Đánh giá nhu cầu UI `ME` bên cạnh `EVERYONE` cho `DELETE /messages/{id}`. Chốt chính sách nhóm/PIN trước thay đổi. | Hai context dùng hội thoại fixture: cùng mốc thời gian không rớt/trùng trang, unread đúng, mất mạng không gửi trùng, đúng quyền thu hồi và block. |
+| B3 · RT22–24 · G10/G15 | Nối bộ lọc kỳ và lịch sử lớp được giao qua `GET /lecturer/course-classes/my-classes`. Cô lập query key theo kỳ. Dùng dữ liệu đã được phép từ `include_history` để dựng lựa chọn kỳ nếu đủ dữ liệu, tránh phụ thuộc API quản trị. Nghiệm thu tạo lớp do mình phụ trách, gán sinh viên, xem roster và ghi chủ đề. | Hai Lecturer và nhiều kỳ, 403 chéo lớp, trạng thái kỳ chưa mở, báo lỗi từng sinh viên và topic version conflict. Student chỉ thấy lớp đã ghi danh. |
+| B4 · RT25–30 · G08/G10/G11 | Hoàn thiện đóng góp, luyện tập và duyệt theo quyền. Thêm `q` vào phiên của mình; thêm `q`/lựa chọn sort/thao tác quay trang cần thiết ở hàng duyệt. Chốt contract trạng thái `Cần edit`/bảo lưu điểm trước khi triển khai. Xác nhận nguồn LLM ẩn với Lecturer ở DTO/UI/export và không mở phiên có side effect tự động. | Tạo/sửa/xóa PENDING, lọc và cursor reset; hai Lecturer cùng phiên, 403/409/412, quyết định/thu hồi/phiếu đúng scope. Test rõ format/parse nếu ZIP được chốt và backend hỗ trợ. |
+| B5 · RT31–32 · G06/G10 | Nghiệm thu tạo đề và export trên ngân hàng fixture. Làm rõ chọn có chủ đích là cấu hình phân bổ hay chọn câu cụ thể; cùng ảnh hưởng môn/lớp và chế độ tệp. Bổ sung điều hướng hai chiều ở danh sách đề khi workflow cần. Thêm lọc `subject_id` cho `GET /video-posts`, giữ scope upload video học thuật. | Đủ/thiếu câu, cấu hình phân bổ hợp lệ, quyền xem/xuất đề, PDF/XLSX đúng đáp án; lọc video reset cursor và multipart resume/verify trên origin hợp lệ. |
 
-## Phase B · Admin Panel và core học thuật/cộng đồng
+## Phase C · P2 · Tìm kiếm, thông báo, game và AI
 
-| Mã · Ưu tiên | Công việc, vị trí và API | Nghiệm thu |
+| Mã · Truy vết | Công việc, vị trí và API | Điều kiện nghiệm thu |
 |---|---|---|
-| B1 · P1 · G01 | Tạo layout/route quản trị riêng có role guard và allowlist tách từ Web Student/Lecturer. Ưu tiên `/auth/admin/*` cấp tài khoản, `POST /admin/subjects`, `POST /admin/course-classes/import-excel`; nếu phạm vi cần chọn giảng viên, nối `GET /lecturer/course-classes`, `GET /lecturer/course-classes/lecturers` và nhánh `lecturer_id` của create. | Kiểm Admin/non-Admin, import lỗi từng dòng, trùng email và request DTO; dùng fixture folder/môn test, không kế thừa quyền Admin trên mọi URL. |
-| B2 · P1 · G01 | Nếu rubric yêu cầu vận hành kiểm duyệt báo cáo, tạo hàng đợi, chi tiết, related, xem evidence URL thời hạn ngắn, resolve và reverse. Tôn trọng version, allowed_actions và quyền đối tượng từ API. Phân quyền tải lại khi 409. | Mock kiểm 403, 404, 409, reason/duration, thay đổi cạnh tranh và url evidence hết hạn; verify end-to-end bằng hai Admin fixture, tránh gửi thông báo đến người thật. |
-| B3 · P1 · G03/G06/G07 | Đồng bộ `PostForm`, `PostCard`, `Comments`, `ReactionPicker`, `SearchPage` với rubric chốt. Validation số từ, tệp ảnh/video, type/biên theo purpose, UX Xem thêm, BADGE_AWARD nếu yêu cầu, tìm ALL/SUBJECT hoặc giữ phân tách có quyết định. | Test biên tại client và code lỗi backend, kích thước count, GIF, quyền privacy, sửa/xóa theo tác giả; test cursor, sort, loading, rỗng và lỗi. Đối chứng phép chặn trên hai role mà không xóa lịch sử trái yêu cầu. |
-| B4 · P1 · G09 | Nghiệm thu chat 1-1 và typing/read/delete giữa hai fixture; nhóm/PIN chỉ làm hoàn thiện khi A1 chốt. Rà `ChatPage`, `GroupEditor`, `HiddenChats`, REST history và STOMP. | Kiểm block/unblock, unread, reconnect, pending/read, mạng rớt, không gửi trùng, role nhóm và PIN sai/khóa; dùng thread dành riêng. |
-| B5 · P1 · G10 | Hoàn thiện workflow duyệt “Cần edit → giữ/loại” và bảo lưu điểm nếu rubric chốt. Cần backend model/thao tác trạng thái trước. Nối q/sort/cursor phù hợp ở hàng duyệt, q phiên đề xuất; giữ điều kiện không tự GET mở phiên. Kiểm ẩn nguồn LLM ở DTO/render/export. | Hai giảng viên thao tác cùng fixture, người ngoài lớp bị 403, 409/412 cập nhật đúng, chọn/loại đúng mã, chỉ explicit open chuyển trạng thái, không hiện nguồn LLM. |
-| B6 · P1 · G10 | Nghiệm thu tạo đề và export sau khi có ngân hàng/đường dọn. Chốt có cần bốc chọn câu thủ công; ZIP chỉ thêm nếu có contract parse/scan và error model. Dùng `ExamPages`, `QuestionEditor` và `SubmissionPages` hiện tại. | Test distribution và phạm vi môn, không đủ câu, file export 403/hết hạn và đáp án đúng cấu hình. Với ZIP chỉ triển khai khi có đường nhập an toàn được server hỗ trợ. |
+| C1 · RT14–15, RT25, RT28 · G07/G10 | Dùng `ALL`/`SUBJECT` của `GET /search` nếu phù hợp màn tìm chung; giữ QUESTION/SESSION trong khu học tập. Kiểm ví dụ đảo thứ tự từ. Chỉ thêm gợi ý bạn khi có hợp đồng phù hợp. Áp dụng filter và cursor đúng API; phân biệt offset Search, opaque cursor và con trỏ số. | Kiểm người/bài/câu/phiên/môn, lịch sử/trending, không kết quả, bỏ filter, không trùng trang và quyền chặn. |
+| C2 · RT35–38 · G05 | Kiểm FCM foreground/background, deny/revoke, FID lifecycle, đọc tất cả và ma trận event/kênh. Tùy chọn âm thanh theo tiêu chí Web đã chốt. | Dùng hộp thư/thiết bị riêng. Kiểm badge chưa đọc, refresh trạng thái, URL đích, phân loại event và cập nhật đúng field push. |
+| C3 · RT39–45 · G11 | Ưu tiên **Game 3** khi có contract dự đoán/đánh giá/kết toán. Tách chế độ đúng 10 câu khỏi form đóng góp thông thường có min 3. Nghiệm thu scoring/cửa sổ chơi/nhận thưởng 1–6; bổ sung `before` lịch sử khi có nhu cầu điều hướng hai chiều. | Xác minh Game 3 đúng 10, ngưỡng ≥50% và +0,25 trên fixture từ backend. Kiểm sai số Game 1, hai nhóm Game 2, top 3 Game 4, xử lý 0 sao và điểm Game 5, một lần và tối thiểu bảy câu ở Game 6. |
+| C4 · RT33–34 · G08 | Nâng luồng refine/apply đồng bộ với `chat_session_id` và `previous_edit_log_id` sau khi backend xác nhận vòng đời. Kiểm prompt, audit BTProp, phân quyền và lỗi apply. Với đối sánh ảnh/text, dùng fixture đa tầng thay cho tự xác nhận thuật toán qua UI. | Kiểm nhiều lượt, lệch log/version, 403/409/412/422 đã khai báo; giữ acknowledgement trước apply. Ghi ranh giới phần frontend và hành vi AI/backend. |
+| C5 · RT46–49 · G12/G13/G14 | Hoàn thiện xem huy hiệu và khả năng dùng trên desktop/mobile; xác minh cache, offline, keyboard, contrast và trạng thái tải/rỗng/lỗi theo tiêu chí Web. | Thu hồi/ẩn theo quyền từ dữ liệu thật, replay trên hai viewport và theme, network lỗi không làm mất draft; tổng kết mock/live/blocked riêng. |
 
-## Phase C · Nâng cao và nghiệm thu công bằng
+## Phase D · P3 · Mở rộng có điều kiện
 
-| Mã · Ưu tiên | Công việc, vị trí và API | Nghiệm thu |
+| Mã · Truy vết | Công việc, vị trí và API | Điều kiện mở phase |
 |---|---|---|
-| C1 · P2 · G05 | Nghiệm thu FCM, trạng thái permission deny/revoke, token lifecycle, mark-all trên hộp test và matrix event/kênh. Bổ sung cài đặt audio nếu backend/browser và giảng viên chốt. | Kiểm event thực trong môi trường staging ở foreground/background, deep link một cách có quyền, unread đồng bộ; không thay cài đặt của người không dùng fixture. |
-| C2 · P2 · G08 | Giữ modal đồng bộ làm đường hiện tại, chốt AI nhiều lượt và SSE nếu phù hợp. Xác nhận payload proposal/complete/error, cách hủy stream, edit_log_id và transport streaming. Thiết lập dataset pHash/text/vector/BTPROP đã đánh nhãn. | Mock/chạy thật proposal, complete, retry, disconnect, lỗi HTTP trước stream, resume đúng yêu cầu; chỉ apply một edit đã lưu và đọc audit. |
-| C3 · P2 · G11 | Hoàn thiện theo rubric Game 1–6, ưu tiên Game 3 đúng 10 câu và cơ chế kết quả. Bổ sung dữ liệu/feedback cho eligibility, kỳ hạn, điểm, phát hiện lặp, scoring. Ưu tiên backend quản lý luật, Web render dữ liệu có contract. | Fixture theo ngày/học kỳ, chuẩn dung sai, người thắng, trạng thái trước/sau có state reset; kiểm cùng Student/Lecturer và quyết định của giảng viên. |
-| C4 · P2 · G06/G13/G14 | Kiểm Staging CDN CORS và URL presign theo origin thực; xác minh di động, keyboard, lỗi mạng/empty/retry, pull-to-refresh/load-more theo yêu cầu đã chốt, font và CSS tokens. Kiểm cấu hình auth, loop hồi quy và các nhánh route động thiếu dữ liệu. | Chromium <700px/desktop, light/dark; thêm thiết bị thật nếu rubric yêu cầu; verify media thất bại không đính kèm, hủy phần lưu lỗi. |
-| C5 · P3 · G01/G12 | Nối admin huy hiệu/học kỳ/quản trị xếp hạng theo scope đã duyệt; thêm filter `sort_by` shop, `rarity`/`only_unlocked` kho nếu cần. Gợi ý bạn, thuật toán feed phụ thuộc backend và kiểm quyền. | Test filter với cursor hợp lệ, mua/trang bị/xóa từ ví test, admin grant/revoke/rebuild chỉ trên staging. |
-| C6 · P3 · G13 | Chốt repo Native riêng, thiết bị thật và bảng nhiệm vụ theo môn. Kết nối ba API Native bằng luồng DTO riêng trong repo đã được xác nhận, giữ client Web dùng login/refresh cookie. | Xác nhận backend về vòng đời RT JSON, máy thật, OTP/push/âm thanh riêng platform. Căn cứ bàn giao và thử nghiệm rõ. |
+| D1 · RT34 · G08/G15 | Tích hợp `POST /questions/{questionId}/ai-refine/stream` nếu cần preview trực tiếp. Giữ modal refine/apply chung và fallback đồng bộ. | Backend chốt payload, abort/disconnect, thứ tự và hiệu lực edit log. Proxy chuyển tiếp SSE; mock và fixture thật kiểm proposal, complete, error. |
+| D2 · RT47 · G12 | Thêm `sort_by` cho shop, `rarity`/`only_unlocked` cho kho cosmetics, nếu nằm trong phần điểm tùy chọn. | Ví riêng có reset, cursor theo filter/sort, mua/trang bị/tháo và lỗi thiếu tiền, không được thêm thao tác cấp vật phẩm riêng ADMIN. |
+| D3 · RT20–21 · G03/G09 | Hoàn thiện các nhánh chat nhóm/PIN đã có nếu rubric xác nhận. Không mặc định nhóm là điều kiện đạt chat 1-1. | Fixture có vai trò nhóm, invite, leave, PIN, xung đột kết nối và policy rõ. |
 
-## Câu hỏi cho buổi review
+`GET /lecturer/course-classes` và `GET /lecturer/course-classes/lecturers` không có đầu việc triển khai. Lịch sử lớp của Lecturer dùng `my-classes`. Luồng gán người phụ trách không thuộc quyền của Lecturer.
 
-1. Phạm vi Admin bắt buộc là các nghiệp vụ nào trong 28 operation? Tài khoản test Admin và cơ sở dữ liệu staging được cấp ở đâu? Các mục đóng học kỳ, cấp huy hiệu và rebuild rank thuộc nhóm làm Web hay công cụ vận hành của backend?
-2. Đề tài được chấm theo lớp Web hay IT4788, và Native nằm trong repo nào? 70% ở tr.19 được tính theo nhóm chức năng, testcase hay bộ rubric riêng?
-3. Ưu tiên JSON Swagger hay PDF cho visibility, reaction, chat nhóm, comment ảnh/edit, xóa tài khoản, mật khẩu đặc biệt và signup? Mục phát hiện phiên bản, gợi ý kết bạn, audio push, ZIP và pull gesture còn được chấm không?
-4. Backend có API/DTO cho đóng góp công khai, `Cần edit`/bảo lưu điểm và Game 3 không? Nếu có, xin schema và fixture xác minh.
-5. Type notification nào đọc qua endpoint detail, và khi ID thuộc type khác thì trả response gì? Ai cung cấp fixture recap/penalty/moderation, FCM và cookie/CORS staging?
-6. Tiêu chí nghiệm thu AI là một lần tinh chỉnh hay chat nhiều lượt? SSE payload, chặn lỗi và edit log được chốt thế nào? Ai cung cấp dữ liệu pHash/text/vector và mẫu BTPROP để nghiệm thu?
+## Các vấn đề cần xác nhận trước khi triển khai phần phụ thuộc
+
+1. Giảng viên chốt chế độ bài viết, reaction, comment edit/ảnh, chat nhóm và tự xóa giữa PDF với Swagger, cùng tiêu chí ảnh 4 MB/bốn ảnh, signup và giới hạn mật khẩu cho tài khoản được cấp.
+2. Backend xác nhận hợp đồng đóng góp công khai, trạng thái `Cần edit`/bảo lưu điểm, ZIP, tạo đề có chủ đích và Game 3. Nếu chức năng cần dữ liệu ngoài REST hiện tại, cung cấp schema và rule cụ thể.
+3. Backend xác nhận type notification detail, cơ chế FCM và origin cookie/CDN staging. Cấp fixture đúng vai trò và vòng đời dọn được cho các nghiệp vụ ghi.
+4. Giảng viên chốt việc nghiệm thu tìm đảo từ, gợi ý bạn, âm thanh và thao tác Web offline/gesture. Backend xác nhận AI đa lượt và khả năng SSE nếu cần Phase D.
+
+Sau review, thực hiện tuần tự theo phase và giữ commit riêng cho mỗi nhóm có thể nghiệm thu. Đợt này chỉ cập nhật tài liệu.
