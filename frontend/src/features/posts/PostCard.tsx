@@ -58,39 +58,44 @@ export function PostCard({
         ? Users
         : Globe2;
 
-  const authorHref = validId(post.author?.user_id)
-    ? `/users/${post.author.user_id}`
-    : "/me";
+  const roleLabel = post.author?.role && {
+    STUDENT: "Sinh viên", LECTURER: "Giảng viên", ADMIN: "Quản trị viên", SYSTEM: "Hệ thống",
+  }[post.author.role];
+  const authorName = post.author?.full_name || (post.author?.role === "SYSTEM" ? "Hệ thống" : "Thành viên");
+  const authorId = post.author?.role !== "SYSTEM" ? post.author?.user_id : undefined;
+  const authorHref = validId(authorId) ? `/users/${authorId}` : undefined;
 
   return (
     <article
       className={`x-post ${detail ? "x-post-detail" : ""}`}
-      aria-label={`Bài viết của ${post.author?.full_name || "thành viên"}`}
+      aria-label={`Bài viết của ${authorName}`}
     >
       <div className="x-post-avatar-col">
         <UserHoverCard
-          userId={post.author?.user_id}
-          name={post.author?.full_name}
+          userId={authorId}
+          name={authorName}
           avatarUrl={post.author?.avatar_url}
         >
-          <Link to={authorHref} aria-label={post.author?.full_name || "Thành viên"}>
-            <Avatar name={post.author?.full_name} url={post.author?.avatar_url} />
-          </Link>
+          {authorHref ? (
+            <Link to={authorHref} aria-label={authorName}>
+              <Avatar name={authorName} url={post.author?.avatar_url} frame={post.author?.frame_url} />
+            </Link>
+          ) : <Avatar name={authorName} url={post.author?.avatar_url} frame={post.author?.frame_url} />}
         </UserHoverCard>
       </div>
 
       <div className="x-post-body-col">
+        {post.post_type === "LEADERBOARD_HONOR" && <p className="x-post-meta">Vinh danh bảng xếp hạng</p>}
         <div className="x-post-header">
           <div className="x-post-author-row">
             <UserHoverCard
-              userId={post.author?.user_id}
-              name={post.author?.full_name}
+              userId={authorId}
+              name={authorName}
               avatarUrl={post.author?.avatar_url}
             >
-              <Link to={authorHref}>
-                <strong>{post.author?.full_name || "Thành viên"}</strong>
-              </Link>
+              {authorHref ? <Link to={authorHref}><strong>{authorName}</strong></Link> : <strong>{authorName}</strong>}
             </UserHoverCard>
+            {roleLabel && roleLabel !== authorName && <span className="x-post-meta">{roleLabel}</span>}
             <span className="x-post-meta">
               <span>·</span>
               <time

@@ -1,24 +1,52 @@
 import {
   useInfiniteQuery,
   useMutation,
+  useQuery,
+  type InfiniteData,
   useQueryClient,
 } from "@tanstack/react-query";
-import { Bell, CheckCheck, Settings } from "lucide-react";
-import { Link } from "react-router";
+import axios from "axios";
+import { Bell, CheckCheck, Info, Settings } from "lucide-react";
+import { Link, useParams } from "react-router";
 import { ErrorNotice, Loading } from "../../components/Feedback";
 import { EmptyState, LoadMore, QueryError } from "../../components/SocialFeedback";
 import { StickyHeader } from "../../components/ui/StickyHeader";
 import { errorMessage } from "../../lib/api";
-import { formatTime, nextCursor, validId } from "../../lib/cursor";
+import { formatTime, nextCursor, routeId, validId } from "../../lib/cursor";
+import { useProfile } from "../profile/api";
 import { notificationDestination } from "../../lib/notificationTarget";
 import {
+  getNotification,
   getNotifications,
+  type Notification,
+  type NotificationList,
   markAllNotificationsRead,
   markNotificationRead,
 } from "./api";
 
+const titles: Record<NonNullable<Notification["type"]>, string> = {
+  FRIEND_REQUEST: "Lời mời kết bạn",
+  NEW_COMMENT: "Bình luận mới",
+  COMMENT_REPLY: "Có phản hồi bình luận",
+  FRIEND_ACCEPTED: "Lời mời kết bạn đã được chấp nhận",
+  QUESTION_APPROVED: "Câu hỏi đã được duyệt",
+  EARNED_BADGE: "Huy hiệu mới",
+  BADGE_REVOKED: "Huy hiệu đã bị thu hồi",
+  QUESTION_ERROR_REPORTED: "Câu hỏi được báo lỗi",
+  QUESTION_ERROR_PENALTY: "Điều chỉnh điểm do câu hỏi sai sót",
+  GAME5_SEMESTER_RECAP: "Tổng kết báo lỗi học kỳ",
+  LEADERBOARD_HONOR: "Vinh danh bảng xếp hạng",
+  REPORT_REVIEWED: "Báo cáo đã được xem xét",
+  MODERATION_NOTICE: "Thông báo kiểm duyệt",
+};
+
+function notificationTitle(item: Notification) {
+  return item.title || (item.type && titles[item.type]) || "Thông báo";
+}
+
 export function NotificationsPage() {
   const client = useQueryClient();
+  const canReview = useProfile().data?.role === "LECTURER";
   const query = useInfiniteQuery({
     queryKey: ["notifications"],
     initialPageParam: undefined as number | undefined,
@@ -58,7 +86,7 @@ export function NotificationsPage() {
               className="x-icon-btn"
               aria-label="Đánh dấu tất cả đã đọc"
               title="Đánh dấu tất cả đã đọc"
-              disabled={!unread || markAll.isPending}
+              disabled={!unread || markAll.isPending || markOne.isPending}
               onClick={() => markAll.mutate()}
             >
               <CheckCheck size={18} aria-hidden="true" />
@@ -88,8 +116,10 @@ export function NotificationsPage() {
       ) : (
         <div className="x-post-list">
           {items.map((item, index) => {
-            const target = notificationDestination(item.target);
-            const title = item.title || "Thông báo";
+            const destination = notificationDestination(item, canReview);
+            const detailPath = validId(item.notification_id) ? `/notifications/${item.notification_id}` : undefined;
+            const target = destination ?? detailPath;
+            const title = notificationTitle(item);
             const content = (
               <>
                 <span className="x-notif-icon" aria-hidden="true">
@@ -102,6 +132,7 @@ export function NotificationsPage() {
                   </strong>
                   {item.body && <p>{item.body}</p>}
                   <small className="x-post-meta">{formatTime(item.created_at)}</small>
+                  {item.metadata?.withdrawn && <small className="x-post-meta">Thông báo đã được thu hồi.</small>}
                   {!target && item.target && (
                     <small className="x-post-meta">Chi tiết này chưa khả dụng trong ứng dụng.</small>
                   )}
@@ -123,7 +154,7 @@ export function NotificationsPage() {
                       if (
                         !item.read_at &&
                         validId(item.notification_id) &&
-                        !markOne.isPending
+                        !markOne.isPending && !markAll.isPending
                       )
                         markOne.mutate(item.notification_id);
                     }}
@@ -133,13 +164,18 @@ export function NotificationsPage() {
                 ) : (
                   <div className="x-notif-main">{content}</div>
                 )}
+                {destination && detailPath && (
+                  <Link to={detailPath} aria-label={`Chi tiết thông báo ${title}`} className="x-icon-btn x-notif-mark">
+                    <Info size={17} aria-hidden="true" />
+                  </Link>
+                )}
                 {!item.read_at && (
                   <button
                     type="button"
                     className="x-icon-btn x-notif-mark"
                     aria-label="Đã đọc"
                     title="Đánh dấu đã đọc"
-                    disabled={markOne.isPending || !validId(item.notification_id)}
+                    disabled={markOne.isPending || markAll.isPending || !validId(item.notification_id)}
                     onClick={() => markOne.mutate(item.notification_id!)}
                   >
                     <CheckCheck size={17} aria-hidden="true" />
@@ -167,6 +203,72 @@ export function NotificationsPage() {
         pending={query.isFetchingNextPage}
         load={() => void query.fetchNextPage()}
       />
+    </div>
+  );
+}
+
+export function NotificationDetailPage() {
+  const { notificationId } = useParams();
+  const id = routeId(notificationId);
+  const client = useQueryClient();
+  const canReview = useProfile().data?.role === "LECTURER";
+  const query = useQuery({
+    queryKey: ["notifications", "detail", id],
+    enabled: validId(id),
+    queryFn: ({ signal }) => getNotification(id!, signal),
+  });
+  const mark = useMutation({
+    mutationFn: markNotificationRead,
+    onSuccess: () => client.invalidateQueries({ queryKey: ["notifications"] }),
+  });
+  const missing = axios.isAxiosError(query.error) && query.error.response?.status === 404;
+  const cachedPages = client.getQueryData<InfiniteData<NotificationList>>(["notifications"]);
+  const listed = cachedPages?.pages.flatMap(page => page.items ?? [])
+    .find(item => item.notification_id === id);
+  const fallback = useQuery({
+    queryKey: ["notifications", "badge"],
+    queryFn: () => getNotifications(),
+    enabled: missing && !listed,
+  });
+  const item = query.data ?? (missing
+    ? listed ?? fallback.data?.items?.find(entry => entry.notification_id === id)
+    : undefined);
+  const destination = item && notificationDestination(item, canReview);
+  return (
+    <div className="x-feed-page">
+      <StickyHeader title="Chi tiết thông báo" backTo="/notifications" />
+      {!id ? <ErrorNotice message="Mã thông báo không hợp lệ." /> :
+        query.isPending ? <Loading label="Đang tải chi tiết thông báo…" /> : (
+          <section className="surface rewards-panel">
+            {query.error && <QueryError error={query.error} retry={() => void query.refetch()} />}
+            {!item ? !query.error && <EmptyState title="Thông báo không còn khả dụng" /> : (
+              <>
+                <h2>{notificationTitle(item)}</h2>
+                {item.body && <p>{item.body}</p>}
+                <p className="x-post-meta">{formatTime(item.created_at)}</p>
+                {item.metadata?.confirmed_questions?.length ? (
+                  <ul>{item.metadata.confirmed_questions.map((question, index) => (
+                    <li key={question.question_id ?? index}>
+                      {[question.subject_name, question.question_snippet,
+                        question.points == null ? undefined : `${question.points} điểm`].filter(Boolean).join(" · ")}
+                    </li>
+                  ))}</ul>
+                ) : null}
+                <div className="invite-actions">
+                  {destination ? <Link state={{ backTo: `/notifications/${id}` }} to={destination}
+                    className="button button-secondary">Mở nội dung liên quan</Link> :
+                    <p>{item.metadata?.withdrawn ? "Thông báo đã được thu hồi." : "Nội dung liên quan chưa khả dụng."}</p>}
+                  {!item.read_at && !mark.isSuccess && (
+                    <button className="button button-secondary" disabled={mark.isPending} onClick={() => mark.mutate(id)}>
+                      Đánh dấu đã đọc
+                    </button>
+                  )}
+                </div>
+                {mark.error && <ErrorNotice message={errorMessage(mark.error)} />}
+              </>
+            )}
+          </section>
+        )}
     </div>
   );
 }

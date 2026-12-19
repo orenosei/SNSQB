@@ -31,10 +31,13 @@ test("notification destinations use typed targets and reject external or unsuppo
     );
     return {
       routes: [
-        notificationDestination({ type: "POST", target_id: 7 }),
-        notificationDestination({ type: "CONVERSATION", target_id: 8 }),
-        notificationDestination({ type: "SESSION", target_id: 9 }),
-        notificationDestination({ type: "USER", target_id: 10 }),
+        notificationDestination({ target: { type: "POST", target_id: 7 } }),
+        notificationDestination({ target: { type: "CONVERSATION", target_id: 8 } }),
+        notificationDestination({ target: { type: "SESSION", target_id: 9 } }),
+        notificationDestination({ target: { type: "USER", target_id: 10 } }),
+        notificationDestination({ type: "QUESTION_ERROR_REPORTED", target: { type: "QUESTION", target_id: 12 } }, true),
+        notificationDestination({ type: "QUESTION_ERROR_REPORTED", target: { type: "QUESTION", target_id: 12 } }),
+        notificationDestination({ type: "LEADERBOARD_HONOR", metadata: { withdrawn: true } }),
       ],
       blocked: [
         "https://outside.test/",
@@ -50,6 +53,9 @@ test("notification destinations use typed targets and reject external or unsuppo
     "/chat?id=8",
     "/practice/9",
     "/users/10",
+    "/lecturer/reviews?reportQuestion=12",
+    undefined,
+    undefined,
   ]);
   expect(targets.blocked).toEqual(Array(5).fill(undefined));
 });

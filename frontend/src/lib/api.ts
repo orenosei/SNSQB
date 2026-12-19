@@ -73,6 +73,7 @@ const allowed = new Set([
   "get /games/check-in",
   "post /games/check-in",
   "get /games/leaderboard",
+  "get /games/leaderboard/search",
   "get /games/my-predictions",
   "get /games/prediction/game-1/classes",
   "post /games/prediction/participants",
@@ -145,6 +146,8 @@ const allowed = new Set([
   "post /lecturer/exams/generate",
 ]);
 const resourceOperations = [
+  /^get \/comments\/[1-9]\d*\/context$/,
+  /^get \/notifications\/[1-9]\d*$/,
   /^post \/lecturer\/sessions\/[1-9]\d*\/questions\/[1-9]\d*\/duplicate-matches\/[1-9]\d*\/resolve$/,
   /^post \/lecturer\/questions\/[1-9]\d*\/retry-duplicate-check$/,
   /^get \/games\/error-reports\/[1-9]\d*$/,

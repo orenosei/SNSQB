@@ -129,17 +129,18 @@ test("comment, reply, edit and delete use owner rules", async ({
   await page
     .getByLabel("Nội dung bình luận", { exact: true })
     .fill("Mình có một cách giải khác.");
-  await page
-    .getByRole("button", { name: "Gửi bình luận", exact: true })
+  await page.getByRole("form", { name: "Viết bình luận", exact: true })
+    .getByRole("button", { name: "Trả lời", exact: true })
     .click();
   await expect(
     page.getByText("Mình có một cách giải khác.", { exact: true }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Trả lời", exact: true }).click();
+  await page.locator(".x-comment-item").filter({ hasText: "Mình có một cách giải khác." })
+    .getByRole("button", { name: "Trả lời", exact: true }).click();
   await page
     .getByLabel("Nội dung phản hồi", { exact: true })
     .fill("Mình bổ sung ví dụ ở đây.");
-  await page.getByRole("button", { name: "Gửi phản hồi", exact: true }).click();
+  await page.getByRole("form", { name: "Viết phản hồi", exact: true }).getByRole("button", { name: "Phản hồi", exact: true }).click();
   await expect(
     page.getByText("Mình bổ sung ví dụ ở đây.", { exact: true }),
   ).toBeVisible();
@@ -295,7 +296,7 @@ test("friend request is sent by one session and accepted by another", async ({
     page.getByText("Lời mời đang chờ", { exact: true }),
   ).toBeVisible();
   const context = await browser.newContext({
-    baseURL: "http://127.0.0.1:4173",
+    baseURL: new URL(page.url()).origin,
   });
   try {
     const other = await context.newPage();
@@ -309,7 +310,7 @@ test("friend request is sent by one session and accepted by another", async ({
     await expect(other).toHaveURL("/me");
     await goTo(other, "/friends?tab=received");
     await expect(
-      other.getByRole("heading", { name: profile.full_name }),
+      other.getByRole("article").getByText(profile.full_name, { exact: true }),
     ).toBeVisible();
     const accept = other.waitForRequest("**/friendships/accept");
     await other.getByRole("button", { name: "Chấp nhận", exact: true }).click();
@@ -317,10 +318,12 @@ test("friend request is sent by one session and accepted by another", async ({
     await expect(
       other.getByRole("heading", { name: "Danh sách đang trống" }),
     ).toBeVisible();
-    await page.reload(); // Memory-only auth requires signing in again after a full reload.
+    await page.reload(); // Memory-only auth requires a new login after a full reload.
     await expect(page).toHaveURL("/login");
-    await signIn(page, "/users/202");
-    await goTo(page, "/users/202");
+    await page.getByLabel("Email", { exact: true }).fill(profile.email);
+    await page.getByLabel("Mật khẩu", { exact: true }).fill("dedicated-mock-password");
+    await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
+    await expect(page).toHaveURL("/users/202");
     await page
       .getByRole("button", { name: "Hủy kết bạn", exact: true })
       .click();
@@ -355,7 +358,7 @@ test("declines an incoming request and lists outgoing pending requests", async (
   ).toBeVisible();
   state.requests.set(101, "PENDING");
   await page
-    .getByRole("button", { name: "Lời mời đã gửi", exact: true })
+    .getByRole("tab", { name: "Đã gửi", exact: true })
     .click();
   await expect(
     page.getByText("Đang chờ phản hồi", { exact: true }),
@@ -375,9 +378,9 @@ test("follows and unfollows with server relationship state", async ({
   ).toBeEnabled();
   await goTo(page, "/friends?tab=following");
   await expect(
-    page.getByRole("heading", { name: peer.full_name }),
+    page.getByRole("article").getByText(peer.full_name, { exact: true }),
   ).toBeVisible();
-  await page.getByRole("link", { name: "Xem trang cá nhân" }).click();
+  await page.getByRole("article").getByRole("link", { name: peer.full_name }).last().click();
   await page.getByRole("button", { name: "Bỏ theo dõi", exact: true }).click();
   await expect(
     page.getByRole("button", { name: "Theo dõi", exact: true }),
@@ -441,11 +444,11 @@ test("searches only supported user/post types and follows offset pagination", as
   await page.getByRole("button", { name: "Tìm kiếm", exact: true }).click();
   expect(new URL((await request).url()).searchParams.get("type")).toBe("USER");
   await expect(
-    page.getByRole("heading", { name: peer.full_name }),
+    page.getByRole("article").getByText(peer.full_name, { exact: true }),
   ).toBeVisible();
   await page.getByLabel("Từ khóa tìm kiếm").fill("về");
   await page.getByRole("button", { name: "Tìm kiếm", exact: true }).click();
-  await page.getByRole("button", { name: "Bài viết", exact: true }).click();
+  await page.getByRole("tab", { name: "Bài viết", exact: true }).click();
   await expect(
     page.getByText("Cùng thảo luận về cấu trúc dữ liệu nhé!", { exact: true }),
   ).toBeVisible();
@@ -497,7 +500,7 @@ test("feed empty/error, search error and mutation draft preservation are recover
   );
   await goTo(page, "/search?query=Nam&type=USER");
   await expect(
-    page.getByRole("heading", { name: "Tìm kiếm", exact: true }),
+    page.getByRole("heading", { name: "Khám phá & Tìm kiếm", exact: true }),
   ).toBeVisible();
   await expect(page.getByRole("alert")).toBeVisible();
 });
@@ -540,7 +543,7 @@ test("social pages stay responsive and protected navigation exposes only impleme
   ).toBeVisible();
   await openNavigation(page);
   await expect(
-    page.getByRole("link", { name: "Bảng tin", exact: true }),
+    page.getByRole("link", { name: "Trang chủ", exact: true }).first(),
   ).toBeVisible();
 });
 
@@ -551,8 +554,8 @@ test("comment validation and failed writes preserve drafts without automatic ret
   await installSocialMock(page, state);
   await signIn(page);
   await goTo(page, "/posts/10");
-  await page
-    .getByRole("button", { name: "Gửi bình luận", exact: true })
+  await page.getByRole("form", { name: "Viết bình luận", exact: true })
+    .getByRole("button", { name: "Trả lời", exact: true })
     .click();
   await expect(page.getByRole("alert")).toContainText(
     "Bình luận cần có nội dung hoặc ảnh",
@@ -569,8 +572,8 @@ test("comment validation and failed writes preserve drafts without automatic ret
   await page
     .getByLabel("Nội dung bình luận", { exact: true })
     .fill("Bản nháp bình luận");
-  await page
-    .getByRole("button", { name: "Gửi bình luận", exact: true })
+  await page.getByRole("form", { name: "Viết bình luận", exact: true })
+    .getByRole("button", { name: "Trả lời", exact: true })
     .click();
   await expect(page.getByRole("alert")).toContainText("Đã có lỗi xảy ra");
   await expect(

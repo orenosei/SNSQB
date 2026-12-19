@@ -58,7 +58,7 @@ export function useComments(
   parentId?: number,
   sort = "newest",
   enabled = true,
-  targetType: "POST" | "QUESTION" | "SESSION" = "POST",
+  targetType: CreateCommentRequest["target_type"] = "POST",
 ) {
   return useInfiniteQuery({
     queryKey: [...commentKey(postId, targetType), parentId, sort],
@@ -84,9 +84,19 @@ export function useComments(
     getNextPageParam: (last, _pages, cursor) => nextCursor(last, cursor),
   });
 }
+export const commentContextKey = ["comments", "context"] as const;
+
+export const useCommentContext = (id?: number) =>
+  useQuery({
+    queryKey: [...commentContextKey, id],
+    enabled: validId(id),
+    queryFn: async ({ signal }) =>
+      unwrap(await api.get<ApiEnvelope<CommentResponseDto[]>>(`/comments/${id}/context`, { signal })),
+  });
+
 export const commentKey = (
   id: number,
-  type: "POST" | "QUESTION" | "SESSION" = "POST",
+  type: CreateCommentRequest["target_type"] = "POST",
 ) => (type === "POST" ? ["comments", id] : ["comments", type, id]);
 export const addComment = async (body: CreateCommentRequest) =>
   unwrap(await api.post<ApiEnvelope<CommentResponseDto>>("/comments", body));

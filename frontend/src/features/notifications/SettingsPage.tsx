@@ -100,6 +100,19 @@ function PushSettingsForm({ initial }: { initial: PushSettings }) {
               />
             ))}
 
+            <h2>Thông báo đẩy cho tương tác xã hội</h2>
+            {([
+              ["replies", "Phản hồi bình luận"],
+              ["invitations", "Lời mời kết bạn"],
+              ["comments", "Bình luận mới"],
+              ["acceptances", "Lời mời kết bạn được chấp nhận"],
+            ] as const).map(([key, label]) => (
+              <SwitchToggle key={key} label={label} checked={!!settings[key]} onChange={checked => {
+                save.reset();
+                setSettings(value => ({ ...value, [key]: checked }));
+              }} />
+            ))}
+
             {Object.entries(settings.categories || {}).map(([key, value]) => (
               <SwitchToggle
                 key={key}

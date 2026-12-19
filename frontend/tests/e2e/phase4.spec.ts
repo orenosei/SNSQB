@@ -130,10 +130,9 @@ test("notifications badge and mark as read workflows", async ({ page }) => {
   });
   await signIn(page);
   await openNavigation(page);
-  await page
-    .getByRole("link", { name: /Thông báo/ })
-    .last()
-    .click();
+  const drawer = page.getByRole("dialog", { name: "Điều hướng SNSQB" });
+  const navigation = await drawer.isVisible() ? drawer : page.getByRole("navigation", { name: "Menu điều hướng" });
+  await navigation.getByRole("link", { name: /^Thông báo/ }).click();
   await expect(page.getByText("Bạn có lời mời kết bạn")).toBeVisible();
   const read = page.waitForRequest((req) =>
     req.url().endsWith("/notifications/91/read"),

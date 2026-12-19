@@ -58,8 +58,7 @@ test("creates a chat group using candidates and opens its member roster", async 
   await expect(
     page
       .getByRole("dialog", { name: "Quản lý nhóm" })
-      .getByRole("paragraph")
-      .filter({ hasText: /^Tù trưởng$/ }),
+      .getByText("Tù trưởng", { exact: true }),
   ).toBeVisible();
 });
 

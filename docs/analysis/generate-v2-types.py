@@ -11,7 +11,7 @@ MyInteractionDto PracticeQuestionDto MySubmissionQuestionDto QuestionSearchResul
 NotificationMetadata SessionQuestionReviewDto DuplicateMatchResponse ActivityFeedItemDto
 GlobalResponseLeaderboardSearchResponse GlobalResponsePageGroup GlobalResponseGame5Detail
 GlobalResponsePageSubmission GlobalResponseGame5Counts GlobalResponseListCommentResponseDto
-GlobalResponseNotificationDto""".split())
+GlobalResponseNotificationDto LeaderboardResponse""".split())
 definitions = {}
 
 

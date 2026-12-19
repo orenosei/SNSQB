@@ -1,6 +1,7 @@
 import {
   createContext,
   useContext,
+  useEffect,
   useId,
   useRef,
   useState,
@@ -8,28 +9,32 @@ import {
 } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ImagePlus, Send, X } from "lucide-react";
-import { Link } from "react-router";
+import { Link, useParams } from "react-router";
 import { Avatar, imageUrl } from "../../components/Avatar";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { SelectMenu } from "../../components/ui/SelectMenu";
+import { StickyHeader } from "../../components/ui/StickyHeader";
 import { UserHoverCard } from "../../components/ui/UserHoverCard";
 import { ErrorNotice, Loading } from "../../components/Feedback";
 import { LoadMore, QueryError } from "../../components/SocialFeedback";
 import { ApiError, errorMessage } from "../../lib/api";
-import { formatTime, validId } from "../../lib/cursor";
+import { useBackTarget } from "../../lib/useBackTarget";
+import { formatTime, routeId, validId } from "../../lib/cursor";
 import { uploadMedia } from "../media/api";
 import { useProfile } from "../profile/api";
 import { ReportButton } from "../reports/ReportButton";
-import type { CommentResponseDto } from "../social/types";
+import type { CommentResponseDto, CreateCommentRequest } from "../social/types";
 import {
   addComment,
   commentKey,
+  commentContextKey,
+  useCommentContext,
   deleteComment,
   editComment,
   useComments,
 } from "./api";
 
-type DiscussionTarget = "POST" | "QUESTION" | "SESSION";
+type DiscussionTarget = CreateCommentRequest["target_type"];
 const TargetContext = createContext<DiscussionTarget>("POST");
 
 function CommentEditor({
@@ -78,6 +83,7 @@ function CommentEditor({
       setMedia("");
       await Promise.all([
         client.invalidateQueries({ queryKey: commentKey(postId, targetType) }),
+        client.invalidateQueries({ queryKey: commentContextKey }),
         client.invalidateQueries({ queryKey: ["posts"] }),
         client.invalidateQueries({ queryKey: ["video-posts"] }),
       ]);
@@ -200,6 +206,13 @@ function CommentEditor({
   );
 }
 
+const FocusComment = createContext<number | undefined>(undefined);
+
+function containsComment(comment: CommentResponseDto, focus?: number): boolean {
+  return focus !== undefined && (comment.comment_id === focus ||
+    !!comment.replies?.some(reply => containsComment(reply, focus)));
+}
+
 function CommentThread({
   comment,
   postId,
@@ -214,13 +227,25 @@ function CommentThread({
   const client = useQueryClient();
   const [editing, setEditing] = useState(false);
   const [replying, setReplying] = useState(false);
-  const [showReplies, setShowReplies] = useState(false);
+  const focus = useContext(FocusComment);
+  const focused = focus !== undefined && focus === comment.comment_id;
+  const itemRef = useRef<HTMLDivElement>(null);
+  const preview = comment.replies ?? [];
+  const [showReplies, setShowReplies] = useState(
+    () => preview.some(reply => containsComment(reply, focus)),
+  );
+  const [loadReplies, setLoadReplies] = useState(false);
+  const hasMoreReplies = comment.has_more_replies ??
+    (comment.reply_count === undefined || comment.reply_count > preview.length);
+  useEffect(() => {
+    if (focused) itemRef.current?.focus();
+  }, [focused]);
   const [confirm, setConfirm] = useState(false);
   const replies = useComments(
     postId,
     comment.comment_id,
     "oldest",
-    showReplies && validId(comment.comment_id),
+    showReplies && loadReplies && validId(comment.comment_id),
     targetType,
   );
   const owner =
@@ -232,42 +257,52 @@ function CommentThread({
       setConfirm(false);
       await Promise.all([
         client.invalidateQueries({ queryKey: commentKey(postId, targetType) }),
+        client.invalidateQueries({ queryKey: commentContextKey }),
         client.invalidateQueries({ queryKey: ["posts"] }),
         client.invalidateQueries({ queryKey: ["video-posts"] }),
       ]);
     },
   });
 
+  const authorId = comment.author?.role === "SYSTEM" ? undefined : comment.author?.user_id;
+  const authorName = comment.author?.full_name || (comment.author?.role === "SYSTEM" ? "Hệ thống" : "Thành viên");
+  const visibleReplies = new Map<number | string, CommentResponseDto>();
+  const fetched = replies.data?.pages.flatMap(page => page.items ?? []);
+  const usePreview = !fetched || (replies.hasNextPage && !!focus);
+  [...(usePreview ? preview : []), ...(fetched ?? [])].forEach((reply, index) => {
+    if (reply.comment_id !== comment.comment_id) {
+      const key = reply.comment_id ?? `row-${index}`;
+      const previous = visibleReplies.get(key);
+      visibleReplies.set(key, previous?.replies?.length && !reply.replies?.length
+        ? { ...reply, replies: previous.replies }
+        : reply);
+    }
+  });
   return (
-    <div className={`x-comment-item ${depth > 0 ? "x-comment-reply" : ""}`}>
+    <div ref={itemRef} tabIndex={focused ? -1 : undefined} aria-current={focused ? "location" : undefined} className={`x-comment-item ${depth > 0 ? "x-comment-reply" : ""}`}>
       <div className="x-comment-avatar-col">
         <Avatar
-          name={comment.author?.full_name}
+          name={authorName}
           url={comment.author?.avatar_url}
+          frame={comment.author?.frame_url}
         />
         {showReplies && <span className="x-thread-line" aria-hidden="true" />}
       </div>
       <div className="x-comment-body">
         <div className="x-comment-meta">
-          <UserHoverCard
-            userId={comment.author?.user_id}
-            name={comment.author?.full_name}
-            avatarUrl={comment.author?.avatar_url}
-          >
-            <Link
-              to={
-                validId(comment.author?.user_id)
-                  ? `/users/${comment.author.user_id}`
-                  : "#"
-              }
-            >
-              {comment.author?.full_name || "Thành viên"}
-            </Link>
-          </UserHoverCard>
+          {validId(authorId) ? (
+            <UserHoverCard userId={authorId} name={authorName} avatarUrl={comment.author?.avatar_url}>
+              <Link to={`/users/${authorId}`}>{authorName}</Link>
+            </UserHoverCard>
+          ) : <strong>{authorName}</strong>}
           <span>·</span>
-          <time dateTime={comment.created_at}>
-            {formatTime(comment.created_at)}
-          </time>
+          {validId(comment.comment_id) ? (
+            <Link to={`/comments/${comment.comment_id}`}
+              state={{ backTo: targetType === "POST" ? `/posts/${postId}` : undefined }}
+              aria-label="Mở bình luận">
+              <time dateTime={comment.created_at}>{formatTime(comment.created_at)}</time>
+            </Link>
+          ) : <time dateTime={comment.created_at}>{formatTime(comment.created_at)}</time>}
         </div>
 
         <p className="x-comment-text">
@@ -333,16 +368,21 @@ function CommentThread({
             parentId={comment.comment_id}
             onDone={() => {
               setReplying(false);
+              setLoadReplies(true);
               setShowReplies(true);
             }}
             onCancel={() => setReplying(false)}
           />
         )}
-        {validId(comment.comment_id) && (
+        {validId(comment.comment_id) && (showReplies || preview.length > 0 || hasMoreReplies) && (
           <button
             type="button"
             className="x-reply-toggle"
-            onClick={() => setShowReplies(!showReplies)}
+            aria-expanded={showReplies}
+            onClick={() => {
+              if (!showReplies && !preview.length && hasMoreReplies) setLoadReplies(true);
+              setShowReplies(!showReplies);
+            }}
           >
             {showReplies
               ? "Ẩn phản hồi"
@@ -352,34 +392,23 @@ function CommentThread({
 
         {showReplies && (
           <div className="x-reply-list">
-            {replies.isPending ? (
-              <Loading label="Đang tải phản hồi…" />
-            ) : (
-              <>
-                {replies.data?.pages
-                  .flatMap((page) => page.items || [])
-                  .filter((item) => item.comment_id !== comment.comment_id)
-                  .map((reply, index) => (
-                    <CommentThread
-                      key={reply.comment_id || index}
-                      comment={reply}
-                      postId={postId}
-                      depth={depth + 1}
-                    />
-                  ))}
-                {replies.isError && (
-                  <QueryError
-                    error={replies.error}
-                    retry={() => void replies.refetch()}
-                  />
-                )}
-                <LoadMore
-                  hasNext={!!replies.hasNextPage}
-                  pending={replies.isFetchingNextPage}
-                  load={() => void replies.fetchNextPage()}
-                />
-              </>
+            {[...visibleReplies.values()].map((reply, index) => (
+              <CommentThread key={reply.comment_id ?? index} comment={reply} postId={postId} depth={depth + 1} />
+            ))}
+            {loadReplies && replies.isPending && <Loading label="Đang tải phản hồi…" />}
+            {loadReplies && replies.isError && (
+              <QueryError error={replies.error} retry={() => void (
+                replies.isFetchNextPageError ? replies.fetchNextPage() : replies.refetch()
+              )} />
             )}
+            <LoadMore
+              hasNext={loadReplies ? !!replies.hasNextPage : hasMoreReplies}
+              pending={replies.isFetching}
+              load={() => {
+                if (loadReplies) void replies.fetchNextPage();
+                else setLoadReplies(true);
+              }}
+            />
           </div>
         )}
       </div>
@@ -467,5 +496,75 @@ function DiscussionContent({ postId }: { postId: number }) {
         </>
       )}
     </section>
+  );
+}
+
+function buildCommentContext(items: CommentResponseDto[], focus: number) {
+  const entries = new Map<number, CommentResponseDto>();
+  function collect(comment: CommentResponseDto, parent?: number) {
+    const id = comment.comment_id;
+    if (!validId(id)) return;
+    const { replies, ...data } = comment;
+    entries.set(id, { ...entries.get(id), ...data, parent_comment_id: data.parent_comment_id ?? parent });
+    replies?.forEach(reply => collect(reply, id));
+  }
+  items.forEach(item => collect(item));
+  const target = entries.get(focus);
+  if (!target) return;
+  const parentIds = new Set<number>();
+  let root = target;
+  while (validId(root.parent_comment_id) && !parentIds.has(root.parent_comment_id)) {
+    const parent = entries.get(root.parent_comment_id);
+    if (!parent) break;
+    parentIds.add(parent.comment_id!);
+    root = parent;
+  }
+  function branch(comment: CommentResponseDto, seen: ReadonlySet<number>): CommentResponseDto {
+    const id = comment.comment_id!;
+    const next = new Set(seen).add(id);
+    return {
+      ...comment,
+      replies: [...entries.values()]
+        .filter(reply => reply.parent_comment_id === id && !next.has(reply.comment_id!))
+        .map(reply => branch(reply, next)),
+    };
+  }
+  return { target, thread: branch(root, new Set()) };
+}
+
+export function CommentContextPage() {
+  const { commentId } = useParams();
+  const id = routeId(commentId);
+  const query = useCommentContext(id);
+  const backTo = useBackTarget("/notifications", [
+    "/notifications", /^\/notifications\/\d+$/, /^\/posts\/\d+$/,
+  ]);
+  const result = id && query.data ? buildCommentContext(query.data, id) : undefined;
+  const type = result?.target.target_type;
+  const targetId = result?.target.target_id;
+  const supported = type === "POST" || type === "QUESTION" || type === "SESSION" || type === "BADGE_AWARD";
+  return (
+    <div className="x-feed-page">
+      <StickyHeader title="Chuỗi bình luận" backTo={backTo} />
+      {!id ? <ErrorNotice message="Mã bình luận không hợp lệ." /> :
+        query.isPending ? <Loading label="Đang tải chuỗi bình luận…" /> :
+        query.error ? <QueryError error={query.error} retry={() => void query.refetch()} /> :
+        !result || !supported || !validId(targetId) ? (
+          <ErrorNotice message="Bình luận không còn hiển thị hoặc bạn không có quyền truy cập." />
+        ) : (
+          <section className="x-comments-section" aria-label="Chuỗi bình luận liên quan">
+            {(type === "POST" || type === "SESSION") && (
+              <Link className="x-activity-link" to={type === "POST" ? `/posts/${targetId}` : `/practice/${targetId}`}>
+                {type === "POST" ? "Xem bài viết" : "Xem bộ câu hỏi"}
+              </Link>
+            )}
+            <TargetContext.Provider value={type}>
+              <FocusComment.Provider value={id}>
+                <CommentThread key={id} comment={result.thread} postId={targetId} />
+              </FocusComment.Provider>
+            </TargetContext.Provider>
+          </section>
+        )}
+    </div>
   );
 }

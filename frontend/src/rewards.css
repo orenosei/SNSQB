@@ -177,3 +177,7 @@
 .chat-main-heading {
   flex-wrap: wrap;
 }
+
+.rewards-row[aria-current="location"] {
+  background: var(--x-accent-tint);
+}

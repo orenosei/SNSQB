@@ -46,6 +46,13 @@ export type ConfirmedQuestionDto = {
   points?: number;
 };
 
+export type CursorPaginationDto = {
+  before?: number;
+  after?: number;
+  has_prev?: boolean;
+  has_next?: boolean;
+};
+
 export type DuplicateMatchResponse = {
   question_id?: number;
   content?: string;
@@ -151,6 +158,12 @@ export type LeaderboardEntryDto = {
   is_current_user?: boolean;
 };
 
+export type LeaderboardResponse = {
+  entries?: Array<LeaderboardEntryDto>;
+  my_rank?: MyRankDto;
+  pagination?: CursorPaginationDto;
+};
+
 export type LeaderboardSearchResponse = {
   entries?: Array<LeaderboardEntryDto>;
   after?: string;
@@ -165,6 +178,16 @@ export type MyInteractionDto = {
   can_report?: boolean;
   report_description?: string;
   reported?: boolean;
+};
+
+export type MyRankDto = {
+  rank?: number;
+  total_points?: number;
+  top_percent?: number;
+  total_participants?: number;
+  full_name?: string;
+  avatar_url?: string;
+  frame_url?: string;
 };
 
 export type MySubmissionQuestionDto = {

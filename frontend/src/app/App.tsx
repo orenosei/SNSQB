@@ -13,11 +13,12 @@ import {
   PostEditorPage,
   MyPostsPage,
 } from "../features/posts/Pages";
+import { CommentContextPage } from "../features/posts/Comments";
 import { PeoplePage } from "../features/people/PeoplePage";
 import { UserPage } from "../features/people/UserPage";
 import { SearchPage } from "../features/search/SearchPage";
 import { ChatPage } from "../features/chat/ChatPage";
-import { NotificationsPage } from "../features/notifications/NotificationsPage";
+import { NotificationDetailPage, NotificationsPage } from "../features/notifications/NotificationsPage";
 import { NotificationSettingsPage } from "../features/notifications/SettingsPage";
 import { ChangePasswordPage } from "../features/auth/ChangePasswordPage";
 import { VideoPage } from "../features/feed/VideoPage";
@@ -130,6 +131,8 @@ export function App() {
           <Route path="/users/:userId" element={<UserPage />} />
           <Route path="/search" element={<SearchPage />} />
           <Route path="/chat" element={<ChatPage />} />
+          <Route path="/comments/:commentId" element={<CommentContextPage />} />
+          <Route path="/notifications/:notificationId" element={<NotificationDetailPage />} />
           <Route path="/notifications" element={<NotificationsPage />} />
           <Route path="/settings/notifications" element={<NotificationSettingsPage />} />
           <Route path="/settings/password" element={<ChangePasswordPage />} />

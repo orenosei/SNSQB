@@ -111,7 +111,7 @@ export interface UpdatePostResponseDto {
 export type CommentResponseDto = V2.CommentResponseDto;
 
 export interface CreateCommentRequest {
-  target_type: "POST" | "SESSION" | "QUESTION";
+  target_type: "POST" | "SESSION" | "QUESTION" | "BADGE_AWARD";
   target_id: number;
   content?: string;
   parent_comment_id?: number;

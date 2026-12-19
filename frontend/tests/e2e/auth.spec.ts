@@ -358,7 +358,7 @@ test("never loops on repeated 401 or refreshes on 403", async ({ page }) => {
   await page.getByLabel("Email", { exact: true }).fill(profile.email);
   await page.getByLabel("Mật khẩu", { exact: true }).fill("password");
   await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
-  await expect(page.getByRole("status")).toContainText("không còn hợp lệ");
+  await expect(page.getByRole("status").filter({ hasText: "không còn hợp lệ" })).toBeVisible();
   expect(refreshes).toBe(1);
   await page.route("**/users/me", (route) =>
     route.fulfill({ status: 403, json: { code: "ACCOUNT_NOT_ACTIVE" } }),

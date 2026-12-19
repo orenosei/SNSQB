@@ -40,6 +40,7 @@ function FeedItem({ item }: { item: ActivityFeedItemDto }) {
     return <PostCard post={post.data} />;
   }
 
+  const authorName = item.actor?.full_name || (item.actor?.role === "SYSTEM" ? "Hệ thống" : "Một thành viên");
   const labels = {
     LEADERBOARD_HONOR_PUBLISHED: "được vinh danh trên bảng xếp hạng",
     SESSION_RESOLVED_APPROVED: "có phiên đóng góp được duyệt",
@@ -51,14 +52,16 @@ function FeedItem({ item }: { item: ActivityFeedItemDto }) {
 
   return (
     <div className="x-activity-row">
-      <Avatar name={item.actor?.full_name} url={item.actor?.avatar_url} />
+      <Avatar name={authorName} url={item.actor?.avatar_url} />
       <div className="x-activity-content">
         <p>
-          <strong>{item.actor?.full_name || "Một thành viên"}</strong>{" "}
+          <strong>{authorName}</strong>{" "}
           {item.action_type ? labels[item.action_type] : "có hoạt động mới"}.
         </p>
         <time className="x-post-meta">{formatTime(item.created_at)}</time>
-        {validId(item.target_id) && item.target_type === "SESSION" ? (
+        {item.action_type === "LEADERBOARD_HONOR_PUBLISHED" ? (
+          <Link className="x-activity-link" to="/rewards?tab=leaderboard">Xem bảng xếp hạng →</Link>
+        ) : validId(item.target_id) && item.target_type === "SESSION" ? (
           <Link className="x-activity-link" to={`/practice/${item.target_id}`}>
             Khám phá bộ câu hỏi →
           </Link>

@@ -23,6 +23,7 @@ export function PostDetailPage() {
     "/me",
     "/my-posts",
     "/notifications",
+    /^\/notifications\/\d+$/,
     "/search",
     "/videos",
     /^\/users\/\d+$/,

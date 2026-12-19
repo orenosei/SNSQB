@@ -120,7 +120,7 @@ test("handles missing optional fields without inventing statistics", async ({
     page.getByRole("heading", { name: "Thành viên mới" }),
   ).toBeVisible();
   await expect(page.getByText("Chưa cập nhật", { exact: true })).toHaveCount(8);
-  await expect(page.locator(".stat-grid strong").first()).toHaveText("—");
+  await expect(page.getByRole("region", { name: "Hồ sơ cá nhân" }).locator(".x-profile-counts strong").first()).toHaveText("—");
 });
 
 test("responsive pages have no horizontal overflow and mobile menu closes with Escape", async ({
@@ -167,8 +167,8 @@ test("responsive pages have no horizontal overflow and mobile menu closes with E
       .boundingBox();
     expect(name!.height).toBeLessThan(85);
     if (width <= 480) {
-      const hero = await page.locator(".profile-hero").boundingBox();
-      const stats = await page.locator(".stats-card").boundingBox();
+      const hero = await page.getByRole("region", { name: "Hồ sơ cá nhân" }).boundingBox();
+      const stats = await page.locator(".x-profile-section").filter({ has: page.getByRole("heading", { name: "Dấu ấn & Cài đặt nhanh" }) }).boundingBox();
       expect(Math.abs(hero!.width - stats!.width)).toBeLessThan(2);
     }
   }

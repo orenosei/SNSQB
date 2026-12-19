@@ -708,3 +708,9 @@
   font-size: 14px;
   color: var(--x-text-muted);
 }
+
+.x-comment-item[aria-current="location"] {
+  background: var(--x-accent-tint);
+  outline: 2px solid var(--x-accent);
+  outline-offset: -2px;
+}

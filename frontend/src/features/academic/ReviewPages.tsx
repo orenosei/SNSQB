@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useParams } from "react-router";
+import { Link, useParams, useSearchParams } from "react-router";
 import { Check, ClipboardCheck, Pencil, X } from "lucide-react";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { ErrorNotice, Loading } from "../../components/Feedback";
@@ -25,7 +25,7 @@ import {
   requireResult,
 } from "./api";
 import { AcademicPage, QuestionContent, QuestionRejectionReason, StatusBadge } from "./components";
-import { ErrorReportQueue } from "./ErrorReportReview";
+import { ErrorReportQueue, ErrorReportReview } from "./ErrorReportReview";
 import { DuplicateMatches, RefineQuestion } from "./QuestionActions";
 import {
   emptyQuestion,
@@ -39,12 +39,15 @@ import type {
 } from "./types";
 
 export function ReviewListPage() {
+  const [params] = useSearchParams();
+  const reportQuestion = routeId(params.get("reportQuestion") ?? undefined);
   const [courseClass, setCourseClass] = useState("");
   const classes = useMyClasses();
   const query = usePendingReviews(routeId(courseClass));
   const sessions = query.data?.pages.flatMap((page) => page.items || []) || [];
   return (
     <AcademicPage>
+      {reportQuestion && <ErrorReportReview key={reportQuestion} questionId={reportQuestion} initiallyOpen />}
       <ErrorReportQueue />
       <div className="academic-filters">
         <label className="academic-select">

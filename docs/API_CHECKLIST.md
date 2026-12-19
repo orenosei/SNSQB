@@ -12,7 +12,7 @@ Tại thời điểm kết thúc Phase 1, 14 operation chưa có transport. UI �
 
 | Method + path | operationId | Tích hợp tĩnh | File có cùng mẫu URL hoặc xây URL động (có thể dùng chung nhiều method) |
 | --- | --- | --- | --- |
-| `GET /activity-feeds` | getActivityFeeds | Có transport · xem delta | features/feed/api.ts |
+| `GET /activity-feeds` | getActivityFeeds | Đã mở rộng Phase 3 | features/feed/api.ts |
 | `GET /activity-feeds/new-count` | getNewFeedCount | Có transport | features/feed/api.ts |
 | `GET /admin/badges` | getAllBadges | Ngoài phạm vi · Admin | — |
 | `POST /admin/badges` | createBadge | Ngoài phạm vi · Admin | — |
@@ -58,11 +58,11 @@ Tại thời điểm kết thúc Phase 1, 14 operation chưa có transport. UI �
 | `GET /blocks` | getBlockedUsers | Có transport | features/people/api.ts |
 | `DELETE /blocks/{targetUserId}` | unblockUser | Có transport | features/people/api.ts |
 | `POST /blocks/{targetUserId}` | blockUser | Có transport | features/people/api.ts |
-| `GET /comments` | getComments | Có transport · xem delta | features/posts/api.ts |
+| `GET /comments` | getComments | Đã mở rộng Phase 3 | features/posts/api.ts |
 | `POST /comments` | createComment | Có transport · xem delta | features/posts/api.ts |
 | `DELETE /comments/{commentId}` | deleteComment | Có transport | features/posts/api.ts |
 | `PUT /comments/{commentId}` | updateComment | Có transport · xem delta | features/posts/api.ts |
-| `GET /comments/{commentId}/context` | context | Chưa nối · v2 | — |
+| `GET /comments/{commentId}/context` | context | Đã nối Phase 3 | features/posts/api.ts<br>features/posts/Comments.tsx |
 | `GET /conversations` | getConversations | Có transport | features/chat/api.ts |
 | `POST /conversations/direct` | createDirectConversation | Có transport | features/chat/api.ts |
 | `POST /conversations/group` | createGroupConversation | Có transport | features/chat/GroupEditor.tsx |
@@ -112,8 +112,8 @@ Tại thời điểm kết thúc Phase 1, 14 operation chưa có transport. UI �
 | `GET /games/error-reports/mine` | mine | Đã nối Phase 2 | features/academic/api.ts<br>features/academic/ErrorReportReview.tsx<br>features/rewards/RewardsPages.tsx |
 | `GET /games/error-reports/{questionId}` | detail | Đã nối Phase 1 | features/academic/api.ts<br>features/academic/ErrorReportReview.tsx |
 | `POST /games/error-reports/{questionId}/review` | review | Đã nối Phase 1 | features/academic/api.ts<br>features/academic/ErrorReportReview.tsx |
-| `GET /games/leaderboard` | getLeaderboard | Có transport · xem delta | features/rewards/RewardsPages.tsx |
-| `GET /games/leaderboard/search` | searchLeaderboard | Chưa nối · v2 | — |
+| `GET /games/leaderboard` | getLeaderboard | Đã mở rộng Phase 3 | features/rewards/RewardsPages.tsx |
+| `GET /games/leaderboard/search` | searchLeaderboard | Đã nối Phase 3 | features/rewards/RewardsPages.tsx |
 | `GET /games/my-predictions` | getMyPredictions | Có transport | features/rewards/MoreGames.tsx<br>features/rewards/RewardsPages.tsx |
 | `GET /games/prediction/active-session` | getActiveGame6Session | Có transport | features/rewards/MoreGames.tsx |
 | `POST /games/prediction/approved-questions` | predictGame2 | Có transport | features/rewards/MoreGames.tsx |
@@ -155,9 +155,9 @@ Tại thời điểm kết thúc Phase 1, 14 operation chưa có transport. UI �
 | `POST /medias/upload` | uploadMedia | Có transport | features/media/api.ts |
 | `POST /medias/verify` | verifyMedias | Chưa nối | — |
 | `DELETE /messages/{id}` | deleteMessage | Có transport | features/chat/api.ts |
-| `GET /notifications` | getNotifications | Có transport · xem delta | features/notifications/NotificationsPage.tsx<br>features/notifications/api.ts<br>features/posts/Pages.tsx |
+| `GET /notifications` | getNotifications | Đã mở rộng Phase 3 | features/notifications/NotificationsPage.tsx<br>features/notifications/api.ts<br>features/posts/Pages.tsx |
 | `POST /notifications/read-all` | markAllAsRead | Có transport | features/notifications/api.ts |
-| `GET /notifications/{id}` | getDetail | Chưa nối · v2 | — |
+| `GET /notifications/{id}` | getDetail | Đã nối Phase 3 | features/notifications/api.ts<br>features/notifications/NotificationsPage.tsx |
 | `POST /notifications/{id}/read` | markAsRead | Có transport | features/notifications/api.ts |
 | `POST /posts` | createPost | Có transport · xem delta | features/posts/api.ts |
 | `GET /posts/me` | getMyPosts | Có transport · xem delta | features/posts/api.ts |
@@ -188,8 +188,8 @@ Tại thời điểm kết thúc Phase 1, 14 operation chưa có transport. UI �
 | `GET /sessions/practice-catalog` | getPracticeCatalog | Có transport | features/academic/PracticeCatalogPage.tsx |
 | `POST /sessions/propose` | proposeSession | Có transport | features/academic/api.ts |
 | `GET /sessions/{sessionId}/questions` | getSessionQuestions | Có transport · xem delta | features/academic/api.ts |
-| `GET /settings/push` | getPushSettings | Có transport · xem delta | features/notifications/SettingsPage.tsx |
-| `PUT /settings/push` | updatePushSettings | Có transport · xem delta | features/notifications/SettingsPage.tsx |
+| `GET /settings/push` | getPushSettings | Đã mở rộng Phase 3 | features/notifications/SettingsPage.tsx |
+| `PUT /settings/push` | updatePushSettings | Đã mở rộng Phase 3 | features/notifications/SettingsPage.tsx |
 | `GET /subjects` | getAllSubjects | Có transport | features/academic/api.ts |
 | `GET /subjects/{subjectId}/topics` | list_1 | Có transport | features/academic/PracticeCatalogPage.tsx<br>features/academic/ReviewPages.tsx |
 | `DELETE /users/me` | requestAccountDeletion | Có transport | features/account/AccountDeletionPage.tsx<br>features/profile/api.ts |
@@ -229,6 +229,24 @@ Tại thời điểm kết thúc Phase 1, 14 operation chưa có transport. UI �
 Tính theo method + path, không nhân theo số tài khoản hay biến thể filter. 11 operation ngoài hai prefix Admin chưa có transport, gồm 3 native, 3 social/rewards của phase tiếp theo, 2 tra cứu lớp/giảng viên, 2 media presign/verify và 1 AI streaming. Hai API tra cứu lớp/giảng viên trả 200 khi gọi trực tiếp. UI quản lý lớp vẫn dùng lớp đã được giao, vì danh sách học kỳ và dropdown chỉ định giảng viên không phục vụ quyền chỉ định lớp của role LECTURER. GET trạng thái upload bài giảng được backend xác minh nhưng frontend tiếp tục dùng PUT idempotent để nhận tiến độ khi bắt đầu hoặc tiếp tục.
 
 [Ma trận kiểm thử và danh sách file Phase 2](#báo-cáo-phase-2).
+
+## Phase 3 · Social, Notifications & Rewards
+
+| Chỉ số | Phase 2 | Phase 3 |
+|---|---:|---:|
+| Transport trên 163 operation ngoài hai prefix Admin | 152 (93,3%) | 155 (95,1%) |
+| Call site UI hoặc tác vụ nền trên cùng mẫu số | 151 (92,6%) | 154 (94,5%) |
+| UI cho operation mới của phase | 0/3 | 3/3: chi tiết thông báo, chuỗi bình luận, tìm thành viên trong bảng xếp hạng |
+| Backend thật trong đợt Phase 3 | — | 23 operation đã gọi có xác thực. 22 PASS, 1 FAIL. Ngoài ra chạy các ca thiếu JWT riêng trong suite. |
+
+| Operation chưa nối | Lý do |
+|---|---|
+| `POST /auth/native/login`, `POST /auth/native/refresh`, `POST /auth/native/logout` | Dành cho native. Web tiếp tục dùng contract web. |
+| `GET /lecturer/course-classes`, `GET /lecturer/course-classes/lecturers` | UI giảng viên dùng lớp được giao. Tra cứu toàn học kỳ và chọn giảng viên chưa có luồng nghiệp vụ web được duyệt. |
+| `POST /medias/presign`, `POST /medias/verify` | Luồng hiện tại dùng upload thường hoặc multipart bài giảng. |
+| `POST /questions/{questionId}/ai-refine/stream` | Giao diện hiện dùng refine đồng bộ. |
+
+`GET /lecturer/medias/lecture-uploads/{id}` có transport và đã được kiểm thử backend thật trong Phase 2. UI dùng kết quả từ PUT idempotent nên GET vẫn chưa có call site. [Kết quả Phase 3](#báo-cáo-phase-3).
 
 ## Lịch sử tháng 10/2026
 
@@ -592,3 +610,54 @@ Các ca Playwright dùng API mock được chạy trong Chromium với cấu hì
 | Lịch sử cá nhân và quyền ghi chú | `frontend/src/features/rewards/RewardsPages.tsx`, `frontend/src/features/posts/PostCard.tsx`, `frontend/src/features/social/types.ts` |
 | Playwright | `frontend/tests/e2e/{academic-phase2.spec.ts,academic.spec.ts,auth.spec.ts,error-reports.spec.ts,fixtures.ts,publishing.spec.ts}` |
 | Báo cáo | `docs/API_CHECKLIST.md` |
+
+## Báo cáo Phase 3
+
+- Danh sách thông báo nhận đủ kiểu và metadata v2. Thông báo có đích rõ ràng mở trực tiếp bài viết, chuỗi bình luận, hồ sơ, huy hiệu, bảng xếp hạng hoặc phiếu báo lỗi của giảng viên. Màn chi tiết gọi `GET /notifications/{id}`. Khi endpoint trả 404 cho ID còn có trong danh sách, dùng bản tóm tắt và đích đã biết từ danh sách. Đích mất hoặc bị chặn có phản hồi và đường quay lại. Luồng đánh dấu từng mục và tất cả cập nhật lại danh sách và số chưa đọc.
+- URL bình luận mở ngữ cảnh do server trả về, ghép theo `parent_comment_id` và đặt focus vào bình luận đích. Cây ưu tiên phản hồi đã có, dùng `has_more_replies` để gọi thêm và bỏ ID trùng. Cây và ngữ cảnh được tải lại khi gửi, sửa hoặc xóa.
+- Cài đặt push có bốn công tắc xã hội, tách DTO đọc/ghi và giữ `social_trial` ngoài payload cập nhật. Phần thiết bị trình duyệt hiển thị khi quyền thông báo bị chặn.
+- Bảng tin nhận `AuthorDto.role` và sự kiện vinh danh. Tác giả SYSTEM có danh tính hiển thị và avatar thay vì liên kết hồ sơ giả. Quyền sửa và xóa vẫn theo danh tính chủ tài nguyên, quyền ghi chú vẫn theo cờ do backend trả.
+- Xếp hạng tìm trong phạm vi môn hoặc học kỳ, dùng cursor chuỗi cho tìm kiếm. Định vị giữ phạm vi trong URL, gửi `anchor_user_id` cho trang đầu và dùng cursor số `before`/`after` ở các trang kế tiếp.
+
+### Backend thật · snsqb.duckdns.org
+
+| Chức năng | Kết quả | Phạm vi |
+|---|---|---|
+| Đăng nhập, hồ sơ, đăng xuất | PASS | 5/5 tài khoản giảng viên. |
+| Bảng tin, danh sách thông báo và GET push | PASS | 5/5 đọc được. |
+| Thông báo khi bình luận, trả lời hoặc kết bạn | PASS | Kiểm trên hai cặp giảng viên test. Thông báo phản ánh tương tác của fixture. Đánh dấu hai thông báo bình luận do test tạo trả HTTP 200. |
+| GET chi tiết thông báo | FAIL | ID có trong danh sách vẫn trả 404/1012, gồm thông báo phát sinh từ bình luận, phản hồi, gửi và chấp nhận kết bạn. Chưa có mẫu tổng kết/kiểm duyệt để xác nhận phạm vi được endpoint hỗ trợ. Cần backend xác nhận kiểu nào được lấy chi tiết. |
+| Bài viết, bình luận, ngữ cảnh | PASS | Tạo bài riêng, hai tài khoản bình luận và trả lời. GET context trả được chuỗi phẳng hai cấp. Xóa hai bình luận rồi xóa bài của fixture đều 200. |
+| Kết bạn và theo dõi | PASS | Hai tài khoản chưa có quan hệ gửi/chấp nhận lời mời. Đã hủy kết bạn và bỏ theo dõi chỉ với quan hệ do test tạo. Đọc lại xác nhận hai chiều trở về trạng thái trước khi chạy. |
+| Xếp hạng | PASS | 5/5 đọc bảng học kỳ, tìm từ khóa và gọi định vị bằng ID lấy từ hạng thật. Cursor chuỗi xen ký tự đặc biệt và phân trang hai hướng kiểm bằng mock. |
+| Cảm xúc và cosmetics | PASS / BLOCKED | Thả rồi gỡ LIKE trên bài riêng tư test trả số đếm 1 rồi 0, sau đó đã xóa bài. Đọc shop và kho đạt. Mua và trang bị thật cần kho và số dư fixture. |
+| PUT push, đánh dấu tất cả, FCM thật | BLOCKED | Các thao tác cập nhật sẽ tác động cài đặt hoặc thông báo có sẵn. Đăng ký push còn cần môi trường Firebase Web và trình duyệt test riêng. |
+
+Thông báo do hành vi fixture tạo ra có thể còn trong lịch sử vì Swagger không có endpoint xóa thông báo theo ID. Backend thật chỉ dùng năm tài khoản giảng viên đã cấp qua runtime secret và host đã xác minh.
+
+### Mock, build và hồi quy
+
+| Kiểm tra | Kết quả |
+|---|---|
+| Lint, typecheck, build, inventory và DTO | PASS. Inventory khớp 191 operation và bộ tạo DTO khớp 47 type. |
+| Baseline `9a4b569` | 18 ca social/rewards chọn theo lỗi cũ có 2 PASS, 16 FAIL. Sáu ca điều hướng tái hiện FAIL. Hai ca kết bạn được đối chứng lại với origin của browser context thứ hai trỏ đúng baseline và vẫn FAIL ở locator cũ. Baseline và Phase 3 dùng cùng Chromium, cấu hình viewport và font từ cùng node_modules. Vite baseline có cache riêng và quyền đọc đúng thư mục font. |
+| Vòng đầy đủ trước khi sửa hết locator | 273 PASS, 14 FAIL, 83 SKIP. Các ca skip dùng điều kiện có sẵn của bộ test backend hoặc STOMP. |
+| Sửa hồi quy | Giữ kiểm tra payload và kết quả nghiệp vụ. Ca chat nhóm đọc nhãn vai trò từ phần tử đang render. Ca cosmetics vào shop qua đúng menu theo viewport. Các ca social đọc thẻ người dùng, tab quan hệ và composer theo ngữ nghĩa mới. Ca kết bạn dùng cùng origin cho hai context và xác nhận trở lại hồ sơ đích sau đăng nhập. |
+| Vòng đầy đủ cuối | 282 PASS, 7 FAIL, 83 SKIP. 12/12 ca mới đạt trên Chromium desktop và Pixel 7. Sáu lỗi điều hướng tái hiện trên baseline. Ca kết bạn desktop chạy trước chỉnh sửa cuối của test re-login và đã đạt khi kiểm tra lặp lại bằng test mới. |
+| Kiểm tra lặp lại sau sửa cuối | 8/8 PASS cho kết bạn hai tài khoản và đánh dấu đã đọc. Chạy hai lần trên mỗi viewport. |
+
+### Cần xác minh trong Phase 4
+
+- Backend xác nhận phạm vi của API chi tiết thông báo và mã lỗi nếu ID vẫn còn trong danh sách. Các thông báo tổng kết, trừ điểm và kiểm duyệt chưa có fixture backend để đọc chi tiết.
+- Kiểm thử đăng ký FCM, thay đổi push, đánh dấu tất cả đã đọc và giao dịch cosmetics cần thiết bị hoặc tài khoản fixture có cấu hình và dữ liệu riêng. Suite mock đã kiểm các hành vi ghi của UI.
+- Sáu ca điều hướng dưới hai viewport tái hiện trên `9a4b569`. Test cũ tìm sidebar `nav-item` và các liên kết tìm kiếm, tin nhắn, thông báo trong header. App hiện dùng desktop rail và mobile dock. Cần thống nhất thứ tự và vị trí điều hướng dự kiến trước khi đổi kỳ vọng hoặc bố cục.
+- Khi notification chỉ có ID câu hỏi và thiếu URL, chi tiết giữ nội dung tóm tắt. Luồng giảng viên có thể mở phiếu theo ID cho `QUESTION_ERROR_REPORTED`. Các thông báo câu hỏi khác cần URL hợp lệ từ server để đi thẳng đến trang đã có.
+
+### File thay đổi
+
+| Nhóm | File |
+|---|---|
+| App, route và contract | `frontend/src/app/App.tsx`, `frontend/src/lib/{api.ts,notificationTarget.ts,contracts/v2.ts}`, `docs/analysis/generate-v2-types.py`, `docs/API_CHECKLIST.md` |
+| Thông báo, bình luận và giảng viên | `frontend/src/features/notifications/{api.ts,NotificationsPage.tsx,SettingsPage.tsx,WebPushSettings.tsx}`, `frontend/src/features/posts/{api.ts,Comments.tsx,Pages.tsx,PostCard.tsx}`, `frontend/src/features/academic/ReviewPages.tsx` |
+| Bảng tin, xếp hạng và định dạng | `frontend/src/features/feed/FeedPage.tsx`, `frontend/src/features/rewards/RewardsPages.tsx`, `frontend/src/features/social/types.ts`, `frontend/src/{rewards.css,styles/feed.css}` |
+| Playwright | `frontend/tests/e2e/{social-phase3,auth,confirmed-features,extended-features,improvements,phase4,profile,social}.spec.ts` |

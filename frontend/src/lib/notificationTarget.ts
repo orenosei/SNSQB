@@ -1,3 +1,4 @@
+import type { NotificationDto } from "./contracts/v2";
 import { validId } from "./cursor";
 
 /** Only destinations implemented by this frontend may be followed from API data. */
@@ -13,7 +14,7 @@ export function supportedDestination(value?: string): string | undefined {
     const url = new URL(value, "https://snsqb.invalid");
     if (url.origin !== "https://snsqb.invalid") return;
     if (
-      /^\/(?:$|me$|friends$|my-posts$|search$|question-bank$|practice-catalog$|videos$|chat$|notifications$|rewards$|badges(?:\/[1-9]\d*)?$|cosmetics$|settings\/(?:profile|password|notifications|devices|account-deletion)$|posts\/(?:new|[1-9]\d*(?:\/edit)?)$|users\/[1-9]\d*(?:\/badges)?$|submissions(?:\/(?:new|[1-9]\d*(?:\/edit)?))?$|practice\/[1-9]\d*$|lecturer\/(?:reviews|exams|topics|course-classes)(?:\/(?:new|[1-9]\d*))?$)/.test(
+      /^\/(?:$|me$|friends$|my-posts$|search$|question-bank$|practice-catalog$|videos$|chat$|notifications(?:\/[1-9]\d*)?$|comments\/[1-9]\d*$|rewards$|badges(?:\/[1-9]\d*)?$|cosmetics$|settings\/(?:profile|password|notifications|devices|account-deletion)$|posts\/(?:new|[1-9]\d*(?:\/edit)?)$|users\/[1-9]\d*(?:\/badges)?$|submissions(?:\/(?:new|[1-9]\d*(?:\/edit)?))?$|practice\/[1-9]\d*$|lecturer\/(?:reviews|exams|topics|course-classes)(?:\/(?:new|[1-9]\d*))?$)/.test(
         url.pathname,
       )
     )
@@ -23,12 +24,19 @@ export function supportedDestination(value?: string): string | undefined {
   }
 }
 
-export function notificationDestination(target?: {
-  type?: string;
-  target_id?: number;
-  url?: string;
-}) {
-  if (!target) return;
+export function notificationDestination(item: NotificationDto, canReview = false) {
+  if (item.metadata?.withdrawn) return;
+  if ((item.type === "NEW_COMMENT" || item.type === "COMMENT_REPLY") &&
+      validId(item.metadata?.source))
+    return `/comments/${item.metadata.source}`;
+  const target = item.target;
+  if (!target) {
+    if (item.type === "FRIEND_REQUEST") return "/friends";
+    if (item.type === "FRIEND_ACCEPTED" && validId(item.actor?.user_id))
+      return `/users/${item.actor.user_id}`;
+    if (item.type === "LEADERBOARD_HONOR") return "/rewards?tab=leaderboard";
+    return;
+  }
   const explicit = supportedDestination(target.url);
   if (explicit) return explicit;
   if (!validId(target.target_id)) return;
@@ -41,7 +49,12 @@ export function notificationDestination(target?: {
       return `/practice/${target.target_id}`;
     case "CONVERSATION":
       return `/chat?id=${target.target_id}`;
-    // QUESTION has no standalone GET; BADGE has no approved destination yet.
+    case "BADGE":
+      return `/badges/${target.target_id}`;
+    case "QUESTION":
+      if (item.type === "QUESTION_ERROR_REPORTED" && canReview)
+        return `/lecturer/reviews?reportQuestion=${target.target_id}`;
+      return;
     default:
       return;
   }

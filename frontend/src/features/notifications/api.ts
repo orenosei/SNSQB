@@ -13,6 +13,10 @@ export async function getNotifications(after?: number) {
     }),
   );
 }
+export async function getNotification(id: number, signal?: AbortSignal) {
+  return unwrap(await api.get<ApiEnvelope<Notification>>(`/notifications/${id}`, { signal }));
+}
+
 export async function markNotificationRead(id: number) {
   return unwrap(
     await api.post<

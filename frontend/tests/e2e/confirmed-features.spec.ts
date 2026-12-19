@@ -212,7 +212,12 @@ test("buys, equips and removes a cosmetic using server state", async ({
   });
   await signIn(page);
   await openNavigation(page);
-  await page.getByRole("link", { name: "Vật phẩm trang trí" }).click();
+  const mobileShop = page.getByRole("link", { name: "Vật phẩm trang trí" });
+  if (await mobileShop.isVisible()) await mobileShop.click();
+  else {
+    await page.getByRole("button", { name: "Thêm tùy chọn" }).click();
+    await page.getByRole("menuitem", { name: "Cửa hàng trang bị" }).click();
+  }
   await page.getByRole("button", { name: "Mua · 30 xu" }).click();
   await page.getByRole("button", { name: "Xác nhận mua" }).click();
   await expect(page.getByRole("button", { name: "Đã sở hữu" })).toBeDisabled();

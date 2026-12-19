@@ -1,11 +1,13 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
+  useInfiniteQuery,
   useMutation,
   useQuery,
   useQueryClient,
   type UseInfiniteQueryResult,
 } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router";
+import { SearchForm } from "../../components/SearchForm";
 import { Avatar } from "../../components/Avatar";
 import { Loading, ErrorNotice } from "../../components/Feedback";
 import {
@@ -16,9 +18,9 @@ import {
 import { SelectMenu } from "../../components/ui/SelectMenu";
 import { StickyHeader } from "../../components/ui/StickyHeader";
 import { TabBar } from "../../components/ui/TabBar";
-import type { Game1PredictionRequest } from "../../lib/contracts/v2";
+import type { Game1PredictionRequest, LeaderboardEntryDto, LeaderboardResponse, LeaderboardSearchResponse } from "../../lib/contracts/v2";
 import { api, ApiError, type ApiEnvelope, errorMessage, unwrap } from "../../lib/api";
-import { formatTime, routeId, validId } from "../../lib/cursor";
+import { formatTime, nextCursor, routeId, validId } from "../../lib/cursor";
 import { useSubjects } from "../academic/api";
 import { MyErrorReports } from "../academic/ErrorReportReview";
 import { MoreGames } from "./MoreGames";
@@ -54,15 +56,7 @@ type Prediction = {
   created_at?: string;
   is_correct?: boolean;
 };
-type RankingEntry = {
-  rank?: number;
-  user_id: number;
-  full_name?: string;
-  avatar_url?: string;
-  frame_url?: string;
-  total_points?: number;
-  is_current_user?: boolean;
-};
+
 
 const gameNames: Record<string, string> = {
   GAME_1_PARTICIPANTS: "Số người nộp câu hỏi",
@@ -194,77 +188,133 @@ function CheckInPanel() {
 }
 
 function Leaderboard() {
-  const [subject, setSubject] = useState("");
+  const [params, setParams] = useSearchParams();
+  const subjectId = routeId(params.get("subject") ?? undefined);
+  const anchor = routeId(params.get("anchor") ?? undefined);
   const subjects = useSubjects();
-  const subjectId = routeId(subject);
-  const query = useRewardsPages<{
-    entries?: RankingEntry[];
-    my_rank?: { rank?: number; total_points?: number };
-    pagination?: CursorPaginationDto;
-  }>(
-    "/games/leaderboard",
-    subjectId
-      ? { period: "SUBJECT", subject_id: subjectId }
-      : { period: "SEMESTER" },
-  );
-  const entries = query.data?.pages.flatMap((page) => page.entries || []) || [];
-  const rank = query.data?.pages[0]?.my_rank;
+  const [draft, setDraft] = useState("");
+  const [keyword, setKeyword] = useState("");
+  const filters = subjectId ? { period: "SUBJECT", subject_id: subjectId } : { period: "SEMESTER" };
+  const query = useInfiniteQuery({
+    queryKey: ["rewards", "leaderboard", filters, anchor],
+    initialPageParam: {} as { after?: number; before?: number },
+    queryFn: ({ pageParam, signal }) => readRewards<LeaderboardResponse>(
+      "/games/leaderboard", signal,
+      { ...filters, ...pageParam, limit: 20,
+        anchor_user_id: pageParam.after === undefined && pageParam.before === undefined ? anchor : undefined },
+    ),
+    getNextPageParam: (last, _pages, pageParam) => {
+      const after = nextCursor(last, pageParam.after);
+      return after === undefined ? undefined : { after };
+    },
+    getPreviousPageParam: (first, _pages, pageParam) => {
+      const before = first.pagination?.before;
+      return first.pagination?.has_prev && Number.isSafeInteger(before) && before !== pageParam.before ?
+        { before } : undefined;
+    },
+  });
+  const search = useInfiniteQuery({
+    queryKey: ["rewards", "leaderboard-search", filters, keyword],
+    enabled: !!keyword,
+    initialPageParam: undefined as string | undefined,
+    queryFn: ({ pageParam, signal }) => readRewards<LeaderboardSearchResponse>(
+      "/games/leaderboard/search", signal, { ...filters, q: keyword, after: pageParam },
+    ),
+    getNextPageParam: (last, _pages, _cursor, cursors) =>
+      last.after && !cursors.includes(last.after) ? last.after : undefined,
+  });
+  const entries = rankingEntries(query.data?.pages);
+  const matches = rankingEntries(search.data?.pages);
+  const rank = query.data?.pages.find(page => page.my_rank)?.my_rank;
+  const anchorRow = useRef<HTMLLIElement>(null);
+  const hasAnchor = anchor !== undefined && entries.some(entry => entry.user_id === anchor);
+  useEffect(() => {
+    if (hasAnchor) anchorRow.current?.focus();
+  }, [anchor, hasAnchor]);
+
+  function updateScope(subject: string, userId?: number) {
+    const next = new URLSearchParams(params);
+    if (subject) next.set("subject", subject);
+    else next.delete("subject");
+    if (userId) next.set("anchor", String(userId));
+    else next.delete("anchor");
+    setParams(next);
+  }
   return (
     <>
-      <label className="rewards-filter">
-        Phạm vi xếp hạng
-        <SelectMenu
-          ariaLabel="Phạm vi xếp hạng"
-          value={subject}
-          onChange={setSubject}
+      <div className="rewards-filter">
+        <span>Phạm vi xếp hạng</span>
+        <SelectMenu ariaLabel="Phạm vi xếp hạng" value={String(subjectId ?? "")}
+          onChange={subject => { setDraft(""); setKeyword(""); updateScope(subject); }}
           options={[
             { value: "", label: "Toàn học kỳ" },
-            ...(subjects.data ?? [])
-              .filter((item) => validId(item.subject_id))
-              .map((item) => ({
-                value: String(item.subject_id),
-                label: item.name || `Môn học #${item.subject_id}`,
-              })),
-          ]}
-        />
-      </label>
-      {subjects.isError && (
-        <QueryError
-          error={subjects.error}
-          retry={() => void subjects.refetch()}
-        />
+            ...(subjects.data ?? []).filter(item => validId(item.subject_id)).map(item => ({
+              value: String(item.subject_id), label: item.name || `Môn học #${item.subject_id}`,
+            })),
+          ]} />
+      </div>
+      {subjects.isError && <QueryError error={subjects.error} retry={() => void subjects.refetch()} />}
+      <SearchForm label="Tìm thành viên trong bảng xếp hạng" placeholder="Tìm theo tên hoặc mã người dùng"
+        value={draft} onChange={setDraft} onSubmit={event => { event.preventDefault(); setKeyword(draft.trim()); }} />
+      {keyword && (
+        <section aria-label="Kết quả tìm thành viên" className="surface rewards-panel">
+          <RewardResults query={search} empty="Không tìm thấy thành viên trong phạm vi này">
+            {matches.length > 0 && <ul className="rewards-list">
+              {matches.map(entry => (
+                <li key={entry.user_id} className="rewards-row">
+                  <Avatar name={entry.full_name} url={entry.avatar_url} frame={entry.frame_url} />
+                  <span>{entry.full_name || "Người dùng"}</span>
+                  <button className="text-button rewards-end"
+                    aria-label={`Định vị ${entry.full_name || "người dùng"}`}
+                    onClick={() => { updateScope(String(subjectId ?? ""), entry.user_id); setKeyword(""); }}>
+                    Định vị
+                  </button>
+                </li>
+              ))}
+            </ul>}
+          </RewardResults>
+        </section>
       )}
-      {rank?.rank != null && (
-        <p className="surface rewards-panel">
-          Bạn xếp hạng <strong>{rank.rank}</strong> · {rank.total_points ?? 0}{" "}
-          điểm
-        </p>
+      {rank?.rank != null && <p className="surface rewards-panel">
+        Bạn xếp hạng <strong>{rank.rank}</strong> · {rank.total_points ?? 0} điểm
+      </p>}
+      {anchor && <button className="text-button" onClick={() => updateScope(String(subjectId ?? ""))}>Về đầu bảng xếp hạng</button>}
+      {query.hasPreviousPage && (
+        <button className="button button-secondary" disabled={query.isFetching}
+          onClick={() => void query.fetchPreviousPage()}>Tải hạng trước</button>
       )}
       <RewardResults query={query} empty="Chưa có dữ liệu xếp hạng">
-        {!!entries.length && (
-          <ul className="surface rewards-list" aria-label="Bảng xếp hạng">
-            {entries.map((entry) => (
-              <li key={entry.user_id} className="rewards-row">
-                <strong>#{entry.rank ?? "—"}</strong>
-                <Avatar
-                  name={entry.full_name}
-                  url={entry.avatar_url}
-                  frame={entry.frame_url}
-                />
-                <Link to={`/users/${entry.user_id}`}>
-                  {entry.full_name || "Người dùng"}
-                  {entry.is_current_user ? " (Bạn)" : ""}
-                </Link>
-                <span className="rewards-end">
-                  {entry.total_points ?? 0} điểm
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
+        {!!entries.length && <ul className="surface rewards-list" aria-label="Bảng xếp hạng">
+          {entries.map(entry => (
+            <li key={entry.user_id} className="rewards-row"
+              ref={entry.user_id === anchor ? anchorRow : undefined}
+              tabIndex={entry.user_id === anchor ? -1 : undefined}
+              aria-current={entry.user_id === anchor ? "location" : undefined}>
+              <strong>#{entry.rank ?? "—"}</strong>
+              <Avatar name={entry.full_name} url={entry.avatar_url} frame={entry.frame_url} />
+              <Link to={`/users/${entry.user_id}`}>
+                {entry.full_name || "Người dùng"}{entry.is_current_user ? " (Bạn)" : ""}
+              </Link>
+              <span className="rewards-end">{entry.total_points ?? 0} điểm</span>
+            </li>
+          ))}
+        </ul>}
       </RewardResults>
+      {anchor && query.isSuccess && !hasAnchor && (
+        <p role="status">Thành viên này không có vị trí trong dữ liệu xếp hạng hiện tại.</p>
+      )}
     </>
   );
+}
+
+function rankingEntries(pages?: { entries?: LeaderboardEntryDto[] }[]) {
+  const entries = new Map<number, LeaderboardEntryDto & { user_id: number }>();
+  for (const page of pages ?? []) {
+    for (const entry of page.entries ?? []) {
+      if (validId(entry.user_id)) entries.set(entry.user_id, { ...entry, user_id: entry.user_id });
+    }
+  }
+  return [...entries.values()];
 }
 
 function Predictions() {
