@@ -14,7 +14,9 @@ cp .env.example .env
 npm run dev
 ```
 
-Dùng `VITE_API_BASE_URL=/api/v1` trong `.env` hoặc bỏ biến này để Vite chuyển REST đến backend cùng origin và hỗ trợ cookie refresh Web.
+Mở `http://localhost:5173` hoặc `http://127.0.0.1:5173`. Vite dừng nếu cổng 5173 đang bận. Hãy dùng phiên Vite hiện tại của dự án hoặc giải phóng cổng đó. Origin ở cổng khác cần được backend cho phép.
+
+REST Web luôn gọi qua `/api/v1` cùng origin để Chromium chấp nhận cookie refresh `SameSite=Strict`. Trong `.env`, `VITE_API_BASE_URL` chỉ là tùy chọn cho địa chỉ SockJS.
 
 Khi deploy lên Vercel, cấu hình reverse proxy trong `vercel.json` và `api/proxy.js` sẽ chuyển tiếp các request `/api/v1/*` về backend để xử lý CORS.
 

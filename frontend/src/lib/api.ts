@@ -44,12 +44,8 @@ export function requireTokens(data: RefreshTokenResponse | undefined): Tokens {
   };
 }
 
-const baseURL = (
-  // Production HTTP requests use the same-origin proxy configured in vercel.json.
-  import.meta.env.PROD
-    ? "/api/v1"
-    : import.meta.env.VITE_API_BASE_URL || "/api/v1"
-).replace(/\/+$/, "");
+// Web auth relies on a SameSite=Strict cookie through the same-origin Vite/Vercel proxy.
+const baseURL = "/api/v1";
 const options = {
   baseURL,
   timeout: 15_000,
@@ -177,7 +173,6 @@ const resourceOperations = [
   /^(get|put|delete) \/posts\/[1-9]\d*$/,
   /^(put|delete) \/comments\/[1-9]\d*$/,
   /^get \/users\/[1-9]\d*(\/posts|\/relationship-stats)?$/,
-  /^get \/users\/[1-9]\d*\/sessions$/,
   /^put \/posts\/[1-9]\d*\/lecturer-notes$/,
   /^get \/lecturer\/course-classes\/[1-9]\d*(\/students)?$/,
   /^post \/lecturer\/course-classes\/[1-9]\d*\/students$/,
@@ -315,8 +310,14 @@ export function errorMessage(error: unknown): string {
       return "Thông tin không hợp lệ. Vui lòng kiểm tra lại.";
     if (error.response.status === 401)
       return "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.";
+    if (error.response.status === 403 &&
+        typeof error.response.data === "string" &&
+        error.response.data.trim() === "Invalid CORS request")
+      return "Máy chủ chưa cho phép địa chỉ trang này. Khi chạy cục bộ, hãy dùng http://localhost:5173.";
     if (error.response.status === 403)
       return "Tài khoản chưa được kích hoạt, bị khóa hoặc không có quyền truy cập. Nội dung cũng có thể bị giới hạn quyền riêng tư hoặc chặn.";
+    if (error.response.status === 410)
+      return "Nội dung đã bị gỡ và không còn khả dụng.";
     if (error.response.status === 404)
       return "Nội dung không còn tồn tại hoặc không thể truy cập.";
     if (error.response.status === 409)

@@ -221,7 +221,8 @@ export function NotificationDetailPage() {
     mutationFn: markNotificationRead,
     onSuccess: () => client.invalidateQueries({ queryKey: ["notifications"] }),
   });
-  const missing = axios.isAxiosError(query.error) && query.error.response?.status === 404;
+  const status = axios.isAxiosError(query.error) ? query.error.response?.status : undefined;
+  const missing = status === 404;
   const cachedPages = client.getQueryData<InfiniteData<NotificationList>>(["notifications"]);
   const listed = cachedPages?.pages.flatMap(page => page.items ?? [])
     .find(item => item.notification_id === id);
@@ -230,17 +231,28 @@ export function NotificationDetailPage() {
     queryFn: () => getNotifications(),
     enabled: missing && !listed,
   });
-  const item = query.data ?? (missing
+  const summary = missing
     ? listed ?? fallback.data?.items?.find(entry => entry.notification_id === id)
-    : undefined);
+    : undefined;
+  const item = query.isError ? summary : query.data;
   const destination = item && notificationDestination(item, canReview);
+  const loading = query.isPending || (missing && !listed && fallback.isFetching && !summary);
+  const detailError = status === 403
+    ? "Bạn không có quyền xem thông báo này."
+    : status === 410
+      ? "Thông báo này đã bị gỡ."
+      : missing && !summary && !fallback.isError
+        ? "Không tìm thấy thông báo hoặc chi tiết không được hỗ trợ."
+        : undefined;
   return (
     <div className="x-feed-page">
       <StickyHeader title="Chi tiết thông báo" backTo="/notifications" />
       {!id ? <ErrorNotice message="Mã thông báo không hợp lệ." /> :
-        query.isPending ? <Loading label="Đang tải chi tiết thông báo…" /> : (
+        loading ? <Loading label="Đang tải chi tiết thông báo…" /> : (
           <section className="surface rewards-panel">
-            {query.error && <QueryError error={query.error} retry={() => void query.refetch()} />}
+            {detailError ? <ErrorNotice message={detailError} /> :
+              summary ? <p role="status">Chi tiết chưa khả dụng. Bạn đang xem bản tóm tắt từ danh sách thông báo.</p> :
+              query.error && <QueryError error={query.error} retry={() => void query.refetch()} />}
             {!item ? !query.error && <EmptyState title="Thông báo không còn khả dụng" /> : (
               <>
                 <h2>{notificationTitle(item)}</h2>

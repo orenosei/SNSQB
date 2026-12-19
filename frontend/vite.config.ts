@@ -6,6 +6,9 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   define: { global: "globalThis" },
   server: {
+    // The upstream permits the local origin on 5173. A silent port fallback breaks login.
+    port: 5173,
+    strictPort: true,
     proxy: {
       "/api/v1": {
         target: "https://snsqb.duckdns.org",

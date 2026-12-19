@@ -2,7 +2,11 @@
 
 [Đối chiếu hai snapshot và kế hoạch](API_CHANGE_REPORT.md). Mẫu số gồm 163 operation ngoài hai prefix Admin trong 191 operation v2. Ba API native vẫn nằm trong mẫu số để so sánh nhất quán với lần khảo sát.
 
-## Trạng thái sau Phase 4
+## Trạng thái hiện tại sau Phase A
+
+Web Student/Lecturer có **156/157** operation trong phạm vi nghiệp vụ có transport và call site, tính cả SSE tùy chọn. Web không còn gửi `GET /users/{userId}/sessions`; thay vào đó hồ sơ chính chủ vào danh sách `GET /sessions/my-submissions`. [Kết quả Phase A](#phase-a--p0-và-điều-kiện-nghiệm-thu) · [Audit operation](FULL_API_AUDIT.md).
+
+## Mốc sau Phase 4
 
 | Chỉ số | Phase 3 | Phase 4 |
 |---|---:|---:|
@@ -214,7 +218,7 @@ Tại thời điểm kết thúc Phase 1, 14 operation chưa có transport. UI �
 | `GET /users/{userId}` | getUserProfile | Có transport | features/course-classes/ClassPages.tsx<br>features/feed/FeedPage.tsx<br>features/people/UserCard.tsx<br>features/people/api.ts<br>features/posts/Comments.tsx<br>features/posts/PostCard.tsx<br>features/rewards/BadgePages.tsx<br>features/rewards/RewardsPages.tsx |
 | `GET /users/{userId}/posts` | getUserPosts | Có transport · xem delta | features/posts/api.ts |
 | `GET /users/{userId}/relationship-stats` | getRelationshipStats | Có transport | features/people/api.ts |
-| `GET /users/{userId}/sessions` | getUserProposedSessions | Có transport | features/people/UserContributions.tsx |
+| `GET /users/{userId}/sessions` | getUserProposedSessions | Phase A bỏ transport legacy · chủ tài khoản dùng `GET /sessions/my-submissions` | features/people/UserPage.tsx<br>features/academic/api.ts |
 | `GET /video-posts` | getVideoPosts | Có transport · xem delta | features/feed/VideoPage.tsx |
 
 ## Nghiệm thu Phase 1
@@ -686,3 +690,52 @@ Thông báo do hành vi fixture tạo ra có thể còn trong lịch sử vì Sw
 | Toàn suite | 303 PASS, 0 FAIL, 83 SKIP. Gồm 280 ca UI mock trên hai viewport và 23 ca 401 backend. Nhóm hồi quy chạy lặp 40/40 PASS. Các ca có secret hoặc fixture được chạy riêng theo điều kiện. |
 
 [Ma trận Student/Lecturer, SKIP và file thay đổi](FINAL_ACCEPTANCE_REPORT.md) · [Lỗi và contract cần backend xác nhận](BACKEND_ISSUES.md).
+
+## Phase A · P0 và điều kiện nghiệm thu
+
+Chỉ thực hiện Web STUDENT/LECTURER. Giữ guard Admin, không nối Admin/Native và không deploy. Nguồn scope là [kế hoạch đã duyệt](REMAINING_IMPLEMENTATION_PLAN.md) và [ma trận yêu cầu](REQUIREMENT_TRACEABILITY_MATRIX.md).
+
+| Hạng mục | Kết quả |
+|---|---|
+| A1 · Owner-only | **COMPLETE phần frontend**. Bỏ query `public-submissions`, component gọi legacy và entry allowlist. Hồ sơ chính chủ qua `/me` → `/submissions` và caller hiện có `GET /sessions/my-submissions`. Tab khi xem người khác hiển thị rõ chưa khả dụng và giữ tách nội dung riêng kể cả khi cache chính chủ đã có. **BACKEND_BLOCKED** cho hiển thị đóng góp công khai vì snapshot chưa có contract phù hợp. |
+| A2 · CORS và Web auth | **COMPLETE phần local**. Origin cổng 5173 qua backend nhận validation 400 cho POST login rỗng; 5184 nhận 403 `Invalid CORS request`. Vite đặt 5173 strict và UI phân biệt phản hồi này với 403 tài khoản/quyền. Gọi REST trực tiếp sang backend làm Chromium chặn cookie Strict; frontend nay luôn gọi REST qua proxy cùng origin. Giữ Secure, HttpOnly, SameSite=Strict, cookie path và lọc header/cookie; không đổi host backend. Tải lại trang giữ hành vi yêu cầu đăng nhập lại vì token trong bộ nhớ. |
+| A2 · Thông báo | **COMPLETE phần UI fallback**. HTTP 404 có bản tóm tắt cùng ID thì hiện bản tóm tắt và đích được hỗ trợ; 403 ẩn cả dữ liệu cache; phản hồi bị gỡ rõ ràng như 410, trạng thái thu hồi và 404 chưa rõ được xử lý riêng. **FAIL** cho các type detail thật trả 404/1012. Chờ backend công bố type hỗ trợ và cấp fixture recap/penalty/moderation. |
+| A2 · Staging | **BLOCKED**. Chưa có URL/staging account hoặc origin CDN staging được xác nhận. Không suy từ cookie trên localhost rằng cookie/CDN trên staging đã nghiệm thu. |
+| A3 · Fixture | **COMPLETE rà soát điều kiện**. Đối chiếu vai trò và dữ liệu chỉ đọc trên tài khoản test. Các thao tác ghi dưới đây chỉ mở khi có fixture định danh và quyền dọn/reset. Không gọi GET mở phiên duyệt hoặc đọc lịch sử hội thoại có sẵn vì có side effect. |
+
+### Bằng chứng kiểm thử
+
+| Hạng mục | Kết quả |
+|---|---|
+| Build, lint, typecheck | PASS trên Node 24. |
+| Playwright regression | **309 PASS, 0 FAIL, 83 SKIP**. Gồm 286 ca UI mock và 23 ca kiểm 401 thiếu JWT. Các ca backend có credentials và STOMP dùng lượt chạy riêng. Inventory 191 operation và DTO 56 type đều PASS. Nhóm hồi quy chạy lặp **20/20 PASS**. Ca xếp hạng từng timeout nay đợi URL đổi môn rồi gửi qua nút Tìm kiếm; giữ nguyên kiểm tra cursor và định vị. |
+| Frontend dùng API mock | Kiểm chính chủ và cả hai chiều Student/Lecturer, cache riêng không lộ, lý do CORS, 403 notification không dùng fallback, 404 còn trong danh sách và đích trả 410. 410 là nhánh mock và không phải lời khẳng định backend thật có trả mã đó. |
+| Backend thật · qua Vite và REST | PASS trên Vite 5173 với một Student desktop và một Lecturer mobile. Hai chiều xem chéo đều hiển thị chưa khả dụng, gửi 0 request legacy và 0 request chính chủ khi xem người khác. Cả hai tải phiên chính chủ 200/1000. Sau một 401 có kiểm soát trong Chromium, refresh thật 200/1000 một lần mỗi phiên, body rỗng, cookie Secure/HttpOnly/Strict. Student reload quay về login; cả hai logout 200, cookie bị xóa. Ca REST login/refresh/logout Student và ca STOMP CONNECT/SUBSCRIBE riêng cũng PASS. Ca STOMP không mở hội thoại hay gửi tin. |
+| Vercel proxy | PASS kiểm handler cục bộ về phạm vi header và cookie bằng response mô phỏng. Staging chưa được cấu hình. |
+| Backend thật · chi tiết thông báo | Student COMMENT_REPLY và Lecturer QUESTION_ERROR_REPORTED có ID từ danh sách 200/1000, detail đều **FAIL 404/1012**. Browser fallback cùng ID hiện bản tóm tắt cho cả hai **PASS ở UI**. Thiếu fixture thuộc nhóm detail được mô tả để kiểm 200; staging **BLOCKED**. |
+
+### Fixture cần cho Phase B và các phase sau
+
+Một tài khoản Student và một Lecturer hiện có dùng được để đối chứng hai role. Lượt đọc Phase A thấy Student có lớp hiện tại và phiên chính chủ; Lecturer có lớp được giao, phiếu và đề của mình; cả hai có danh mục luyện tập và danh sách hội thoại. Hàng duyệt Lecturer được đọc nhưng trống trong thời điểm kiểm. Phiên Game 6 trả mã 9994. Đây là dữ liệu kiểm quyền hoặc trạng thái, chưa phải fixture có thể ghi. Ca ghi chỉ sử dụng fixture riêng, với baseline và đường dọn hoặc quyền reset được xác nhận. Phase A không tạo hay chỉnh sửa dữ liệu nghiệp vụ.
+
+| Nhóm | Có thể kiểm an toàn | Cần cung cấp trước khi chạy mutation |
+|---|---|---|
+| Lớp, sinh viên, chủ đề | Lớp ghi danh, lớp được giao, giữ guard theo role. | Hai Lecturer và hai Student cùng/chéo lớp test, hai kỳ, lớp và chủ đề có thể reset. Cần quy trình backend dọn lớp/tách sinh viên và tình huống topic version conflict. |
+| Phiên/luyện tập/duyệt/trùng lặp | Đọc phiên của mình, catalog và hàng đợi review. Có thể chuẩn bị phiên riêng còn PENDING và dọn bằng endpoint chính chủ đã kiểm trước đó. | Bộ đề test đã duyệt, câu chưa trả lời/rate, phiên review đồng sở hữu phù hợp, hai câu trùng và cơ chế dọn khi phiên sang REVIEWING/RESOLVED. Không dùng phiên có sẵn để gọi GET mở duyệt. |
+| Báo lỗi | Đọc danh sách/count/lịch sử theo quyền. | Phiếu trên câu fixture thuộc lớp test, ít nhất hai Lecturer đủ quyền và cách tái tạo/reset phiếu để kiểm xử lý và cạnh tranh. |
+| Đề thi | Đọc danh sách của Lecturer; đề và export fixture cần sở hữu hợp lệ. | Môn/lớp với đủ câu được duyệt, phân bổ độ khó hữu ích và vòng đời dọn đề của backend sau sinh. |
+| Chat/realtime | Đọc danh sách, hợp đồng STOMP và kiểm bằng mock hoặc kết nối không gửi. | Hai tài khoản cùng role và hội thoại riêng có baseline unread; quyền dọn tin của đợt test, fixture group/PIN nếu chốt rubric. Giữ tránh GET messages của người đang sử dụng. |
+| Game 1–6 và điểm | Đọc điều kiện tham gia, phiên, bảng xếp hạng, trạng thái điểm danh. | Kỳ/phiên mở test, trạng thái trước/sau, dữ liệu xác nhận scoring và reset ví. Game 3 cần contract eligibility, đúng 10 câu và kết toán theo rubric. Phiếu/điểm Game 5 cần kỳ fixture. |
+| AI, push, cosmetics | Đọc cài đặt push, shop và kho; modal mock kiểm refine/apply và nhận kết quả. | Câu/phiên AI riêng có edit log và reset, hộp thư Firebase staging có sự kiện riêng, ví/kho có số dư và rollback. Không thay đổi FID/cài đặt hay trang bị trên tài khoản dùng chung. |
+
+### File và công việc kế tiếp
+
+| Nhóm | File |
+|---|---|
+| Hồ sơ và API | `frontend/src/features/people/UserPage.tsx`, xóa `UserContributions.tsx`, `frontend/src/lib/api.ts` |
+| Thông báo | `frontend/src/features/notifications/NotificationsPage.tsx` |
+| Cấu hình Web | `frontend/{vite.config.ts,playwright.config.ts,.env.example,README.md}` |
+| Playwright | `frontend/tests/e2e/{auth,publishing,social-phase3}.spec.ts` |
+| Báo cáo | `docs/{API_CHECKLIST,FULL_API_AUDIT,FUNCTIONAL_GAP_REPORT,REQUIREMENT_TRACEABILITY_MATRIX}.md` |
+
+Phase B1 giữ trọng tâm validation nội dung và media, hành vi chặn, báo cáo và các khác biệt PDF/Swagger cần chốt. Các mục chat, lọc lớp/phiên và tạo đề giữ thứ tự trong [kế hoạch](REMAINING_IMPLEMENTATION_PLAN.md#phase-b--p1--nghiệp-vụ-cộng-đồng-và-học-thuật-cốt-lõi).

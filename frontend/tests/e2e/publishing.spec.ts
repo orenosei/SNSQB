@@ -135,37 +135,49 @@ test("lecturer note editor saves through lecturer-notes and refreshes displayed 
   expect(payload).toEqual({ content: "Chú ý điều kiện biên." });
 });
 
-test("public profile shows server-visible contributed sessions", async ({
-  page,
-}) => {
-  const state = socialState();
-  await installSocialMock(page, state);
-  await page.route("**/api/v1/users/202/sessions?**", (route) =>
-    route.fulfill({
-      json: ok({
-        contents: [
-          {
-            session_id: 70,
-            title: "Bộ đóng góp công khai",
-            subject_name: "Hệ điều hành",
-            question_counts: 3,
-            status: "RESOLVED",
-          },
-        ],
-        pagination: { has_next: false },
-      }),
-    }),
-  );
-  await signIn(page);
-  await goTo(page, "/users/202");
-  await page.getByRole("tab", { name: "Bộ câu hỏi", exact: true }).click();
-  await expect(
-    page.getByRole("heading", { name: "Bộ đóng góp công khai", exact: true }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("link", { name: "Mở luyện tập →", exact: true }),
-  ).toHaveAttribute("href", "/practice/70");
-});
+for (const role of ["STUDENT", "LECTURER"] as const) {
+  const otherRole = role === "STUDENT" ? "LECTURER" : "STUDENT";
+
+  test(`${role} sees their own contributions but never requests those of a ${otherRole}`, async ({ page }) => {
+    await installSocialMock(page, socialState());
+    await page.route("**/api/v1/users/me", route =>
+      route.fulfill({ json: ok({ ...profile, role }) }),
+    );
+    await page.route("**/api/v1/users/202", route =>
+      route.fulfill({ json: ok({ user_id: 202, role: otherRole, full_name: "Tài khoản đối chứng" }) }),
+    );
+    await page.route("**/api/v1/subjects", route => route.fulfill({ json: ok([]) }));
+    const contributionRequests: string[] = [];
+    await page.route(/\/api\/v1\/users\/\d+\/sessions(?:\?|$)/, route => {
+      contributionRequests.push("legacy");
+      return route.fulfill({ status: 403, json: { code: "1009" } });
+    });
+    await page.route(/\/api\/v1\/sessions\/my-submissions(?:\?|$)/, route => {
+      contributionRequests.push(route.request().method());
+      return route.fulfill({
+        json: ok({
+          contents: [{ session_id: 70, title: "Bộ câu hỏi riêng", status: "PENDING" }],
+          pagination: { has_next: false },
+        }),
+      });
+    });
+
+    await signIn(page);
+    await goTo(page, `/users/${profile.user_id}`);
+    await expect(page).toHaveURL("/me");
+    await page.getByRole("link", { name: "Bộ câu hỏi", exact: true }).click();
+    await expect(page).toHaveURL("/submissions");
+    await expect(page.getByText("Bộ câu hỏi riêng", { exact: true })).toBeVisible();
+    expect(contributionRequests).toEqual(["GET"]);
+
+    await goTo(page, "/users/202");
+    await expect(page.getByRole("heading", { name: "Tài khoản đối chứng" })).toBeVisible();
+    await page.getByRole("tab", { name: "Bộ câu hỏi", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Bộ câu hỏi công khai chưa khả dụng" })).toBeVisible();
+    await expect(page.getByText("Bộ câu hỏi riêng")).toHaveCount(0);
+    expect(contributionRequests).toEqual(["GET"]);
+  });
+}
 
 test("chat preserves a published draft until a new server message is observed and never automatically resends", async ({
   page,

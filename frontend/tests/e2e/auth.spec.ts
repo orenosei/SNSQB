@@ -393,3 +393,17 @@ test("reload requires login because tokens are memory-only", async ({
   await page.reload();
   await expect(page).toHaveURL("/login");
 });
+
+test("explains an upstream origin rejection without reporting a locked account", async ({ page }) => {
+  await page.route("**/api/v1/auth/login", route =>
+    route.fulfill({ status: 403, contentType: "text/plain", body: "Invalid CORS request" }),
+  );
+  await page.goto("/login");
+  await page.getByLabel("Email", { exact: true }).fill(profile.email);
+  await page.getByLabel("Mật khẩu", { exact: true }).fill("dedicated-mock-password");
+  await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
+  await expect(page.getByRole("alert")).toContainText("Máy chủ chưa cho phép địa chỉ trang này");
+  await expect(page.getByRole("alert")).toContainText("http://localhost:5173");
+  await expect(page.getByRole("alert")).not.toContainText("bị khóa");
+  await expect(page).toHaveURL("/login");
+});

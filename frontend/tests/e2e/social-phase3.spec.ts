@@ -110,9 +110,10 @@ test("leaderboard searches with an opaque cursor and anchors in the same subject
   await signIn(page);
   await goTo(page, "/rewards?tab=leaderboard");
   await chooseOption(page, "Phạm vi xếp hạng", "Giải tích");
+  await expect(page).toHaveURL(/subject=7/);
   const field = page.getByRole("textbox", { name: "Tìm thành viên trong bảng xếp hạng" });
   await field.fill("Nguyễn");
-  await field.press("Enter");
+  await page.getByRole("main").getByRole("button", { name: "Tìm kiếm", exact: true }).click();
   await page.getByRole("button", { name: "Xem thêm" }).click();
   await page.getByRole("button", { name: "Định vị Nguyễn Hai" }).click();
   await expect(page).toHaveURL(/subject=7&anchor=101/);
@@ -163,4 +164,42 @@ test("leaderboard search shows retry and empty results in the semester scope", a
   await results.getByRole("button", { name: "Thử lại" }).click();
   await expect(results.getByText("Không tìm thấy thành viên trong phạm vi này")).toBeVisible();
   expect(calls).toBe(2);
+});
+
+test("separates denied detail, unavailable detail, and a removed destination", async ({ page }) => {
+  const notifications = [
+    { notification_id: 80, title: "Tóm tắt cũ bị chặn", target: { type: "POST", target_id: 10 } },
+    { notification_id: 81, title: "Bài viết liên quan", target: { type: "POST", target_id: 11 } },
+  ];
+  const reads: string[] = [];
+  await page.route("**/api/v1/notifications**", route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/api/v1/notifications") {
+      reads.push(path);
+      return route.fulfill({ json: ok({ items: notifications, unread_count: 2 }) });
+    }
+    if (path.endsWith("/80")) return route.fulfill({ status: 403, json: { code: "1009" } });
+    return route.fulfill({ status: 404, json: { code: "1012" } });
+  });
+  await page.route("**/api/v1/posts/11", route =>
+    route.fulfill({ status: 410 }),
+  );
+  await signIn(page);
+  await goTo(page, "/notifications");
+  await page.getByRole("link", { name: "Chi tiết thông báo Tóm tắt cũ bị chặn" }).click();
+  await expect(page.getByRole("alert")).toContainText("Bạn không có quyền xem thông báo này");
+  await expect(page.getByText("Tóm tắt cũ bị chặn")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Mở nội dung liên quan" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Đánh dấu đã đọc" })).toHaveCount(0);
+
+  await goTo(page, "/notifications/999");
+  await expect(page.getByRole("alert")).toContainText("Không tìm thấy thông báo hoặc chi tiết không được hỗ trợ");
+  await expect(page.getByRole("link", { name: "Quay lại" })).toHaveAttribute("href", "/notifications");
+  expect(reads.length).toBeGreaterThan(0);
+
+  await goTo(page, "/notifications/81");
+  await expect(page.getByText("Bạn đang xem bản tóm tắt từ danh sách thông báo.", { exact: false })).toBeVisible();
+  await page.getByRole("link", { name: "Mở nội dung liên quan" }).click();
+  await expect(page.getByRole("alert")).toContainText("Nội dung đã bị gỡ");
+  await expect(page.getByRole("link", { name: "Quay lại" })).toHaveAttribute("href", "/notifications/81");
 });

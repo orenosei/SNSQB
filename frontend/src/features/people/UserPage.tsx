@@ -11,7 +11,7 @@ import {
 import { StickyHeader } from "../../components/ui/StickyHeader";
 import { TabBar } from "../../components/ui/TabBar";
 import { errorMessage } from "../../lib/api";
-import { routeId } from "../../lib/cursor";
+import { routeId, validId } from "../../lib/cursor";
 import { createDirectConversation } from "../chat/api";
 import { useUserPosts } from "../posts/api";
 import { PostCard } from "../posts/PostCard";
@@ -19,14 +19,16 @@ import { useProfile } from "../profile/api";
 import { ReportButton } from "../reports/ReportButton";
 import { usePublicProfile, useRelationship } from "./api";
 import { RelationshipActions } from "./RelationshipActions";
-import { UserContributions } from "./UserContributions";
 
 export function UserPage() {
   const { userId } = useParams();
   const id = routeId(userId);
   const me = useProfile();
-  const profile = usePublicProfile(id);
-  const relation = useRelationship(id);
+  const publicId = me.isSuccess && validId(me.data.user_id) && id !== me.data.user_id
+    ? id
+    : undefined;
+  const profile = usePublicProfile(publicId);
+  const relation = useRelationship(publicId);
   const navigate = useNavigate();
   const client = useQueryClient();
 
@@ -49,6 +51,9 @@ export function UserPage() {
     );
   }
   if (id === me.data?.user_id) return <Navigate to="/me" replace />;
+  if (me.isPending) return <Loading label="Đang tải hồ sơ…" />;
+  if (!publicId)
+    return <QueryError error={me.error} retry={() => void me.refetch()} />;
 
   const data = profile.data;
   const counts = relation.data?.counts;
@@ -150,7 +155,7 @@ export function UserPage() {
               description="Nội dung sẽ không hiển thị trong khi chặn. Bạn có thể bỏ chặn ở phía trên."
             />
           ) : (
-            relation.isSuccess &&
+            profile.isSuccess && relation.isSuccess &&
             relation.data?.relationship_with_me?.blocked === false && (
               <PublicContent key={id} userId={id} />
             )
@@ -180,7 +185,12 @@ function PublicContent({ userId }: { userId: number }) {
       {tab === "posts" ? (
         <PublicPosts userId={userId} />
       ) : (
-        <UserContributions userId={userId} />
+        <section className="public-posts" aria-label="Bộ câu hỏi">
+          <EmptyState
+            title="Bộ câu hỏi công khai chưa khả dụng"
+            description="Hiện bạn chỉ có thể xem các bộ câu hỏi do chính mình đóng góp."
+          />
+        </section>
       )}
     </>
   );
