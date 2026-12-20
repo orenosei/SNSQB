@@ -24,7 +24,7 @@ import { formatTime, nextCursor, routeId, validId } from "../../lib/cursor";
 import { useSubjects } from "../academic/api";
 import { MyErrorReports } from "../academic/ErrorReportReview";
 import { MoreGames } from "./MoreGames";
-import { readRewards, useRewardsPages } from "./api";
+import { readRewards } from "./api";
 import type { CursorPaginationDto } from "../social/types";
 
 type CheckIn = {
@@ -55,6 +55,9 @@ type Prediction = {
   status?: string;
   created_at?: string;
   is_correct?: boolean;
+  target_date?: string;
+  resolved_at?: string;
+  actual_data?: { outcome?: unknown };
 };
 
 
@@ -66,6 +69,22 @@ const gameNames: Record<string, string> = {
   GAME_5_REPORT_ERROR: "Báo lỗi câu hỏi",
   GAME_6_LLM_IDENTIFICATION: "Nhận diện câu hỏi do AI tạo",
 };
+
+function predictionOutcome(item: Prediction) {
+  if (item.status === "PENDING") return "Đang chờ kết quả";
+  if (item.status !== "RESOLVED") return "Chưa có trạng thái";
+  if (item.game_type === "GAME_3_AUTHOR_CONFIDENCE") {
+    switch (item.actual_data?.outcome) {
+      case "WON": return "Dự đoán đúng";
+      case "LOST": return "Dự đoán sai";
+      case "INSUFFICIENT_RATINGS": return "Chưa đủ lượt đánh giá";
+      default: return "Đã có kết quả";
+    }
+  }
+  if (item.is_correct === true) return "Dự đoán đúng";
+  if (item.is_correct === false) return "Dự đoán sai";
+  return "Đã có kết quả";
+}
 
 export function RewardsTabs({
   tabs,
@@ -152,6 +171,8 @@ function CheckInPanel() {
       await Promise.all([
         client.invalidateQueries({ queryKey }),
         client.invalidateQueries({ queryKey: ["rewards", "/cosmetics/shop"] }),
+        client.invalidateQueries({ queryKey: ["profile", "me"] }),
+        client.invalidateQueries({ queryKey: ["rewards", "leaderboard"] }),
       ]);
     },
     onError: () => void client.invalidateQueries({ queryKey }),
@@ -327,12 +348,24 @@ function Predictions() {
     queryKey,
     queryFn: ({ signal }) => readRewards<PredictionClass[]>(path, signal),
   });
-  const history = useRewardsPages<{
-    contents?: Prediction[];
-    pagination?: CursorPaginationDto;
-  }>("/games/my-predictions");
-  const entries =
-    history.data?.pages.flatMap((page) => page.contents || []) || [];
+  const [params, setParams] = useSearchParams();
+  const before = routeId(params.get("before") || undefined);
+  const after = before ? undefined : routeId(params.get("after") || undefined);
+  const history = useQuery({
+    queryKey: ["rewards", "/games/my-predictions", before, after],
+    queryFn: ({ signal }) => readRewards<{ contents?: Prediction[]; pagination?: CursorPaginationDto }>(
+      "/games/my-predictions", signal, { before, after, limit: 20 },
+    ),
+  });
+  const entries = [...new Map((history.data?.contents || []).map((item) => [item.prediction_id, item])).values()];
+  const pagination = history.data?.pagination;
+  function changePage(direction: "before" | "after", cursor: number) {
+    const next = new URLSearchParams(params);
+    next.delete("before");
+    next.delete("after");
+    next.set(direction, String(cursor));
+    setParams(next);
+  }
   const selectedClass = classes.data?.find(
     (item) => item.course_class_id === routeId(selected),
   );
@@ -361,13 +394,13 @@ function Predictions() {
   const predictedCount = Number(count);
   const canSubmit =
     selectedClass &&
-    !selectedClass.already_predicted &&
+    !selectedClass.already_predicted && !prediction.isSuccess &&
     validParticipantCount(predictedCount);
   return (
     <>
       <section className="surface rewards-panel">
         <h2>Dự đoán số người nộp câu hỏi</h2>
-        <p className="x-post-meta">Dự đoán cho ngày mai · Hạn gửi 22:00</p>
+        <p className="x-post-meta">Dự đoán cho ngày mai · Hạn gửi 22:00 · Sai số ±5% theo đề bài</p>
         {classes.isPending ? (
           <Loading label="Đang tải lớp học phần…" />
         ) : classes.isError ? (
@@ -447,7 +480,9 @@ function Predictions() {
         )}
       </section>
       <h2 className="rewards-section-title">Lịch sử dự đoán</h2>
-      <RewardResults query={history} empty="Bạn chưa có dự đoán">
+      {history.isPending && <Loading label="Đang tải lịch sử dự đoán…" />}
+      {history.isError && <QueryError error={history.error} retry={() => void history.refetch()} />}
+      {history.isSuccess && !entries.length && <EmptyState title="Bạn chưa có dự đoán" />}
         {!!entries.length && (
           <ul className="surface rewards-list">
             {entries.map((item) => (
@@ -457,21 +492,24 @@ function Predictions() {
                     {gameNames[item.game_type || ""] || "Dự đoán"}
                   </strong>
                   <div className="muted">{formatTime(item.created_at)}</div>
+                  {item.target_date && <div className="muted">Ngày dự đoán {formatTime(item.target_date)}</div>}
+                  {item.resolved_at && <div className="muted">Kết toán {formatTime(item.resolved_at)}</div>}
                 </div>
                 <span className="rewards-end">
-                  {item.status === "RESOLVED"
-                    ? item.is_correct === true
-                      ? "Dự đoán đúng"
-                      : item.is_correct === false
-                        ? "Dự đoán sai"
-                        : "Đã có kết quả"
-                    : "Đang chờ kết quả"}
+                  {predictionOutcome(item)}
                 </span>
               </li>
             ))}
           </ul>
         )}
-      </RewardResults>
+      <div className="inline-actions">
+        {pagination?.has_prev && validId(pagination.before) && pagination.before !== before && (
+          <button type="button" className="button button-secondary" onClick={() => changePage("before", pagination.before!)}>Trang trước</button>
+        )}
+        {pagination?.has_next && validId(pagination.after) && pagination.after !== after && (
+          <button type="button" className="button button-secondary" onClick={() => changePage("after", pagination.after!)}>Trang sau</button>
+        )}
+      </div>
     </>
   );
 }
