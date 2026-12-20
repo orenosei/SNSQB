@@ -131,7 +131,7 @@ export function PostForm({
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    if (pending || overLimit || upload.remaining.length) return;
+    if (pending || overLimit || lecture || upload.remaining.length) return;
     setValidation("");
     if (
       isVideo &&

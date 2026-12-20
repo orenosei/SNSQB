@@ -909,3 +909,35 @@ Functional coverage từ **64/157 (40,8%)** lên **65/157 (41,4%)**. GET phiên 
 File thay đổi gồm API học thuật, SubmissionPages, ReviewPages, components, academic-phase-b4.spec.ts, social-fixture.ts, social.spec.ts và bốn tài liệu audit.
 
 Build, lint, typecheck, inventory 191 operation và DTO 56 schema PASS. Toàn suite cuối **337 PASS, 0 FAIL, 83 SKIP** trên 420 ca, gồm 314 mock Chromium desktop/mobile và 23 guard API ẩn danh. Hai ca kết bạn của lượt đầu thiếu mock refresh khi reload. Sau khi cập nhật fixture, chạy nhóm social/auth/B4 đạt 78/78 và chạy lại toàn suite. Các ca lọc, cursor, xung đột 409 và khôi phục phiên đều đạt trên hai viewport. Mock layout học thuật đạt ở light/dark. Các lượt live có tài khoản ghi riêng ở trên.
+
+## Phase B5 · Đề thi, xuất tài liệu và bài giảng
+
+RT31 có phân trang hai chiều và lọc môn lưu trong URL. Form tạo đề chỉ đưa môn có lớp được giao vào lựa chọn, kiểm lớp và tổng tồn ngân hàng trước gửi, chặn gửi lặp, giữ lỗi trên form. Tr.31 của PDF mô tả bốc ngẫu nhiên hoặc có chủ đích. Swagger chỉ có số câu, phân bổ độ khó và trọng số chủ đề. Chọn từng câu và tùy chọn đảo thứ tự câu riêng **NEED_CONFIRMATION**. shuffle_options chỉ đảo phương án. Phép làm tròn phân bổ do server quyết định.
+
+RT32 dùng subject_id trên danh sách video, đổi môn bỏ cursor cũ, dừng cursor lặp và loại mục trùng. Mở chi tiết giữ đường quay lại cùng bộ lọc. Luồng bài giảng chỉ cho gửi sau khi hết phiên upload đang chờ và server đã trả media hợp lệ. Giữ luồng multipart, phần đã xác nhận, thử lại, hủy và presign social hiện có.
+
+| Operation | Trạng thái audit sau B5 |
+|---|---|
+| POST /lecturer/exams/generate | P. Mock form, phân bổ, quyền route và số câu vượt tồn. Tạo đề live cần ngân hàng test và cơ chế dọn đề. |
+| GET /lecturer/exams/my-exams | F. Mock before/after, subject_id và reset cursor. Đường đọc có bằng chứng live lịch sử. |
+| GET /lecturer/exams/question-bank/{subjectId}/summary | F. Hiện số câu theo môn và chủ đề. Mock số lượng, bằng chứng đọc lịch sử. |
+| GET /lecturer/exams/{examId} | F. Hiển thị thứ tự, nội dung, ảnh và tùy chọn đáp án. Giữ URL quay lại danh sách. |
+| GET /lecturer/exams/{examId}/export | F theo bằng chứng lịch sử. Gửi format và include_answer_key, kiểm thời hạn liên kết. |
+| GET /lecturer/questions/export | F theo bằng chứng lịch sử. Gửi subject_id, format và include_answer, quyền do backend kiểm. |
+| GET /video-posts | F. Mock lọc môn, reset cursor, chống trùng. Đường đọc có bằng chứng live lịch sử. |
+| PUT /lecturer/medias/lecture-uploads/{id} | F theo Phase 4. Tạo hoặc thử lại cùng ID khi chưa xác nhận khởi tạo. |
+| GET /lecturer/medias/lecture-uploads/{id} | F theo Phase 4. Đọc phần đã xác nhận khi tiếp tục. |
+| POST /lecturer/medias/lecture-uploads/{id}/parts/{number} | F theo Phase 4. Lấy URL upload theo phần và PUT dữ liệu trực tiếp. |
+| POST /lecturer/medias/lecture-uploads/{id}/complete | F theo Phase 4. Backend xác nhận media trước khi gửi bài. |
+| DELETE /lecturer/medias/lecture-uploads/{id} | P. Có hủy trong UI, cần fixture kiểm live. |
+| POST /posts (LEARNING_VIDEO) | Theo dõi chung với luồng bài viết. Mock yêu cầu Lecturer, môn và media video hoàn tất. Phase 4 có fixture bài giảng riêng đã dọn. |
+
+Coverage Web transport và call site giữ **156/157**. Functional từ **65/157 (41,4%)** lên **67/157 (42,7%)**. Đề thi/xuất tài liệu từ **4/6** lên **5/6**. Upload bài giảng giữ **4/5**. Hai operation chuyển P sang F là danh sách đề và danh sách video. [Ma trận](FULL_API_AUDIT.md).
+
+### Backend thật và điều kiện nghiệm thu
+
+Lượt chạy với tài khoản test dừng ở timeout kết nối khi đăng nhập. Probe độc lập bằng IPv4 tới API công khai cũng hết thời gian TLS trước khi nhận HTTP. Vì vậy lượt B5 live **BLOCKED** cho quyền Student/Lecturer, cursor và lọc video thật, kiểm tải/xem PDF/XLSX, vòng multipart và quyền sở hữu. Chưa có tệp live để kiểm MIME, tên, đánh số, hình, đáp án hoặc dữ liệu nguồn LLM. Các kết quả nhắc Phase 4 trong bảng là bằng chứng lịch sử. Tạo đề live còn cần fixture có vòng dọn, và CORS staging cần origin staging.
+
+File thay đổi gồm ExamPages.tsx, API học thuật, VideoPage.tsx, PostForm.tsx, academic-fixture.ts, exams-phase-b5.spec.ts và bốn tài liệu audit.
+
+Build, lint, typecheck, inventory 191 operation và DTO 56 schema PASS. Playwright toàn suite chạy 426 ca. **320 PASS UI mock** (160 desktop, 160 mobile), **23 FAIL chạy thật** do timeout kết nối API ẩn danh, **83 SKIP** theo điều kiện runtime. Không có lỗi UI mock. Các ca mới kiểm cursor, giới hạn tồn câu và subject_id ở cả hai viewport. Hồi quy mock bao gồm học thuật light/dark, xuất PDF/XLSX, tiếp tục multipart và refresh cookie.

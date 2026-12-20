@@ -1,0 +1,68 @@
+import { academicState, installAcademicMock } from "./academic-fixture";
+import { chooseOption, expect, ok, profile, signIn, test } from "./fixtures";
+import { goTo } from "./social-fixture";
+
+test("exam cursor navigation preserves the selected subject and resets when it changes", async ({ page }) => {
+  await installAcademicMock(page, academicState(), "LECTURER");
+  const calls: string[] = [];
+  await page.route("**/api/v1/lecturer/exams/my-exams?**", (route) => {
+    const query = new URL(route.request().url()).searchParams;
+    calls.push(query.toString());
+    return route.fulfill({ json: ok({
+      items: [],
+      pagination: { after: 10, has_next: !query.has("after"), before: 20, has_prev: query.has("after") },
+    }) });
+  });
+  await signIn(page);
+  await goTo(page, "/lecturer/exams?subject_id=10");
+  await page.getByRole("button", { name: "Trang sau" }).click();
+  await page.getByRole("button", { name: "Trang trước" }).click();
+  await expect.poll(() => calls.some(query => {
+    const p = new URLSearchParams(query);
+    return p.get("subject_id") === "10" && p.get("before") === "20" && !p.has("after");
+  })).toBe(true);
+  await chooseOption(page, "Môn học", "IT3010 · Cấu trúc dữ liệu");
+  await expect(page).toHaveURL("/lecturer/exams?subject_id=20");
+});
+
+test("exam generation blocks a count exceeding the permitted bank stock", async ({ page }) => {
+  await installAcademicMock(page, academicState(), "LECTURER");
+  let generated = 0;
+  await page.route("**/api/v1/lecturer/exams/generate", route => {
+    generated++;
+    return route.fallback();
+  });
+  await signIn(page);
+  await goTo(page, "/lecturer/exams/new");
+  await chooseOption(page, "Môn học", "IT3070 · Hệ điều hành");
+  await expect(page.getByText("20 câu có thể dùng để tạo đề")).toBeVisible();
+  await page.getByLabel("171146 · Hệ điều hành", { exact: true }).check();
+  await page.getByLabel("Số câu hỏi (tùy chọn)").fill("21");
+  await page.getByRole("button", { name: "Tạo đề thi", exact: true }).click();
+  await expect(page.getByRole("alert")).toContainText("chỉ có 20 câu");
+  expect(generated).toBe(0);
+});
+
+test("video subject filter starts a new cursor and prevents repeated pages", async ({ page }) => {
+  await page.route("**/api/v1/subjects", route => route.fulfill({ json: ok([
+    { subject_id: 10, code: "IT3070", name: "Hệ điều hành" },
+    { subject_id: 20, code: "IT3010", name: "Cấu trúc dữ liệu" },
+  ]) }));
+  const calls: URLSearchParams[] = [];
+  await page.route("**/api/v1/video-posts?**", route => {
+    const query = new URL(route.request().url()).searchParams;
+    calls.push(query);
+    return route.fulfill({ json: ok({
+      items: [{ post_id: 10, content: "Bài giảng thử", author: profile }],
+      pagination: { after: 10, has_next: query.get("subject_id") === "10" },
+    }) });
+  });
+  await signIn(page);
+  await goTo(page, "/videos?subject_id=10");
+  await page.getByRole("button", { name: "Xem thêm" }).click();
+  await expect.poll(() => calls.some(query => query.get("after") === "10")).toBe(true);
+  await expect(page.getByText("Bài giảng thử", { exact: true })).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Xem thêm" })).toHaveCount(0);
+  await chooseOption(page, "Môn học", "IT3010 · Cấu trúc dữ liệu");
+  await expect.poll(() => calls.some(query => query.get("subject_id") === "20" && !query.has("after"))).toBe(true);
+});

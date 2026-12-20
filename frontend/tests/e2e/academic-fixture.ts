@@ -777,7 +777,7 @@ export async function installAcademicMock(
             download_url: `http://127.0.0.1:4173/mock-export/${examMatch?.[1] || "bank"}.${url.searchParams.get("format")}`,
             questions_count: 1,
             file_size_mb: 0.1,
-            expires_at: "2026-10-28T04:00:00Z",
+            expires_at: new Date(Date.now() + 3600_000).toISOString(),
           })
         : deny(route);
     if (examMatch)

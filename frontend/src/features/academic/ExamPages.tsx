@@ -1,12 +1,12 @@
-import { useState, type FormEvent } from "react";
+import { useBackTarget } from "../../lib/useBackTarget";
+import { useRef, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate, useParams } from "react-router";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { Download, FileCheck2, Plus, Trash2 } from "lucide-react";
 import { imageUrl } from "../../components/Avatar";
 import { ErrorNotice, Loading } from "../../components/Feedback";
 import {
   EmptyState,
-  LoadMore,
   QueryError,
 } from "../../components/SocialFeedback";
 import { SelectMenu } from "../../components/ui/SelectMenu";
@@ -42,6 +42,9 @@ function ExportPanel({
         : exportQuestionBank(subjectId!, format, answers),
   });
   const url = imageUrl(mutation.data?.download_url);
+  const [expired, setExpired] = useState(false);
+  const expiresAt = Date.parse(mutation.data?.expires_at || "");
+  const linkExpired = expired || expiresAt <= Date.now();
   return (
     <section className="surface export-panel">
       <h2>{examId ? "Xuất đề thi" : "Xuất ngân hàng theo môn"}</h2>
@@ -84,7 +87,7 @@ function ExportPanel({
           disabled={
             mutation.isPending || !(validId(examId) || validId(subjectId))
           }
-          onClick={() => mutation.mutate()}
+          onClick={() => { setExpired(false); mutation.mutate(); }}
         >
           <Download size={16} />
           {mutation.isPending ? "Đang xuất…" : "Tạo tệp tải về"}
@@ -94,7 +97,9 @@ function ExportPanel({
         <ErrorNotice message={errorMessage(mutation.error)} />
       )}
       {mutation.isSuccess &&
-        (url ? (
+        (linkExpired ? (
+          <ErrorNotice message="Liên kết đã hết hạn. Tạo tệp mới để tải về." />
+        ) : url ? (
           <div className="notice notice-success" role="status">
             <div>
               <a
@@ -102,6 +107,12 @@ function ExportPanel({
                 href={url}
                 target="_blank"
                 rel="noopener noreferrer"
+                onClick={(event) => {
+                  if (expiresAt <= Date.now()) {
+                    event.preventDefault();
+                    setExpired(true);
+                  }
+                }}
               >
                 Tải tệp {format.toUpperCase()} <Download size={15} />
               </a>
@@ -121,10 +132,18 @@ function ExportPanel({
   );
 }
 export function ExamsPage() {
-  const [subject, setSubject] = useState("");
+  const [params, setParams] = useSearchParams();
+  const subject = params.get("subject_id") || "";
+  const before = routeId(params.get("before") || undefined);
+  const after = before ? undefined : routeId(params.get("after") || undefined);
   const subjects = useSubjects();
-  const query = useExams(routeId(subject));
-  const exams = query.data?.pages.flatMap((page) => page.items || []) || [];
+  const query = useExams(routeId(subject), before, after);
+  const exams = (query.data?.items || []).filter((exam, index, items) =>
+    !validId(exam.exam_id) || items.findIndex((item) => item.exam_id === exam.exam_id) === index);
+  const pagination = query.data?.pagination;
+  function changePage(direction: "before" | "after", cursor: number) {
+    setParams({ ...(subject ? { subject_id: subject } : {}), [direction]: String(cursor) });
+  }
   return (
     <AcademicPage title="Đề thi của tôi" rightAction={
       <Link className="button button-primary" to="/lecturer/exams/new">
@@ -136,7 +155,7 @@ export function ExamsPage() {
         <SubjectSelect
           subjects={subjects.data}
           value={subject}
-          onChange={setSubject}
+          onChange={(value) => setParams(value ? { subject_id: value } : {})}
         />
       </div>
       {subjects.error && (
@@ -174,6 +193,7 @@ export function ExamsPage() {
                   <Link
                     className="text-button"
                     to={`/lecturer/exams/${exam.exam_id}`}
+                    state={{ backTo: params.size ? `/lecturer/exams?${params}` : "/lecturer/exams" }}
                   >
                     Xem chi tiết đề →
                   </Link>
@@ -187,11 +207,14 @@ export function ExamsPage() {
               retry={() => void query.refetch()}
             />
           )}
-          <LoadMore
-            hasNext={!!query.hasNextPage}
-            pending={query.isFetchingNextPage}
-            load={() => void query.fetchNextPage()}
-          />
+          <div className="inline-actions">
+            {pagination?.has_prev && validId(pagination.before) && pagination.before !== before && (
+              <button type="button" className="button button-secondary" onClick={() => changePage("before", pagination.before!)}>Trang trước</button>
+            )}
+            {pagination?.has_next && validId(pagination.after) && pagination.after !== after && (
+              <button type="button" className="button button-secondary" onClick={() => changePage("after", pagination.after!)}>Trang sau</button>
+            )}
+          </div>
         </>
       )}
       <ExportPanel key={subject} subjectId={routeId(subject)} />
@@ -200,6 +223,7 @@ export function ExamsPage() {
 }
 export function ExamDetailPage() {
   const { examId } = useParams();
+  const backTo = useBackTarget("/lecturer/exams");
   const id = routeId(examId);
   const query = useExam(id);
   const [showAnswers, setShowAnswers] = useState(false);
@@ -210,7 +234,7 @@ export function ExamDetailPage() {
       </AcademicPage>
     );
   return (
-    <AcademicPage title="Chi tiết đề thi" backTo="/lecturer/exams">
+    <AcademicPage title="Chi tiết đề thi" backTo={backTo}>
       {query.isPending ? (
         <Loading label="Đang tải đề thi…" />
       ) : query.error || !query.data ? (
@@ -303,7 +327,9 @@ export function ExamCreatePage() {
   });
   const [topics, setTopics] = useState<{ topic: string; weight: string }[]>([]);
   const [validation, setValidation] = useState("");
+  const sending = useRef(false);
   const mutation = useMutation({
+    onSettled: () => { sending.current = false; },
     mutationFn: (body: GenerateExamRequest) => generateExam(body),
     onSuccess: async (exam) => {
       await refreshAcademic(client);
@@ -347,9 +373,10 @@ export function ExamCreatePage() {
     classes.data?.filter((item) => item.subject_id === Number(subject)) || [];
   function submit(event: FormEvent) {
     event.preventDefault();
-    if (mutation.isPending) return;
+    if (mutation.isPending || sending.current) return;
     setValidation("");
-    if (!validId(Number(subject)) || !classIds.length) {
+    if (!validId(Number(subject)) || !classIds.length ||
+        !classIds.every((id) => available.some((item) => item.course_class_id === id))) {
       setValidation("Chọn môn học và ít nhất một lớp học phần.");
       return;
     }
@@ -358,6 +385,15 @@ export function ExamCreatePage() {
       (!Number.isSafeInteger(Number(count)) || Number(count) <= 0)
     ) {
       setValidation("Số câu hỏi cần là số nguyên dương.");
+      return;
+    }
+    if (!stock.isSuccess || !stock.data) {
+      setValidation("Cần đọc được thống kê ngân hàng trước khi tạo đề.");
+      return;
+    }
+    const total = stock.data.total_questions;
+    if (typeof total === "number" && (total === 0 || (count !== "" && Number(count) > total))) {
+      setValidation(`Ngân hàng chỉ có ${total} câu khả dụng cho môn này.`);
       return;
     }
     const distribution = Object.fromEntries(
@@ -408,10 +444,11 @@ export function ExamCreatePage() {
       setValidation("Tổng trọng số chủ đề phải bằng 1.");
       return;
     }
+    sending.current = true;
     mutation.mutate({
       subject_id: Number(subject),
       class_ids: classIds,
-      ...(title.trim() ? { title } : {}),
+      ...(title.trim() ? { title: title.trim() } : {}),
       ...(count !== "" ? { question_count: Number(count) } : {}),
       ...(customDifficulty ? { difficulty_distribution: distribution } : {}),
       ...(topics.length ? { topic_weights: weights } : {}),
@@ -445,7 +482,7 @@ export function ExamCreatePage() {
         >
           <SubjectSelect
             required
-            subjects={subjects.data}
+            subjects={subjects.data?.filter((item) => classes.data?.some((course) => course.subject_id === item.subject_id))}
             value={subject}
             onChange={(value) => {
               setSubject(value);
@@ -667,7 +704,8 @@ export function ExamCreatePage() {
               subjects.isPending ||
               classes.isPending ||
               !!subjects.error ||
-              !!classes.error
+              !!classes.error ||
+              (!!subjectId && !stock.isSuccess)
             }
           >
             {mutation.isPending ? "Đang tạo đề…" : "Tạo đề thi"}

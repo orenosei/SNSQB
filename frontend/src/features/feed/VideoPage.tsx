@@ -1,11 +1,13 @@
+import { useSubjects } from "../academic/api";
+import { SubjectSelect } from "../academic/components";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { Loading } from "../../components/Feedback";
 import { EmptyState, LoadMore, QueryError } from "../../components/SocialFeedback";
 import { StickyHeader } from "../../components/ui/StickyHeader";
 import { api, type ApiEnvelope, unwrap } from "../../lib/api";
-import { nextCursor } from "../../lib/cursor";
+import { nextCursor, routeId, validId } from "../../lib/cursor";
 import { PostCard } from "../posts/PostCard";
 import { useProfile } from "../profile/api";
 import type { CursorPaginationDto, PostResponseDto } from "../social/types";
@@ -17,18 +19,28 @@ interface VideoList {
 
 export function VideoPage() {
   const me = useProfile();
+  const [params, setParams] = useSearchParams();
+  const subject = params.get("subject_id") || "";
+  const subjects = useSubjects();
   const query = useInfiniteQuery({
-    queryKey: ["video-posts"],
+    queryKey: ["video-posts", routeId(subject)],
     initialPageParam: undefined as number | undefined,
-    queryFn: async ({ pageParam }) =>
+    queryFn: async ({ pageParam, signal }) =>
       unwrap(
         await api.get<ApiEnvelope<VideoList>>("/video-posts", {
-          params: { after: pageParam, limit: 3 },
+          signal,
+          params: { subject_id: routeId(subject), after: pageParam, limit: 3 },
         }),
       ),
-    getNextPageParam: (last, _pages, cursor) => nextCursor(last, cursor),
+    getNextPageParam: (last, _pages, cursor, used) => {
+      const next = nextCursor(last, cursor);
+      return used.includes(next) ? undefined : next;
+    },
   });
-  const items = query.data?.pages.flatMap((page) => page.items || []) || [];
+  const items = [...new Map(
+    (query.data?.pages.flatMap((page) => page.items || []) || [])
+      .filter((item) => validId(item.post_id)).map((item) => [item.post_id, item]),
+  ).values()];
 
   return (
     <div className="x-feed-page">
@@ -44,6 +56,12 @@ export function VideoPage() {
           ) : undefined
         }
       />
+
+      <div className="academic-filters">
+        <SubjectSelect subjects={subjects.data} value={subject}
+          onChange={(value) => setParams(value ? { subject_id: value } : {})} />
+      </div>
+      {subjects.isError && <QueryError error={subjects.error} retry={() => void subjects.refetch()} />}
 
       {query.isPending ? (
         <Loading label="Đang tải video…" />

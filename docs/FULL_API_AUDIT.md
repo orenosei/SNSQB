@@ -28,15 +28,15 @@ Mã căn cứ: A = giảng viên loại thao tác riêng ADMIN khỏi phạm vi;
 
 | Mẫu số | Operation | Transport | Call site | Functional F |
 |---|---:|---:|---:|---:|
-| Toàn bộ API Web sau khi loại 28 ADMIN và 3 Native, gồm hai API tra cứu và đường legacy đã bỏ | 160 | 156/160 (97,5%) | 156/160 (97,5%) | 65/160 (40,6%) |
-| **Phạm vi nghiệp vụ Web STUDENT/LECTURER** · bỏ hai tra cứu và API legacy, giữ SSE trong danh sách rà soát | **157** | **156/157 (99,4%)** | **156/157 (99,4%)** | **65/157 (41,4%)** |
-| Đường Web hiện dùng, SSE đứng riêng là mở rộng tùy chọn | 156 | 156/156 (100%) | 156/156 (100%) | 65/156 (41,7%) |
+| Toàn bộ API Web sau khi loại 28 ADMIN và 3 Native, gồm hai API tra cứu và đường legacy đã bỏ | 160 | 156/160 (97,5%) | 156/160 (97,5%) | 67/160 (41,9%) |
+| **Phạm vi nghiệp vụ Web STUDENT/LECTURER** · bỏ hai tra cứu và API legacy, giữ SSE trong danh sách rà soát | **157** | **156/157 (99,4%)** | **156/157 (99,4%)** | **67/157 (42,7%)** |
+| Đường Web hiện dùng, SSE đứng riêng là mở rộng tùy chọn | 156 | 156/156 (100%) | 156/156 (100%) | 67/156 (42,9%) |
 
 Tỷ lệ F tính theo operation, dùng tiêu chí bằng chứng tại bảng quy ước. Đây là phần giao giữa triển khai và xác minh của từng operation. Yêu cầu thiếu API có thể chưa xuất hiện trong mẫu số REST. Các API vẫn được giữ trong phạm vi rà soát gồm cả tính năng tùy chọn và các điểm mâu thuẫn PDF/Swagger. Audit gốc hạ ba dòng F xuống P sau khi đối chiếu `cursor` của hội thoại, `before` của lịch sử dự đoán và bộ lọc học kỳ/lịch sử của lớp được giao. Mã B vẫn là chi tiết thông báo. Live có **51** operation thành công từ đợt audit và **93** operation thành công khi hợp nhất với bằng chứng Phase 4 trong phạm vi hiện hành, tương ứng **32,5%** và **59,2%** trên 157. Phase A rút đường legacy owner-only khỏi client vì Web đã dùng endpoint của chính chủ. Việc này hạ số transport/call site một operation nhưng không bỏ chức năng. B1 chuyển hai operation presign và verify từ P sang F cho luồng video social. CORS staging vẫn cần nghiệm thu riêng. B2 chuyển GET /conversations sang F sau khi bổ sung cursor và lọc trùng giữa các trang. Nhóm thống kê rời nhau; một API dùng chung đếm một lần.
 
 | Nhóm trong nghiệp vụ Web | Operations | Transport | Call site | Functional F | Live audit | Live hoặc H+ | F/P/N/O/B/R |
 |---|---:|---:|---:|---:|---:|---:|---|
-| Feed, nội dung, phản hồi và media | 20 | 20 | 20 | 6 | 7 | 17 | 6/9/0/0/0/5 |
+| Feed, nội dung, phản hồi và media | 20 | 20 | 20 | 7 | 7 | 17 | 7/8/0/0/0/5 |
 | Xác thực, hồ sơ và thiết bị | 16 | 16 | 16 | 3 | 5 | 6 | 3/10/0/0/0/3 |
 | Huy hiệu và cosmetics | 9 | 9 | 9 | 4 | 5 | 6 | 4/5/0/0/0/0 |
 | Tìm kiếm, hồ sơ công khai và quan hệ | 22 | 22 | 22 | 19 | 11 | 21 | 19/3/0/0/0/0 |
@@ -44,22 +44,22 @@ Tỷ lệ F tính theo operation, dùng tiêu chí bằng chứng tại bảng q
 | Điểm danh, minigame và xếp hạng | 11 | 11 | 11 | 4 | 4 | 5 | 4/7/0/0/0/0 |
 | Báo lỗi câu hỏi | 6 | 6 | 6 | 4 | 1 | 4 | 4/2/0/0/0/0 |
 | Lớp, môn học và chủ đề | 10 | 10 | 10 | 6 | 4 | 6 | 6/4/0/0/0/0 |
-| Đề thi và xuất tài liệu | 6 | 6 | 6 | 4 | 2 | 5 | 4/2/0/0/0/0 |
+| Đề thi và xuất tài liệu | 6 | 6 | 6 | 5 | 2 | 5 | 5/1/0/0/0/0 |
 | Upload bài giảng | 5 | 5 | 5 | 4 | 0 | 4 | 4/1/0/0/0/0 |
 | Duyệt câu hỏi và dò trùng | 9 | 9 | 9 | 0 | 1 | 1 | 0/9/0/0/0/0 |
 | Thông báo và push | 6 | 6 | 6 | 1 | 2 | 3 | 1/4/0/0/1/0 |
 | AI | 3 | 2 | 2 | 0 | 0 | 0 | 0/2/0/0/0/1 |
 | Ngân hàng, đề xuất và luyện tập | 12 | 12 | 12 | 8 | 7 | 10 | 8/4/0/0/0/0 |
-| **Tổng** | **157** | **156** | **156** | **65** | **51** | **93** | **65/71/0/0/1/20** |
+| **Tổng** | **157** | **156** | **156** | **67** | **51** | **93** | **67/69/0/0/1/20** |
 
 | Nhóm quyền trong phạm vi Web | Operations | Transport | Call site | F | Live audit | Live hoặc H+ | F/P/N/O/B/R |
 |---|---:|---:|---:|---:|---:|---:|---|
-| JWT dùng chung hoặc quyền theo đối tượng | 108 | 108 | 108 | 46 | 41 | 68 | 46/42/0/0/1/19 |
-| Luồng Lecturer | 36 | 35 | 35 | 15 | 6 | 17 | 15/20/0/0/0/1 |
+| JWT dùng chung hoặc quyền theo đối tượng | 108 | 108 | 108 | 47 | 41 | 68 | 47/41/0/0/1/19 |
+| Luồng Lecturer | 36 | 35 | 35 | 16 | 6 | 17 | 16/19/0/0/0/1 |
 | Luồng Student | 11 | 11 | 11 | 4 | 3 | 6 | 4/7/0/0/0/0 |
 | Web trước xác thực | 2 | 2 | 2 | 0 | 1 | 2 | 0/2/0/0/0/0 |
 
-Toàn danh mục 191 gồm 65 F, 71 P, 1 B, 20 R và 34 O. Nhóm O gồm 28 ADMIN, 3 Native, 2 tra cứu lớp/giảng viên không cần cho luồng đã giao và 1 endpoint legacy đã bỏ khỏi Web. Cột role ở ma trận dưới phản ánh quyền mô tả trong Swagger, kể cả khi một operation dùng chung có nhánh ADMIN.
+Toàn danh mục 191 gồm 67 F, 69 P, 1 B, 20 R và 34 O. Nhóm O gồm 28 ADMIN, 3 Native, 2 tra cứu lớp/giảng viên không cần cho luồng đã giao và 1 endpoint legacy đã bỏ khỏi Web. Cột role ở ma trận dưới phản ánh quyền mô tả trong Swagger, kể cả khi một operation dùng chung có nhánh ADMIN.
 
 ## Ba API Web chưa có transport từ mốc 48b4ceb
 
@@ -108,7 +108,7 @@ Toàn danh mục 191 gồm 65 F, 71 P, 1 B, 20 R và 34 O. Nhóm O gồm 28 ADMI
 | `POST /react` · Thả hoặc gỡ cảm xúc (Toggle Reaction) | JWT · kiểm phạm vi đối tượng; Swagger không liệt kê whitelist role | D tr. 57, 146, 147 | Có/Có · /, /posts/*, /videos hoặc composer/report dùng chung | in ReactRequest * · out GlobalResponseReactResponseDto · 200/400/401/404<br>Client: DTO ReactResponseDto | [`src/features/posts/api.ts:54`](../frontend/src/features/posts/api.ts#L54) `reactToPost`<br>[allowlist:97](../frontend/src/lib/api.ts#L97) | M? [`tests/e2e/social-fixture.ts:259`](../frontend/tests/e2e/social-fixture.ts#L259) · T [`tests/api/social.spec.ts:349`](../frontend/tests/api/social.spec.ts#L349) · H+ | R · G03. Đọc my_reaction khi có, đồng bộ feed/bài/video/tìm kiếm và kiểm toggle trên fixture. Chờ chốt LIKE-only. |
 | `POST /report` · Gửi báo cáo vi phạm nội dung hoặc người dùng | JWT · kiểm phạm vi đối tượng; Swagger không liệt kê whitelist role | D tr. 62, 179 | Có/Có · /, /posts/*, /videos hoặc composer/report dùng chung | in CreateReportRequestDto * · out GlobalResponseReportResponseDto · 201/200/400/404<br>Client: DTO { report_id?: number } | [`src/features/reports/ReportButton.tsx:21`](../frontend/src/features/reports/ReportButton.tsx#L21) `createReport`<br>[allowlist:123](../frontend/src/lib/api.ts#L123) | M? [`tests/e2e/improvements.spec.ts:125`](../frontend/tests/e2e/improvements.spec.ts#L125) | P · G06. POST/USER/COMMENT, mô tả 500 ký tự, evidence key và thử lại có mock. Gửi live và thông báo kết quả cần fixture có cleanup. |
 | `POST /report/evidence` · Tải một ảnh bằng chứng vào kho riêng tư | JWT · kiểm phạm vi đối tượng; Swagger không liệt kê whitelist role | D | Có/Có · /, /posts/*, /videos hoặc composer/report dùng chung | in multipart/form-data · out */* · 201/400/401/429/507/503<br>Client: DTO { key?: string } | [`src/features/reports/ReportButton.tsx:41`](../frontend/src/features/reports/ReportButton.tsx#L41) `evidence`<br>[allowlist:112](../frontend/src/lib/api.ts#L112) | — | P · G06. Kiểm chữ ký, một ảnh tối đa 5 MiB, preview, hủy tải, dùng lại key. Vòng đời kho riêng tư chưa nghiệm thu live. |
-| `GET /video-posts` · Lấy danh sách video bài giảng | JWT · kiểm phạm vi đối tượng; Swagger không liệt kê whitelist role | D tr. 56 | Có/Có · /, /posts/*, /videos hoặc composer/report dùng chung | Query subject_id, after, limit · out GlobalResponseCursorResponseVideoPostItemDto · 200/401<br>Client: DTO VideoList, query after, limit | [`src/features/feed/VideoPage.tsx:25`](../frontend/src/features/feed/VideoPage.tsx#L25) `query`<br>[allowlist:124](../frontend/src/lib/api.ts#L124) | M? [`tests/e2e/acceptance-v2.spec.ts:126`](../frontend/tests/e2e/acceptance-v2.spec.ts#L126) · R 200/1000 · H+ | P · G06. Có after/limit nhưng chưa gửi bộ lọc subject_id. Cần fixture theo môn và trải nghiệm trình phát trên thiết bị thật. |
+| `GET /video-posts` · Lấy danh sách video bài giảng | JWT · kiểm phạm vi đối tượng; Swagger không liệt kê whitelist role | D tr. 56 | Có/Có · /, /posts/*, /videos hoặc composer/report dùng chung | Query subject_id, after, limit · out GlobalResponseCursorResponseVideoPostItemDto · 200/401<br>Client: DTO VideoList, query after, limit | [`src/features/feed/VideoPage.tsx:25`](../frontend/src/features/feed/VideoPage.tsx#L25) `query`<br>[allowlist:124](../frontend/src/lib/api.ts#L124) | M? [`tests/e2e/acceptance-v2.spec.ts:126`](../frontend/tests/e2e/acceptance-v2.spec.ts#L126) · R 200/1000 · H+ | F · B5. Thêm subject_id từ danh mục môn, giữ bộ lọc khi trở lại từ bài, reset cursor và lọc trùng. Giữ bằng chứng đọc backend lịch sử. |
 
 ### Quản trị · ngoài phạm vi theo xác nhận giảng viên
 
@@ -291,8 +291,8 @@ Giữ danh mục để đối chiếu. Client hiện từ chối URL ngoài allo
 
 | Method/path và nghiệp vụ | Role và quyền | PDF/phạm vi | Transport/call site · UI | Contract tài liệu | Source | Test/bằng chứng thật | Kết luận và gap |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `POST /lecturer/exams/generate` · Tự động sinh đề thi từ ngân hàng câu hỏi | LECTURER · scope lớp/môn; ADMIN khi Swagger nêu quyền | L tr. 55, 125, 126, 127 | Có/Có · /lecturer/exams hoặc xuất từ ngân hàng | in GenerateExamRequest * · out GlobalResponseExamDetailResponse · 200/400/403 | [`src/features/academic/api.ts:264`](../frontend/src/features/academic/api.ts#L264) `generateExam`<br>[allowlist:144](../frontend/src/lib/api.ts#L144) | M? [`tests/e2e/academic-fixture.ts:742`](../frontend/tests/e2e/academic-fixture.ts#L742) · T [`tests/api/academic.spec.ts:533`](../frontend/tests/api/academic.spec.ts#L533) | P · G10. Có mẫu số câu, phân bổ và kiểm scope; sinh đề thật chưa có ngân hàng riêng và đường dọn. |
-| `GET /lecturer/exams/my-exams` · Lấy danh sách đề thi của giảng viên | LECTURER · scope lớp/môn; ADMIN khi Swagger nêu quyền | L tr. 55, 129, 130 | Có/Có · /lecturer/exams hoặc xuất từ ngân hàng | Query after, before, limit, subject_id · out GlobalResponseExamListResponse · 200 | [`src/features/academic/api.ts:249`](../frontend/src/features/academic/api.ts#L249) `useExams`<br>[allowlist:143](../frontend/src/lib/api.ts#L143) | R 200/1000 · H+ | P · G10. Có bộ lọc môn, after; before không có ở UI. |
+| `POST /lecturer/exams/generate` · Tự động sinh đề thi từ ngân hàng câu hỏi | LECTURER · scope lớp/môn; ADMIN khi Swagger nêu quyền | L tr. 55, 125, 126, 127 | Có/Có · /lecturer/exams hoặc xuất từ ngân hàng | in GenerateExamRequest * · out GlobalResponseExamDetailResponse · 200/400/403 | [`src/features/academic/api.ts:264`](../frontend/src/features/academic/api.ts#L264) `generateExam`<br>[allowlist:144](../frontend/src/lib/api.ts#L144) | M? [`tests/e2e/academic-fixture.ts:742`](../frontend/tests/e2e/academic-fixture.ts#L742) · T [`tests/api/academic.spec.ts:533`](../frontend/tests/api/academic.spec.ts#L533) | P · B5. Kiểm lớp được giao và tổng tồn ngân hàng trước gửi, giữ các tham số phân bổ Swagger. Tạo live cần ngân hàng fixture và vòng dọn. |
+| `GET /lecturer/exams/my-exams` · Lấy danh sách đề thi của giảng viên | LECTURER · scope lớp/môn; ADMIN khi Swagger nêu quyền | L tr. 55, 129, 130 | Có/Có · /lecturer/exams hoặc xuất từ ngân hàng | Query after, before, limit, subject_id · out GlobalResponseExamListResponse · 200 | [`src/features/academic/api.ts:249`](../frontend/src/features/academic/api.ts#L249) `useExams`<br>[allowlist:143](../frontend/src/lib/api.ts#L143) | R 200/1000 · H+ | F · B5. Lọc theo môn và before/after giữ trong URL, reset con trỏ khi đổi môn. Mock hai chiều, giữ bằng chứng đọc backend lịch sử. |
 | `GET /lecturer/exams/question-bank/{subjectId}/summary` · Thống kê ngân hàng câu hỏi có thể dùng để tạo đề | LECTURER · scope lớp/môn; ADMIN khi Swagger nêu quyền | L | Có/Có · /lecturer/exams hoặc xuất từ ngân hàng | out GlobalResponseExamBankSummary · 200 | [`src/features/academic/ExamPages.tsx:323`](../frontend/src/features/academic/ExamPages.tsx#L323) `stock`<br>[allowlist:162](../frontend/src/lib/api.ts#L162) | M? [`tests/e2e/academic-fixture.ts:727`](../frontend/tests/e2e/academic-fixture.ts#L727) · H+ | F · Đủ đường nghiệp vụ chính theo source và chứng cứ ghi cùng dòng. Phạm vi quyền, dữ liệu hiếm và lỗi ngoài đường đã thử ghi theo nhóm trong báo cáo gap. |
 | `GET /lecturer/exams/{examId}` · Xem chi tiết đề thi | LECTURER · scope lớp/môn; ADMIN khi Swagger nêu quyền | L tr. 55, 128 | Có/Có · /lecturer/exams hoặc xuất từ ngân hàng | out GlobalResponseExamDetailResponse · 200/400/403 | [`src/features/academic/api.ts:261`](../frontend/src/features/academic/api.ts#L261) `useExam`<br>[allowlist:189](../frontend/src/lib/api.ts#L189) | M? [`tests/e2e/academic.spec.ts:1053`](../frontend/tests/e2e/academic.spec.ts#L1053) · T [`tests/api/academic.spec.ts:546`](../frontend/tests/api/academic.spec.ts#L546) · R 200/1000 · H+ | F · Đủ đường nghiệp vụ chính theo source và chứng cứ ghi cùng dòng. Phạm vi quyền, dữ liệu hiếm và lỗi ngoài đường đã thử ghi theo nhóm trong báo cáo gap. |
 | `GET /lecturer/exams/{examId}/export` · Xuất file đề thi (PDF / Excel) | LECTURER · scope lớp/môn; ADMIN khi Swagger nêu quyền | L tr. 55, 131 | Có/Có · /lecturer/exams hoặc xuất từ ngân hàng | Query format, include_answer_key · out GlobalResponseExportResponse · 200/400/403 | [`src/features/academic/api.ts:270`](../frontend/src/features/academic/api.ts#L270) `exportExam`<br>[allowlist:189](../frontend/src/lib/api.ts#L189) | T [`tests/api/academic.spec.ts:550`](../frontend/tests/api/academic.spec.ts#L550) · H+ | F · Đủ đường nghiệp vụ chính theo source và chứng cứ ghi cùng dòng. Phạm vi quyền, dữ liệu hiếm và lỗi ngoài đường đã thử ghi theo nhóm trong báo cáo gap. |

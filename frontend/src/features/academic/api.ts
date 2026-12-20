@@ -241,17 +241,15 @@ export const editQuestion = async (id: number, body: EditQuestionRequest) =>
   );
 
 export const useMyClasses = useAssignedClasses;
-export const useExams = (subject?: number) =>
-  useInfiniteQuery({
-    queryKey: ["academic", "exams", subject],
-    initialPageParam: undefined as number | undefined,
-    queryFn: ({ pageParam, signal }) =>
+export const useExams = (subject?: number, before?: number, after?: number) =>
+  useQuery({
+    queryKey: ["academic", "exams", subject, before, after],
+    queryFn: ({ signal }) =>
       getAcademic<ExamListResponse>(
         "/lecturer/exams/my-exams",
-        { subject_id: subject, after: pageParam, limit: 10 },
+        { subject_id: subject, before, after, limit: 10 },
         signal,
       ),
-    getNextPageParam: (last, _pages, cursor) => nextCursor(last, cursor),
   });
 export const useExam = (id?: number) =>
   useQuery({
