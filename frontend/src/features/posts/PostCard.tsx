@@ -122,13 +122,13 @@ export function PostCard({
               >
                 {formatTime(post.created_at)}
               </time>
-              <span>·</span>
-              <PrivacyIcon size={13} aria-hidden="true" />
-              <span>
-                {post.visibility
-                  ? visibilityLabels[post.visibility]
-                  : "Công khai"}
-              </span>
+              {post.visibility && (
+                <>
+                  <span>·</span>
+                  <PrivacyIcon size={13} aria-hidden="true" />
+                  <span>{visibilityLabels[post.visibility]}</span>
+                </>
+              )}
             </span>
           </div>
           {owner && validId(id) && (

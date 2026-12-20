@@ -1,3 +1,4 @@
+import { searchItems } from "../search/api";
 import { useEffect, useState, type FormEvent } from "react";
 import { BookOpen, Plus } from "lucide-react";
 import { Link, useSearchParams } from "react-router";
@@ -27,15 +28,15 @@ export function BankPage() {
   const [selection, setSelected] = useState<QuestionSearchResultDto>();
   const [insights, setInsights] = useState(false);
 
+  useEffect(() => setDraft(term), [term]);
   useEffect(() => {
-    setDraft(term);
     setSelected(undefined);
     setInsights(false);
-  }, [term]);
+  }, [term, type]);
 
   const query = useBankSearch(term, type);
   const subjects = useSubjects();
-  const items = query.data?.pages.flatMap((page) => page.items || []) || [];
+  const items = searchItems(query.data?.pages);
   const selected = selection && (query.isSuccess && validId(selection.question_id)
     ? items.find(item => item.question?.question_id === selection.question_id)?.question
     : selection);

@@ -7,6 +7,7 @@ import {
   deleteSavedSearch,
   getSavedSearches,
   saveSearch,
+  searchItems,
   useSearch,
 } from "../../features/search/api";
 import { validId } from "../../lib/cursor";
@@ -48,7 +49,7 @@ export function SearchTypeahead({
     enabled: open,
   });
 
-  const live = useSearch(debounced, "ALL");
+  const live = useSearch(open && debounced === trimmed ? debounced : "", "ALL");
 
   const removeSaved = useMutation({
     mutationFn: deleteSavedSearch,
@@ -92,7 +93,7 @@ export function SearchTypeahead({
       return [...recent, ...trending];
     }
 
-    const rawItems = live.data?.pages.flatMap((page) => page.items || []) || [];
+    const rawItems = searchItems(live.data?.pages);
     const users: SuggestionItem[] = [];
     const others: SuggestionItem[] = [];
 
@@ -121,6 +122,14 @@ export function SearchTypeahead({
           label: item.question.content || "Câu hỏi",
           sublabel: item.question.subject_name ? `Câu hỏi · ${item.question.subject_name}` : "Ngân hàng câu hỏi",
           to: `/question-bank?type=QUESTION&query=${encodeURIComponent(trimmed)}`,
+          kind: "academic",
+        });
+      } else if (item.type === "SUBJECT" && item.subject && validId(item.subject.subject_id) && others.length < 4) {
+        others.push({
+          id: `subject-${item.subject.subject_id}`,
+          label: item.subject.subject_name || "Môn học",
+          sublabel: item.subject.subject_code,
+          to: `/practice-catalog?subject=${item.subject.subject_id}`,
           kind: "academic",
         });
       } else if (item.type === "SESSION" && item.session && validId(item.session.session_id) && others.length < 4) {

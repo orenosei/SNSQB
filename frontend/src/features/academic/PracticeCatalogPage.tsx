@@ -27,14 +27,14 @@ interface PracticeSet {
 export function PracticeCatalogPage() {
   const [params, setParams] = useSearchParams();
   const { state } = useLocation();
-  const term = params.get("q") || "";
+  const term = (params.get("q") || "").trim().slice(0, 120);
   const [draft, setDraft] = useState(term);
   useEffect(() => setDraft(term), [term]);
   const subject = routeId(params.get("subject") || undefined);
   const subjects = useSubjects();
   const subjectName = subjects.data?.find((item) => item.subject_id === subject)?.name;
   const catalogUrl = term ? `/practice-catalog?${new URLSearchParams({ q: term })}` : "/practice-catalog";
-  const backTo = useBackTarget(catalogUrl, ["/question-bank", "/submissions"]);
+  const backTo = useBackTarget(catalogUrl, ["/question-bank", "/submissions", "/search"]);
 
   const topics = useQuery({
     queryKey: ["academic", "topics", subject],
@@ -80,6 +80,7 @@ export function PracticeCatalogPage() {
         <SearchForm
           compact
           label="Tìm bộ luyện tập"
+          maxLength={120}
           value={draft}
           onChange={setDraft}
           placeholder="Tiêu đề hoặc mã bộ"

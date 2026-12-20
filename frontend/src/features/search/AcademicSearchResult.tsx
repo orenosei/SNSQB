@@ -94,12 +94,13 @@ export function AcademicSearchResult({ item }: { item: SearchResultItemDto }) {
           MÔN HỌC · {item.subject.subject_code}
         </p>
         <h2>{item.subject.subject_name || "Môn học"}</h2>
-        {item.subject.subject_name && (
+        {validId(item.subject.subject_id) && (
           <Link
             className="text-button"
-            to={`/question-bank?type=SESSION&query=${encodeURIComponent(item.subject.subject_name)}`}
+            to={`/practice-catalog?subject=${item.subject.subject_id}`}
+            state={{ backTo: pathname + search }}
           >
-            Tìm bộ câu hỏi theo tên môn →
+            Xem bộ luyện tập theo môn →
           </Link>
         )}
       </article>

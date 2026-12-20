@@ -1,3 +1,4 @@
+import { useBackTarget } from "../../lib/useBackTarget";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Navigate, useNavigate, useParams } from "react-router";
@@ -21,6 +22,7 @@ import { usePublicProfile, useRelationship } from "./api";
 import { RelationshipActions } from "./RelationshipActions";
 
 export function UserPage() {
+  const backTo = useBackTarget("/friends", ["/search"]);
   const { userId } = useParams();
   const id = routeId(userId);
   const me = useProfile();
@@ -43,7 +45,7 @@ export function UserPage() {
   if (!id) {
     return (
       <div className="x-feed-page">
-        <StickyHeader title="Trang cá nhân" backTo="/friends" />
+        <StickyHeader title="Trang cá nhân" backTo={backTo} />
         <div style={{ padding: 16 }}>
           <ErrorNotice message="Mã người dùng không hợp lệ." />
         </div>
@@ -63,7 +65,7 @@ export function UserPage() {
     <div className="x-feed-page">
       <StickyHeader
         title="Trang cá nhân"
-        backTo="/friends"
+        backTo={backTo}
       />
 
       {profile.isPending ? (

@@ -1,3 +1,4 @@
+import { nextSearchOffset } from "../search/api";
 import { useAssignedClasses } from "../course-classes/api";
 import type { BankConflictRequest, Game5Counts, Game5Detail, PageGroup, PageSubmission, Report, ReviewErrorRequest } from "../../lib/contracts/v2";
 import {
@@ -107,7 +108,7 @@ export function useBankSearch(query: string, type: "QUESTION" | "SESSION") {
         { query: query.trim() || undefined, type, after: pageParam, limit: 10 },
         signal,
       ),
-    getNextPageParam: (last, _pages, cursor) => nextCursor(last, cursor),
+    getNextPageParam: (last, _pages, cursor) => nextSearchOffset(last, cursor),
   });
 }
 export function useSubmissions(subject?: number, status?: string, enabled = true, q?: string) {

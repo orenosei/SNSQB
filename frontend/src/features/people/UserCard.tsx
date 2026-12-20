@@ -9,10 +9,12 @@ export function UserCard({
   person,
   subtitle,
   children,
+  backTo,
 }: {
   person: AuthorDto;
   subtitle?: string;
   children?: ReactNode;
+  backTo?: string;
 }) {
   const href = validId(person.user_id) ? `/users/${person.user_id}` : "/me";
   return (
@@ -23,7 +25,7 @@ export function UserCard({
           name={person.full_name}
           avatarUrl={person.avatar_url}
         >
-          <Link to={href} aria-label={person.full_name || "Thành viên"}>
+          <Link to={href} state={backTo ? { backTo } : undefined} aria-label={person.full_name || "Thành viên"}>
             <Avatar name={person.full_name} url={person.avatar_url} />
           </Link>
         </UserHoverCard>
@@ -33,7 +35,7 @@ export function UserCard({
             name={person.full_name}
             avatarUrl={person.avatar_url}
           >
-            <Link to={href}>
+            <Link to={href} state={backTo ? { backTo } : undefined}>
               <strong>{person.full_name || "Thành viên"}</strong>
             </Link>
           </UserHoverCard>

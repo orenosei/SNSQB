@@ -941,3 +941,19 @@ Lượt chạy với tài khoản test dừng ở timeout kết nối khi đăng
 File thay đổi gồm ExamPages.tsx, API học thuật, VideoPage.tsx, PostForm.tsx, academic-fixture.ts, exams-phase-b5.spec.ts và bốn tài liệu audit.
 
 Build, lint, typecheck, inventory 191 operation và DTO 56 schema PASS. Playwright toàn suite chạy 426 ca. **320 PASS UI mock** (160 desktop, 160 mobile), **23 FAIL chạy thật** do timeout kết nối API ẩn danh, **83 SKIP** theo điều kiện runtime. Không có lỗi UI mock. Các ca mới kiểm cursor, giới hạn tồn câu và subject_id ở cả hai viewport. Hồi quy mock bao gồm học thuật light/dark, xuất PDF/XLSX, tiếp tục multipart và refresh cookie.
+
+## Phase C1 · Tìm kiếm nâng cao
+
+- Kết quả ALL phân nhóm USER, POST, QUESTION, SESSION, SUBJECT và dùng lại UI theo từng loại. SUBJECT mở danh mục luyện tập theo ID. Hồ sơ mở từ kết quả có đường quay lại URL tìm kiếm. Bài trong kết quả thiếu metadata visibility nên card bỏ nhãn phạm vi.
+- GET /search chỉ gửi query, type, after và limit. C1 dùng offset số server trả, chặn offset không tiến và loại trùng theo cặp loại/ID. Query key tách theo từ khóa và loại, response cũ không thay danh sách hiện hành. Typeahead bỏ gợi ý cũ khi từ khóa đang debounce. Xóa từ khóa giữ tab đang chọn.
+- Luồng học thuật giữ QUESTION/SESSION riêng, lọc môn và q ở practice-catalog, lọc chủ đề theo dữ liệu đọc riêng, q và trạng thái trên phiên cá nhân, q/lớp/before/after trên hàng duyệt. Catalog giữ giới hạn q 120 ký tự. Swagger thiếu filter môn, chủ đề và sort cho GET /search. Cursor chuỗi chat và cursor số lịch sử học thuật/leaderboard tiếp tục dùng handler riêng.
+- GET /search/saved đọc gần đây và trending. POST /search/saved ghi khi người dùng xác nhận ở ô tìm kiếm. DELETE xóa mục và làm mới cache. Tab và URL trực tiếp không cần POST. Gợi ý kết bạn riêng thiếu contract. Quyền kết quả và tài nguyên thuộc các endpoint backend.
+- Đề bài tr.29 cần kiểm từ khóa có dấu, không dấu và ví dụ “đội bóng Nam Việt đá” so với “đội bóng Việt Nam đá”. Mock kiểm frontend chuyển nguyên Unicode/thứ tự từ, không xử lý xếp hạng thay backend. **BLOCKED** kiểm chất lượng và quyền thật qua hai role cho tới khi TLS phục hồi.
+
+Functional coverage giữ **67/157 (42,7%)**, transport và call site **156/157**. GET /search giữ P vì chất lượng full-text, nhánh ALL/SUBJECT và visibility live chưa được xác minh. RT14 hoàn thiện nhánh UI và offset, RT15 vẫn cần contract.
+
+File thay đổi gồm SearchPage.tsx, AcademicSearchResult.tsx, search/api.ts, SearchTypeahead.tsx, UserCard.tsx, UserPage.tsx, PostCard.tsx, academic/api.ts, BankPage.tsx, PracticeCatalogPage.tsx, search-phase-c1.spec.ts và bốn tài liệu audit.
+
+Kiểm thử cuối gồm **322 PASS UI mock, 0 FAIL** trên Chromium desktop/mobile. Build, lint, typecheck, inventory 191 operation và DTO 56 schema đều PASS. Hồi quy phủ light/dark, nhập Enter, lịch sử explicit, bộ lọc, offset, tải thêm và quay lại từ trang môn. Lượt đầu phát hiện đổi tab ngân hàng có thể làm mất bản nháp từ khóa. Đã tách đồng bộ trường nhập khỏi reset lựa chọn và chạy lại toàn bộ UI regression.
+
+Hai probe TLS đến backend thật đều timeout trước khi nhận HTTP. Live Student/Lecturer và việc chạy lại 23 ca API timeout B5 vẫn **BLOCKED**. Không gửi tài khoản test khi probe chưa qua. Lượt 322 ca chỉ gồm hai project UI.

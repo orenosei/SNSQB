@@ -18,6 +18,8 @@ import {
   getSavedSearches,
   saveSearch,
   searchTypes,
+  searchItems,
+  searchResultId,
   useSearch,
 } from "./api";
 
@@ -64,7 +66,11 @@ export function SearchPage() {
       void client.invalidateQueries({ queryKey: ["saved-searches"] }),
   });
 
-  const items = query.data?.pages.flatMap((page) => page.items || []) || [];
+  const items = searchItems(query.data?.pages);
+  const groups = (type === "ALL" ? searchTypes.filter(kind => kind !== "ALL") : [type])
+    .map(kind => ({ kind, items: items.filter(item => item.type === kind) }))
+    .filter(group => group.items.length);
+  const backTo = params.size ? `/search?${params}` : "/search";
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -91,6 +97,12 @@ export function SearchPage() {
             placeholder="Nhập tên, chủ đề hoặc nội dung…"
             required
           />
+          {(draft || term) && (
+            <button type="button" className="text-button" onClick={() => {
+              setDraft("");
+              setParams({ type });
+            }}>Xóa từ khóa</button>
+          )}
         </div>
         <TabBar
           tabs={tabs}
@@ -178,39 +190,45 @@ export function SearchPage() {
           {!items.length && !query.isError && (
             <EmptyState title="Chưa tìm thấy kết quả" />
           )}
-          <div className={type === "USER" ? "people-grid" : "x-post-list"}>
-            {items.map((item, index) =>
-              item.type === "USER" && item.user ? (
-                <UserCard
-                  key={`USER-${item.user.user_id || index}`}
-                  person={item.user}
-                  subtitle={item.user.school_faculty || item.user.bio}
-                />
-              ) : item.type === "POST" && item.post ? (
-                <PostCard
-                  key={`POST-${item.post.post_id || index}`}
-                  post={{
-                    post_id: item.post.post_id,
-                    content: item.post.content,
-                    created_at: item.post.created_at,
-                    react_count: item.post.react_count,
-                    comment_count: item.post.comment_count,
-                    author: {
-                      full_name: item.post.author_name,
-                      avatar_url: item.post.author_avatar_url,
-                    },
-                  }}
-                />
-              ) : (
-                <Suspense
-                  key={`${item.type}-${item.question?.question_id || item.session?.session_id || item.subject?.subject_id || index}`}
-                  fallback={<Loading label="Đang mở kết quả học tập…" />}
-                >
-                  <AcademicSearchResult item={item} />
-                </Suspense>
-              ),
-            )}
-          </div>
+          {groups.map(group => (
+            <section key={group.kind} aria-label={typeLabels[group.kind]}>
+              {type === "ALL" && <h2 className="x-search-summary">{typeLabels[group.kind]}</h2>}
+              <div className={group.kind === "USER" ? "people-grid" : "x-post-list"}>
+                {group.items.map((item) =>
+                  item.type === "USER" && item.user ? (
+                    <UserCard
+                      key={`USER-${searchResultId(item)}`}
+                      person={item.user}
+                      backTo={backTo}
+                      subtitle={item.user.school_faculty || item.user.bio}
+                    />
+                  ) : item.type === "POST" && item.post ? (
+                    <PostCard
+                      key={`POST-${searchResultId(item)}`}
+                      post={{
+                        post_id: item.post.post_id,
+                        content: item.post.content,
+                        created_at: item.post.created_at,
+                        react_count: item.post.react_count,
+                        comment_count: item.post.comment_count,
+                        author: {
+                          full_name: item.post.author_name,
+                          avatar_url: item.post.author_avatar_url,
+                        },
+                      }}
+                    />
+                  ) : (
+                    <Suspense
+                      key={`${item.type}-${searchResultId(item)}`}
+                      fallback={<Loading label="Đang mở kết quả học tập…" />}
+                    >
+                      <AcademicSearchResult item={item} />
+                    </Suspense>
+                  ),
+                )}
+              </div>
+            </section>
+          ))}
           {query.isError && (
             <QueryError
               error={query.error}
