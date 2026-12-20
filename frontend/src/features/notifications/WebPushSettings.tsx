@@ -5,13 +5,7 @@ import { errorMessage } from "../../lib/api";
 import { useProfile } from "../profile/api";
 import { pushConfigured } from "./firebaseConfig";
 
-function storedFid(key: string) {
-  try {
-    return localStorage.getItem(key) || "";
-  } catch {
-    return "";
-  }
-}
+import { pushForUser, pushStateChanged } from "./pushState";
 
 export function WebPushSettings() {
   const id = useProfile().data?.user_id;
@@ -23,46 +17,49 @@ export function WebPushSettings() {
       </p>
     );
   if (!id) return null;
-  return <DevicePushSettings key={id} storageKey={`snsqb.web-push.${id}`} />;
+  return <DevicePushSettings key={id} userId={id} />;
 }
 
-function DevicePushSettings({ storageKey }: { storageKey: string }) {
-  const [fid, setFid] = useState(() => storedFid(storageKey));
+function DevicePushSettings({ userId }: { userId: number }) {
   const supported =
     "Notification" in window &&
     "serviceWorker" in navigator &&
     "PushManager" in window;
   const [permission, setPermission] = useState(() => supported ? Notification.permission : undefined);
+  const [fid, setFid] = useState(() => pushForUser(userId) || "");
   useEffect(() => {
     if (!supported) return;
-    const syncPermission = () => setPermission(Notification.permission);
+    const syncPermission = () => {
+      setPermission(Notification.permission);
+      setFid(pushForUser(userId) || "");
+    };
     window.addEventListener("focus", syncPermission);
-    return () => window.removeEventListener("focus", syncPermission);
-  }, [supported]);
+    window.addEventListener(pushStateChanged, syncPermission);
+    window.addEventListener("storage", syncPermission);
+    return () => {
+      window.removeEventListener("focus", syncPermission);
+      window.removeEventListener(pushStateChanged, syncPermission);
+      window.removeEventListener("storage", syncPermission);
+    };
+  }, [supported, userId]);
   const permissionDenied = permission === "denied";
   const change = useMutation({
     mutationFn: async () => {
       const push = await import("./webPush");
-      if (!fid) return push.enableWebPush();
-      await push.disableWebPush(fid);
+      if (!fid) return push.enableWebPush(userId);
+      await push.disableWebPush(userId);
       return "";
     },
     onSettled: () => {
       if (supported) setPermission(Notification.permission);
     },
-    onSuccess: (newFid) => {
-      setFid(newFid);
-      try {
-        if (newFid) localStorage.setItem(storageKey, newFid);
-        else localStorage.removeItem(storageKey);
-      } catch {
-        /* Local storage may be disabled. */
-      }
-    },
+    onSuccess: setFid,
   });
   return (
     <section className="surface rewards-panel">
       <h2>Thông báo trên trình duyệt này</h2>
+      {permission === "default" && <p>Trình duyệt chưa được cấp quyền thông báo.</p>}
+      {permission === "granted" && <p>Trình duyệt đã cấp quyền thông báo.</p>}
       {permissionDenied && <p>Trình duyệt đã chặn thông báo. Bạn có thể đổi quyền trong cài đặt của trang.</p>}
       {supported ? (
         <button

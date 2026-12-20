@@ -51,7 +51,10 @@ export function NotificationsPage() {
     queryKey: ["notifications"],
     initialPageParam: undefined as number | undefined,
     queryFn: ({ pageParam }) => getNotifications(pageParam),
-    getNextPageParam: (last, _pages, cursor) => nextCursor(last, cursor),
+    getNextPageParam: (last, _pages, cursor, cursors) => {
+      const next = nextCursor(last, cursor);
+      return cursors.includes(next) ? undefined : next;
+    },
     refetchInterval: 30000,
   });
   const markOne = useMutation({
@@ -65,7 +68,13 @@ export function NotificationsPage() {
       void client.invalidateQueries({ queryKey: ["notifications"] }),
   });
 
-  const items = query.data?.pages.flatMap((page) => page.items || []) || [];
+  const seen = new Set<number>();
+  const items = (query.data?.pages.flatMap((page) => page.items || []) || []).filter(item => {
+    if (!validId(item.notification_id)) return true;
+    if (seen.has(item.notification_id)) return false;
+    seen.add(item.notification_id);
+    return true;
+  });
   const unread = query.data?.pages[0]?.unread_count || 0;
 
   return (
@@ -234,7 +243,7 @@ export function NotificationDetailPage() {
   const summary = missing
     ? listed ?? fallback.data?.items?.find(entry => entry.notification_id === id)
     : undefined;
-  const item = query.isError ? summary : query.data;
+  const item = query.isError ? summary : query.data?.notification_id === id ? query.data : undefined;
   const destination = item && notificationDestination(item, canReview);
   const loading = query.isPending || (missing && !listed && fallback.isFetching && !summary);
   const detailError = status === 403

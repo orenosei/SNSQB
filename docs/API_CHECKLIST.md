@@ -989,3 +989,60 @@ Mock riêng C3 kiểm payload Game 2/4, nhánh chưa có chế độ Game 3 riê
 - `frontend/src/features/rewards/MoreGames.tsx` và `RewardsPages.tsx`
 - `frontend/tests/e2e/games-phase-c3.spec.ts`
 - `docs/API_CHECKLIST.md`, `FULL_API_AUDIT.md`, `FUNCTIONAL_GAP_REPORT.md`, `REQUIREMENT_TRACEABILITY_MATRIX.md`
+
+## Phase C2 · Thông báo và Web Push
+
+Nguồn đối chiếu [đề bài tr.9,26,29,36,50,65](source/requirements.pdf), [Swagger v2](source/openapi_v2.json), [RT35–RT38](REQUIREMENT_TRACEABILITY_MATRIX.md) và [sự cố chi tiết](BACKEND_ISSUES.md).
+
+### Operation và điều kiện nghiệm thu
+
+| Operation | Trạng thái audit | Bằng chứng C2 và phần cần xác minh |
+|---|---|---|
+| `GET /notifications` | FULLY_IMPLEMENTED | Dùng cursor, bỏ mục trùng và dừng cursor lặp. Tổng chưa đọc lấy từ trang đầu và đồng bộ với rail/dock qua cùng tiền tố cache. Mock C2 và bằng chứng đọc live từ audit trước. Push delivery theo dõi riêng. |
+| `GET /notifications/{id}` | BACKEND_BLOCKED | Swagger mô tả **tổng kết, trừ điểm, kiểm duyệt**; chưa xác nhận whitelist chính xác. Lịch sử audit ghi 404/1012 trên loại thường, cả hai role. Mock có 200, 403, 404 cùng ID/khác ID và 410 của nội dung đích. Bản tóm tắt cùng ID chỉ dùng khi 404, 403 ẩn nội dung. |
+| `POST /notifications/{id}/read` | FULLY_IMPLEMENTED | Mock và live lịch sử. Làm mới cache danh sách, badge và chi tiết khi thành công; đích mất quyền có xử lý tại trang đích. |
+| `POST /notifications/read-all` | PARTIALLY_IMPLEMENTED | Mock kiểm request và đồng bộ danh sách, badge, lỗi/tải lại. Live cần hộp thư test biệt lập. |
+| `GET /settings/push` | PARTIALLY_IMPLEMENTED | Đã đọc live ở đợt trước. Tách trạng thái tài khoản khỏi permission trên thiết bị; dùng DTO đọc và giá trị server để dựng form. Còn nghiệm thu ý nghĩa âm thanh theo môi trường Web. |
+| `PUT /settings/push` | PARTIALLY_IMPLEMENTED | Giữ draft khi lỗi, đồng bộ lại theo phản hồi lưu. Gửi master, bốn tùy chọn xã hội, danh mục, quiet hours, sound, vibration; loại `social_trial`. Live persistence và delivery còn BLOCKED. |
+| `GET /devices` | FULLY_IMPLEMENTED | Roster phiên đăng nhập, có `is_current_device`, không trả FID/permission. Không dùng roster để suy ra đã đăng ký push. |
+| `POST /devices/fid` | PARTIALLY_IMPLEMENTED | SDK trả FID, đồng bộ sau bật quyền hoặc khi lấy FID mới, kiểm phiên, không gọi lại cùng FID trong cùng phiên. Xử lý thiết bị khác đã liên kết qua lỗi API. Mock cấp quyền và FID đổi; cần test staging thực. |
+| `POST /devices/fid/unregister` | PARTIALLY_IMPLEMENTED | Gỡ hiển thị worker, gọi API của phiên sở hữu trước logout trong thời gian giới hạn, và gỡ đăng ký phía Firebase. Mock khi thu hồi permission và logout; cần xác minh bản ghi Firebase và backend thật. |
+
+### Ma trận sự kiện
+
+Mọi dòng có enum dùng `NotificationDto` và kiểm quyền người nhận qua API. `pending` và `pushed` là metadata của sự kiện cụ thể, không xác nhận cả loại sự kiện hỗ trợ push. “Có tùy chọn” xác nhận contract cài đặt; xác minh Firebase delivery của mọi dòng vẫn **BLOCKED**.
+
+| Event | In-app và metadata | Đích Web | Web Push / quyền / test |
+|---|---|---|---|
+| Bình luận mới | `NEW_COMMENT`, `source`, `actor_count`, `event_count` | `/comments/:id` hoặc bài viết | PDF tr.26 và tùy chọn `comments`; mock resolver theo target. |
+| Phản hồi bình luận | `COMMENT_REPLY`, `source`, `parent_comment_id` | Thread `/comments/:id` | Tùy chọn `replies`; mock thread, fallback và đánh dấu đã đọc. |
+| Lời mời kết bạn | `FRIEND_REQUEST`, actor, metadata nhóm | Bạn bè hoặc URL nội bộ hợp lệ | PDF tr.26 và `invitations`; danh sách/mock và tương tác lịch sử. |
+| Chấp nhận kết bạn | `FRIEND_ACCEPTED`, actor/USER | Hồ sơ của actor hoặc USER | Tùy chọn `acceptances`; mock chi tiết 200 và URL hồ sơ. |
+| Tin nhắn | Không có enum notification riêng; realtime dùng STOMP | Chat hiện hữu, `CONVERSATION` nếu là target hợp lệ | PDF tr.26 nêu push; chưa có contract payload/fixture FCM. STOMP test theo B2. |
+| Duyệt câu hỏi | `QUESTION_APPROVED`, QUESTION/SESSION nếu server trả | URL nội bộ hợp lệ hoặc phiên; QUESTION đơn lẻ thiếu route chi tiết | Không thấy tùy chọn riêng; danh mục ACADEMIC có thể cấu hình, mapping gửi chưa xác minh. |
+| Báo lỗi câu hỏi | `QUESTION_ERROR_REPORTED`, QUESTION | Mở phiếu trên hàng đợi Lecturer theo quyền lớp/môn | Không có cờ push riêng; mock luồng báo lỗi và kiểm quyền ở Phase 2. |
+| Trừ điểm do câu sai | `QUESTION_ERROR_PENALTY` | Chi tiết theo người nhận, mở target khi hợp lệ | Swagger mô tả nhóm detail; chưa có live fixture. |
+| Tổng kết Game 5 | `GAME5_SEMESTER_RECAP`, `confirmed_questions` | Chi tiết recap, không công khai trước khi server trả | Chưa xác minh push; cần học kỳ test có kết toán. |
+| Trao/thu hồi huy hiệu | `EARNED_BADGE`, `BADGE_REVOKED`, BADGE | `/badges/:id` nếu truy cập được | Chưa xác minh push, đọc UI huy hiệu và resolver. |
+| Vinh danh leaderboard | `LEADERBOARD_HONOR`, target/URL | Xếp hạng hoặc bài vinh danh được server dẫn | Chưa xác minh push. Feed có event riêng và mock hiển thị. |
+| Kết quả Game 1, 2, 3, 4, 6 | Không có enum kết quả chung; lịch sử dự đoán | `/rewards?tab=predictions` từ UI lịch sử | Chưa có contract push. Mock lịch sử Phase C3. |
+| Xem xét báo cáo | `REPORT_REVIEWED`, target tùy sự kiện | Chi tiết hoặc đích nội bộ hợp lệ | Không có tùy chọn riêng; chưa có fixture phát sự kiện. |
+| Kiểm duyệt | `MODERATION_NOTICE`, target tùy sự kiện | Chi tiết hoặc đích nội bộ hợp lệ | Swagger mô tả nhóm detail; chưa có fixture nhận, thao tác Admin ngoài phạm vi. |
+| Thích bài, bạn bè đăng bài | Không có enum riêng trong notification DTO | Feed/bài viết từ UI | PDF tr.26 nêu push; chưa có contract payload hoặc bằng chứng delivery. |
+| Đăng nhập thiết bị khác, cảnh báo tài khoản | Không có enum riêng; danh sách thiết bị là API độc lập | Cài đặt thiết bị khi người dùng tự mở | PDF tr.26,36 nêu cảnh báo; chưa có payload hoặc môi trường kiểm chứng. |
+
+### Cấu hình và quyền riêng tư
+
+- Bản build dùng các biến `VITE_FIREBASE_*` trong [mẫu môi trường](../frontend/.env.example). File `.env` local chưa có giá trị cho cả năm biến Firebase Web. Cần origin HTTPS staging, Firebase Web app đúng dự án, sender ID và Web Push VAPID public key khớp với bên gửi. Không nhúng khóa máy chủ hay service-account.
+- Worker được Vite đóng gói cùng origin, mặc định scope thư mục chứa script. Worker phát tín hiệu làm mới khi foreground, hiển thị tiêu đề/nội dung chung khi background và mở hộp thông báo khi nhấn. Đích sâu chỉ được lấy qua API có xác thực vì chưa có contract FCM chứa ID/URL và định danh người nhận. Cần kiểm scope thực tế, cập nhật worker cũ và thử thông báo tồn hàng đợi trên staging.
+- Deny/thu hồi quyền được đối chiếu khi focus. Mỗi đăng ký được gắn với tài khoản hiện tại trong browser storage; việc gửi API vẫn dùng quyền phiên. Logout hạ quyền hiển thị worker trước khi gỡ FID. Nội dung payload riêng không được dùng để dựng thông báo hệ điều hành.
+- RT38 giữ `sound_enabled` như giá trị cấu hình. PDF tr.26/29 nêu âm mặc định/giọng thu âm; chưa có contract tải và chọn âm tùy biến, và chưa nghiệm thu chính sách âm thanh hệ điều hành trên Web.
+
+### Kết quả và coverage
+
+- Transport và call site giữ **156/157**. Functional F **68/157 → 69/157 (43,3% → 43,9%)**, nhóm thông báo/settings **1/6 → 2/6**. Chỉ GET danh sách thông báo chuyển P → F. FID, ghi cài đặt và read-all giữ P; chi tiết giữ B.
+- Build, lint, typecheck, inventory 191 operation và kiểm 56 DTO đều PASS. Playwright UI mock **338 PASS, 0 FAIL**, 169 ca mỗi viewport, gồm bốn lượt của hai ca C2 mới.
+- Live **BLOCKED**. Hai lượt kiểm qua mạng được phép nhận HTTP 502 tại OpenAPI, lượt kiểm `GET /notifications` ẩn danh cũng nhận 502. Không gửi credentials, không chạy lại 23 ca B5, C1/C3 hoặc mutation fixture. Firebase staging, quyền hai role và delivery thật chưa có kết quả C2.
+- Fixture cần có hộp thư riêng của Student/Lecturer, đủ ba nhóm detail Swagger mô tả, tác nhân tương tác xã hội riêng và origin/firebase có thể gửi thử foreground/background và sau logout.
+
+File thay đổi gồm AppShell, NotificationsPage, SettingsPage, WebPushSettings, webPush, pushState, pushWorker, test Playwright `notifications-phase-c2.spec.ts` và bốn tài liệu audit.

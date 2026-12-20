@@ -44,8 +44,8 @@ export function NotificationSettingsPage() {
   return <PushSettingsForm initial={query.data} />;
 }
 
-function PushSettingsForm({ initial }: { initial: PushSettings }) {
-  const [settings, setSettings] = useState<UpdatePushSettingsRequestDto>(() => ({
+function editableSettings(initial: PushSettings): UpdatePushSettingsRequestDto {
+  return {
     push_enabled: initial.push_enabled,
     sound_enabled: initial.sound_enabled,
     vibration_enabled: initial.vibration_enabled,
@@ -60,12 +60,20 @@ function PushSettingsForm({ initial }: { initial: PushSettings }) {
       start_time: initial.quiet_hours?.start_time || "22:00",
       end_time: initial.quiet_hours?.end_time || "07:00",
     },
-  }));
+  };
+}
+
+function PushSettingsForm({ initial }: { initial: PushSettings }) {
+  const [draft, setSettings] = useState<UpdatePushSettingsRequestDto>();
+  const settings = draft ?? editableSettings(initial);
   const client = useQueryClient();
   const save = useMutation({
     mutationFn: updateSettings,
-    onSuccess: () =>
-      void client.invalidateQueries({ queryKey: ["push-settings"] }),
+    onSuccess: (saved) => {
+      if (saved) client.setQueryData(["push-settings"], saved);
+      else void client.invalidateQueries({ queryKey: ["push-settings"] });
+      setSettings(undefined);
+    },
   });
 
   function submit(event: FormEvent) {
@@ -109,7 +117,7 @@ function PushSettingsForm({ initial }: { initial: PushSettings }) {
             ] as const).map(([key, label]) => (
               <SwitchToggle key={key} label={label} checked={!!settings[key]} onChange={checked => {
                 save.reset();
-                setSettings(value => ({ ...value, [key]: checked }));
+                setSettings({ ...settings, [key]: checked });
               }} />
             ))}
 
@@ -187,7 +195,7 @@ function PushSettingsForm({ initial }: { initial: PushSettings }) {
             )}
 
             {save.isError && <ErrorNotice message={errorMessage(save.error)} />}
-            {save.isSuccess && (
+            {save.isSuccess && !draft && (
               <p role="status" className="notice notice-success">
                 Đã lưu cài đặt.
               </p>

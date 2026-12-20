@@ -99,26 +99,21 @@ export function AppShell() {
   const location = useLocation();
   const client = useQueryClient();
 
+  const pushUserId = profile.data?.user_id;
   useEffect(() => {
-    if (!pushConfigured) return;
+    if (!pushConfigured || !pushUserId) return;
     let cancelled = false;
     let unsubscribe: (() => void) | undefined;
-    void import("../features/notifications/webPush")
-      .then(({ watchWebPush }) =>
-        watchWebPush(() => {
-          void client.invalidateQueries({ queryKey: ["notifications"] });
-        }),
-      )
-      .then((cleanup) => {
-        if (cancelled) cleanup?.();
-        else unsubscribe = cleanup;
-      })
-      .catch(() => undefined);
+    void import("../features/notifications/webPush").then(({ watchWebPush }) => {
+      if (!cancelled) unsubscribe = watchWebPush(pushUserId, () => {
+        void client.invalidateQueries({ queryKey: ["notifications"] });
+      });
+    }).catch(() => undefined);
     return () => {
       cancelled = true;
       unsubscribe?.();
     };
-  }, [client]);
+  }, [client, pushUserId]);
 
   const path = location.pathname;
   const surfaceRef = useRef<HTMLElement>(null);
@@ -161,6 +156,14 @@ export function AppShell() {
   const signOut = useMutation({
     mutationFn: async () => {
       await client.cancelQueries();
+      if (pushConfigured && pushUserId) {
+        await import("../features/notifications/webPush")
+          .then(({ disableWebPush }) => Promise.race([
+            disableWebPush(pushUserId),
+            new Promise<void>(resolve => window.setTimeout(resolve, 4500)),
+          ]))
+          .catch(() => undefined);
+      }
       await logout();
     },
     onSettled: (_data, error) => {
