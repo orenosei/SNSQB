@@ -122,11 +122,13 @@ const socialSurfaces = [
   ["/settings/devices", "Thiết bị đăng nhập"], ["/settings/account-deletion", "Xóa tài khoản"],
   ["/settings/profile", "Chỉnh sửa hồ sơ"], ["/me", "Hồ sơ của bạn"],
   ["/videos", "Video bài giảng"], ["/rewards?tab=games", "Hoạt động & Thành tích"],
-  ["/badges", "Huy hiệu"], ["/badges/1", "Chi tiết huy hiệu"], ["/cosmetics", "Vật phẩm trang trí"],
+  ["/badges", "Huy hiệu"], ["/badges?tab=mine", "Huy hiệu"], ["/badges/1", "Chi tiết huy hiệu"],
+  ["/users/202/badges", "Huy hiệu của người dùng"], ["/cosmetics", "Vật phẩm trang trí"],
+  ["/rewards?tab=leaderboard", "Hoạt động & Thành tích"],
 ] as const;
 
 test("social and settings surfaces fit both themes at the project viewport", async ({ page }) => {
-  test.setTimeout(90_000);
+  test.setTimeout(150_000);
   await installSocialMock(page, socialState());
   const reads: Record<string, unknown> = {
     "/conversations": { items: [] }, "/conversations/group/invitations": { items: [] },
@@ -134,7 +136,9 @@ test("social and settings surfaces fit both themes at the project viewport", asy
     "/users/me/deletion": null, "/video-posts": { items: [] },
     "/games/prediction/active-session": {}, "/games/my-predictions": { contents: [] },
     "/sessions/my-enrolled-course-classes": [], "/sessions/my-submissions": { contents: [] }, "/subjects": [],
-    "/badges": [], "/badges/1": { badge_id: 1, name: "Huy hiệu test" },
+    "/badges": [{ badge_id: 1, name: "Huy hiệu test" }],
+    "/badges/me": [], "/badges/users/202": [], "/badges/1": { badge_id: 1, name: "Huy hiệu test" },
+    "/games/leaderboard": { entries: [] },
     "/cosmetics/shop": { items: [] }, "/cosmetics/my-inventory": {},
     "/notifications/1": { notification_id: 1, title: "Thông báo test" },
     "/comments/1/context": [{ comment_id: 1, target_type: "POST", target_id: 10, content: "Thảo luận test" }],
@@ -150,7 +154,7 @@ test("social and settings surfaces fit both themes at the project viewport", asy
 
 for (const role of ["STUDENT", "LECTURER"] as const) {
   test(`academic surfaces fit both themes for ${role}`, async ({ page }) => {
-    test.setTimeout(90_000);
+    test.setTimeout(150_000);
     await installAcademicMock(page, academicState(), role);
     await page.route("**/api/v1/sessions/practice-catalog?*", route => route.fulfill({ json: ok({ contents: [] }) }));
     await page.route("**/api/v1/lecturer/course-classes/100**", route => route.fulfill({
@@ -183,11 +187,33 @@ async function verifySurfaces(page: import("@playwright/test").Page, routes: rea
     // Reload reads the chosen theme and creates an independent memory-only session.
     await signIn(page);
     await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+    const mutedContrast = await page.evaluate(() => {
+      const tokens = getComputedStyle(document.documentElement);
+      function luminance(token: string) {
+        const hex = tokens.getPropertyValue(token).trim();
+        const rgb = [1, 3, 5].map(index => parseInt(hex.slice(index, index + 2), 16) / 255)
+          .map(value => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
+        return 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2];
+      }
+      const foreground = luminance("--x-text-muted");
+      return Math.min(...["--x-bg", "--x-surface", "--x-surface-input"].map(token => {
+        const background = luminance(token);
+        return (Math.max(background, foreground) + 0.05) / (Math.min(background, foreground) + 0.05);
+      }));
+    });
+    expect(mutedContrast, `Muted text contrast in ${theme}`).toBeGreaterThanOrEqual(4.5);
     for (const [path, title, role = "heading"] of routes) {
       await goTo(page, path);
       await expect(page.getByRole("main").getByRole(role, { name: title, exact: true }).first()).toBeVisible();
-      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
-        { message: `${path} in ${theme}` }).toBe(true);
+      for (const width of [320, 393, 699, 700, 1024, 1440]) {
+        await page.setViewportSize({ width, height: 800 });
+        await expect.soft.poll(() => page.evaluate(() => {
+          const main = document.querySelector("main");
+          return document.documentElement.scrollWidth <= innerWidth &&
+            !!main && main.getBoundingClientRect().width > 0 &&
+            main.getBoundingClientRect().right <= innerWidth + 1;
+        }), { message: `${path}, ${theme}, ${width}px`, timeout: 800 }).toBe(true);
+      }
     }
   }
   expect(errors).toEqual([]);

@@ -276,7 +276,9 @@ async function refreshSession(session: Tokens): Promise<Tokens> {
       rotateTokens(tokens);
       return tokens;
     } catch (error) {
-      if (getSession().tokens === session && !sessionRestoreSuppressed())
+      if (getSession().tokens === session && !sessionRestoreSuppressed() &&
+          (error instanceof ApiError || (axios.isAxiosError(error) &&
+            [400, 401, 403].includes(error.response?.status ?? 0))))
         setSession(null, "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.");
       throw error;
     }
@@ -336,11 +338,18 @@ api.interceptors.response.use(
   },
 );
 
+export function isAccessDenied(error: unknown) {
+  return axios.isAxiosError(error) &&
+    (error.response?.status === 401 || error.response?.status === 403);
+}
+
 export function errorMessage(error: unknown): string {
   if (error instanceof ApiError) return error.message;
   if (axios.isAxiosError(error)) {
     if (!error.response)
       return "Không thể kết nối máy chủ. Vui lòng kiểm tra mạng và thử lại.";
+    if ([502, 503, 504].includes(error.response.status))
+      return "Máy chủ tạm thời không khả dụng. Vui lòng thử lại sau.";
     if (error.response.status === 400)
       return "Thông tin không hợp lệ. Vui lòng kiểm tra lại.";
     if (error.response.status === 401)

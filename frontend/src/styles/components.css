@@ -192,6 +192,7 @@ dialog.confirm-dialog::backdrop {
 dialog.workspace-modal {
   width: min(600px, 94vw);
   max-height: 90vh;
+  max-height: 90dvh;
   padding: 0 20px 20px;
 }
 dialog.workspace-modal .modal-title {

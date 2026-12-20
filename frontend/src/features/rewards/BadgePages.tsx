@@ -1,3 +1,4 @@
+import { isAxiosError } from "axios";
 import { Award } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams, useSearchParams } from "react-router";
@@ -8,17 +9,58 @@ import { StickyHeader } from "../../components/ui/StickyHeader";
 import { formatTime, routeId, validId } from "../../lib/cursor";
 import { readRewards } from "./api";
 import { RewardsTabs } from "./RewardsPages";
+import type { BadgeResponseDto, UserBadgeResponseDto } from "../../lib/contracts/v2";
 
-interface Badge {
-  badge_id: number;
-  name?: string;
-  description?: string;
-  icon_url?: string;
-  badge_tier?: string;
-  earned_at?: string;
-  total_earned_users?: number;
-  active?: boolean;
+type Badge = BadgeResponseDto & UserBadgeResponseDto;
+
+type BadgeCriteriaDetails = NonNullable<BadgeResponseDto["criteria"]> & {
+  threshold?: number;
+  streak_days?: number;
+  approved_questions_count?: number;
+  subject_code?: string;
+  target_rank?: number;
+  period?: "SUBJECT" | "SEMESTER";
+};
+
+const events: Record<NonNullable<BadgeResponseDto["badge_trigger_event"]>, string> = {
+  APPROVED_QUESTIONS: "Câu hỏi được duyệt",
+  PROPOSED_QUESTIONS: "Câu hỏi đề xuất",
+  REVIEWED_SESSIONS: "Phiên đã duyệt",
+  ACCEPTED_FRIENDS: "Kết bạn thành công",
+  PUBLIC_POINTS: "Điểm công khai",
+  STUDY_STREAK: "Chuỗi học tập",
+  LEADERBOARD_RANK: "Thứ hạng",
+  MANUAL_GRANT: "Trao theo quyết định",
+};
+
+function criterionLabel(badge: Badge) {
+  const criterion: BadgeCriteriaDetails | undefined = badge.criteria;
+  switch (criterion?.type) {
+    case "COUNTER_THRESHOLD":
+      return validId(criterion.threshold) ? `Ngưỡng cần đạt: ${criterion.threshold}` : undefined;
+    case "STREAK":
+      return validId(criterion.streak_days) ? `${criterion.streak_days} ngày liên tiếp` : undefined;
+    case "SUBJECT_MASTERY":
+      return validId(criterion.approved_questions_count)
+        ? `${criterion.approved_questions_count} câu hỏi được duyệt${criterion.subject_code ? ` · ${criterion.subject_code}` : ""}` : undefined;
+    case "LEADERBOARD_RANK":
+      return validId(criterion.target_rank)
+        ? `Top ${criterion.target_rank}${criterion.period === "SEMESTER" ? " học kỳ" : criterion.period === "SUBJECT" ? " theo môn" : ""}` : undefined;
+    case "MANUAL_GRANT":
+      return "Trao theo quyết định";
+  }
 }
+
+function useBadgeCollection(path: string, enabled = true) {
+  return useQuery({
+    queryKey: ["rewards", path],
+    queryFn: ({ signal }) => readRewards<Badge[]>(path, signal),
+    enabled,
+    staleTime: path === "/badges" ? undefined : 0,
+    refetchOnMount: path === "/badges" ? true : "always",
+  });
+}
+
 const tiers: Record<string, string> = {
   BRONZE: "Đồng",
   SILVER: "Bạc",
@@ -29,11 +71,14 @@ const tiers: Record<string, string> = {
 function BadgeCard({
   badge,
   detail = false,
+  earned,
 }: {
   badge: Badge;
   detail?: boolean;
+  earned?: boolean;
 }) {
   const icon = imageUrl(badge.icon_url);
+  const criterion = detail && criterionLabel(badge);
   return (
     <article className="surface rewards-panel badge-card">
       {icon ? (
@@ -55,6 +100,11 @@ function BadgeCard({
           <p>{tiers[badge.badge_tier] || badge.badge_tier}</p>
         )}
         {badge.description && <p>{badge.description}</p>}
+        {earned != null && <p>{earned ? "Đã đạt" : "Chưa đạt"}</p>}
+        {criterion && <p>{criterion}</p>}
+        {detail && badge.badge_trigger_event && badge.badge_trigger_event !== "MANUAL_GRANT" && (
+          <p className="muted">{events[badge.badge_trigger_event]}</p>
+        )}
         {badge.earned_at && <p>Nhận ngày {formatTime(badge.earned_at)}</p>}
         {detail && badge.total_earned_users != null && (
           <p>{badge.total_earned_users} người đã nhận</p>
@@ -66,11 +116,13 @@ function BadgeCard({
 }
 
 function BadgeList({ path }: { path: string }) {
-  const query = useQuery({
-    queryKey: ["rewards", path],
-    queryFn: ({ signal }) => readRewards<Badge[]>(path, signal),
-  });
-  if (query.isPending) return <Loading label="Đang tải huy hiệu…" />;
+  const catalog = path === "/badges";
+  const query = useBadgeCollection(path);
+  const own = useBadgeCollection("/badges/me", catalog);
+  const earned = catalog && own.isSuccess && !own.isFetching
+    ? new Set(own.data?.map((badge) => badge.badge_id)) : undefined;
+  if (query.isPending || (!catalog && query.isFetching && !query.isError))
+    return <Loading label="Đang tải huy hiệu…" />;
   if (query.isError)
     return (
       <QueryError error={query.error} retry={() => void query.refetch()} />
@@ -78,7 +130,7 @@ function BadgeList({ path }: { path: string }) {
   return query.data?.length ? (
     <div className="rewards-grid">
       {query.data.map((badge) => (
-        <BadgeCard key={badge.badge_id} badge={badge} />
+        <BadgeCard key={badge.badge_id} badge={badge} earned={catalog ? earned?.has(badge.badge_id) : true} />
       ))}
     </div>
   ) : (
@@ -114,6 +166,7 @@ export function BadgeDetailPage() {
   const query = useQuery({
     queryKey: ["rewards", path],
     enabled: id !== undefined,
+    refetchOnMount: "always",
     queryFn: ({ signal }) => readRewards<Badge>(path, signal),
   });
   return (
@@ -124,6 +177,8 @@ export function BadgeDetailPage() {
           <p>Đường dẫn huy hiệu không hợp lệ.</p>
         ) : query.isPending ? (
           <Loading label="Đang tải huy hiệu…" />
+        ) : isAxiosError(query.error) && query.error.response?.status === 404 ? (
+          <EmptyState title="Huy hiệu không còn khả dụng" />
         ) : query.isError ? (
           <QueryError error={query.error} retry={() => void query.refetch()} />
         ) : (

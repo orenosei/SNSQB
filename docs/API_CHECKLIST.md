@@ -1082,3 +1082,46 @@ Functional F Web **69/157 → 69/157 (43,9%)**, transport/call site **156/157 �
 - DTO: `docs/analysis/generate-v2-types.py` và `frontend/src/lib/contracts/v2.ts`.
 - Test: `frontend/tests/e2e/ai-phase-c4.spec.ts` và `acceptance-v2.spec.ts`.
 - Audit: `docs/API_CHECKLIST.md`, `FULL_API_AUDIT.md`, `FUNCTIONAL_GAP_REPORT.md`, `REQUIREMENT_TRACEABILITY_MATRIX.md`.
+
+## Phase C5 · Huy hiệu, trải nghiệm và yêu cầu phi chức năng Web
+
+Đối chiếu [Swagger v2](source/openapi_v2.json), [đề bài tr.18,27–28,35–39,66](source/requirements.pdf), [RT46–RT49](REQUIREMENT_TRACEABILITY_MATRIX.md) và [kế hoạch](REMAINING_IMPLEMENTATION_PLAN.md).
+
+| Operation | Trạng thái | Bằng chứng C5 |
+|---|---|---|
+| `GET /badges` | **FULLY_IMPLEMENTED** | Danh mục giữ `active:false` và ghi rõ đã ngừng trao. Nếu đọc quyền sở hữu thành công, phân biệt Đã đạt/Chưa đạt bằng tập `badge_id` từ collection cá nhân. Live 200 ở cả hai role, tám mục, một mục ngừng trao. |
+| `GET /badges/me` | **FULLY_IMPLEMENTED** | Hồ sơ cá nhân dẫn tới bộ sưu tập. Kiểm lại khi vào màn; điểm danh làm mới cache bộ sưu tập. Live 200 với danh sách trống ở hai tài khoản. Mock có mục đã đạt và chứng minh active độc lập với quyền sở hữu. |
+| `GET /badges/users/{userId}` | **FULLY_IMPLEMENTED** | Hồ sơ công khai dẫn đến collection theo ID; refresh theo đích và không hiển thị cache đã bị 403. Student và Lecturer đọc được hồ sơ và collection của nhau, collection trống. Mock kiểm nhánh quyền bị thu hồi sau khi đã có cache. |
+| `GET /badges/{badgeId}` | **FULLY_IMPLEMENTED** | Đọc cấp, tiêu chí, số người đạt khi có; 404 hiển thị huy hiệu không còn khả dụng. Bảng tin mở đúng BADGE theo target ID, thông báo tiếp tục dùng resolver có kiểm quyền. Live chi tiết 200 và tiêu chí COUNTER_THRESHOLD ở cả hai role. |
+
+Swagger dùng `active:false` cho danh mục ngừng trao. Huy hiệu của người dùng bị thu hồi phải phản ánh trong collection server và sự kiện `BADGE_REVOKED` nếu backend phát. Hai trạng thái có ý nghĩa riêng. Fixture đã có huy hiệu và sự kiện thu hồi thật vẫn thiếu. Không có luồng ghi huy hiệu riêng Admin.
+
+### Responsive, accessibility, cache và hiệu năng
+
+- Ma trận Playwright đo **25 màn/trạng thái chung, bảy màn học thuật Student và 13 màn học thuật Lecturer** ở **320, 393, 699, 700, 1024 và 1440 px**, cả light/dark. Màn chung gồm feed, social, chat, thông báo, video, minigame, xếp hạng, huy hiệu và cài đặt. Kiểm document không tràn ngang, main có chiều rộng hữu dụng và nằm trong viewport. Modal AI được kiểm riêng ở chiều cao 440 px, xác nhận không tràn và Escape trả focus. Hồi quy rail/dock, thứ tự link và breakpoint giữ các assertion riêng.
+- Chữ phụ dark mode trên bề mặt input tăng tương phản từ khoảng **3,44:1 lên 5,36:1**. Test đo ngưỡng 4,5:1 cho token chữ phụ trên nền chính, surface và input ở cả hai theme. Modal dùng dynamic viewport height và vòng Tab chỉ xét control khả dụng, bỏ qua phần tử ẩn hoặc disabled. Đây là bằng chứng theo các token và luồng đã chọn; audit WCAG đầy đủ và thiết bị thật còn chờ.
+- Mất mạng có thông báo trạng thái. Mutation không tự treo để gửi khi mạng trở lại, và không retry lỗi mạng. 502/503/504 có thông báo máy chủ tạm không khả dụng. Refresh tạm lỗi mạng/5xx giữ phiên và bản nháp để thử lại; refresh bị từ chối vẫn kết thúc phiên. Khi API trả 401 rồi refresh thành công, replay xác thực hiện có vẫn chỉ một lần. Mock kiểm giữ draft bài viết, lỗi refresh, chủ động retry và không gửi ngầm khi reconnect.
+- Giữ TanStack Query trong bộ nhớ với TTL mặc định 60 giây, query key theo tài nguyên/bộ lọc và xóa cache khi login/logout. API client bỏ phản hồi từ phiên cũ. C5 bổ sung kiểm quyền cache cho các nhánh feed, unread/list thông báo và badge public có tái xác minh. Tìm kiếm và bộ lọc dùng URL ở các trang đã thiết kế như vậy. PDF nói cache chỉ trang chủ, gesture kéo để refresh/tải thêm, và Redis. Web hiện dùng bộ nhớ tạm và điều khiển nút; phạm vi áp dụng gesture/cache cho Web cần xác nhận. Redis và mã hóa dữ liệu lưu trữ thuộc backend, chưa có bằng chứng.
+- Chat được tách khỏi chunk khởi động; luồng nhắn tin và STOMP giữ nguyên. Đo bundle production cùng quy trình C4 cho thấy chunk entry giảm từ 428,21 xuống 398,25 kB thô (gzip 128,26 xuống 120,20 kB). Tiếp tục tải chậm các route học thuật đã tách và giữ xử lý media/phân trang hiện hành. Feed lấy chi tiết khi metadata không chứa đủ DTO. Subscription/timer STOMP có cleanup và reconcile khi kết nối lại, được kiểm bằng mock và probe thật.
+
+### Kiểm thử mock, backend thật và fixture
+
+Build, lint, typecheck, inventory 191 operation và validation 68 DTO đều **PASS**. Lượt toàn bộ UI chạy 354 ca, 352 PASS và hai lượt của cùng test hồ sơ còn chờ nội dung lỗi 503 cũ. Cập nhật assertion để kiểm tra thông báo mới và giữ nguyên bước Thử lại. Chạy lại toàn bộ nhóm hồ sơ **14 PASS** trên desktop/mobile. Kết quả gộp trên cùng bản ứng dụng là 354/354 ca UI đã qua. Năm ca C5 mới đều qua trên cả hai project.
+
+| Nhóm kiểm thử | Kết quả |
+|---|---|
+| Playwright API được phép | **61 PASS, 1 SKIP**. Gồm đăng nhập test, profile, WEB refresh, logout, các GET an toàn và 23 guard thiếu JWT. Skip thành viên nhóm vì không có hội thoại GROUP trong fixture đọc. Các suite ghi chưa có fixture dọn và ca sai mật khẩu trên tài khoản dùng chung không chạy. |
+| Huy hiệu và hồ sơ | **PASS** bốn operation, hồ sơ chéo Student/Lecturer cùng quyền của hai tài khoản test. **BLOCKED** nhánh huy hiệu đã đạt/thu hồi thực và hồ sơ bị giới hạn quyền, do collection trống và thiếu fixture. |
+| Khôi phục phiên và STOMP | **PASS** probe browser qua localhost:5173: cookie HttpOnly, reload nhận refresh 200; CONNECTED rồi SUBSCRIBE, chủ động đóng socket test và nhận lại CONNECTED/SUBSCRIBE, logout 200. Không mở hội thoại. Project realtime ban đầu SKIP vì thiếu env origin; lượt cấu hình localhost đầu timeout trước CONNECTED/SUBSCRIBE và chạy lại **1 PASS**. |
+| B5 đọc và export | **PASS** exam list/class list, export đề PDF/XLSX và ngân hàng PDF trả URL tải; lọc video theo môn trả 200 và một mục trên tài khoản thử. Chỉ kiểm response cấp URL, chưa tải/kiểm nội dung tệp ở lượt này. Tạo đề và upload cần fixture có cleanup. |
+| C1–C4 còn tồn | Đọc feed/search, thông báo và game có bằng chứng trong suite đọc và C4. Detail thông báo 404/1012 giữ lỗi đã xác minh C4; push delivery, kết toán game, refine/apply và dò trùng thật vẫn **BLOCKED** vì thiếu staging hoặc fixture. |
+
+**Coverage.** Functional F Web giữ **69/157 (43,9%)** và transport/call site giữ **156/157**. Bốn API huy hiệu vốn đã F; C5 bổ sung UI và kiểm chứng. RT47 cosmetics giữ phạm vi tùy chọn, sort/filter còn Phase D và giao dịch cần ví riêng reset. RT48/RT49 còn yêu cầu PDF cần xác nhận, kiểm thiết bị thật và các dữ liệu backend hạn chế quyền.
+
+### File thay đổi
+
+- Huy hiệu và điều hướng: `BadgePages.tsx`, `RewardsPages.tsx`, `FeedPage.tsx`, `NotificationsPage.tsx`.
+- Shell, lỗi, modal và style: `App.tsx`, `AppShell.tsx`, `Modal.tsx`, `api.ts`, `main.tsx`, `styles/components.css`, `styles/tokens.css`.
+- DTO: `docs/analysis/generate-v2-types.py`, `frontend/src/lib/contracts/v2.ts`.
+- Test: `acceptance-v2.spec.ts`, `academic.spec.ts`, `profile.spec.ts`, `experience-phase-c5.spec.ts`.
+- Audit: `API_CHECKLIST.md`, `FULL_API_AUDIT.md`, `FUNCTIONAL_GAP_REPORT.md`, `REQUIREMENT_TRACEABILITY_MATRIX.md`.

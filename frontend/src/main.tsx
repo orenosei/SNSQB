@@ -29,7 +29,8 @@ initTheme();
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: { staleTime: 60_000, retry: false, refetchOnWindowFocus: false },
-    mutations: { retry: false },
+    // An offline user action should fail now and keep its draft, not queue a write.
+    mutations: { retry: false, networkMode: "always" },
   },
 });
 

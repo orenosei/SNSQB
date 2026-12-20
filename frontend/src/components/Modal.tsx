@@ -1,6 +1,18 @@
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import { X } from "lucide-react";
 
+function focusableControls(dialog: HTMLDialogElement | null) {
+  return Array.from(dialog?.querySelectorAll<HTMLElement>(
+    "button, input, select, textarea, a[href], summary, [tabindex]",
+  ) ?? []).filter(element =>
+    (element.tabIndex >= 0 || element.tagName === "SUMMARY") &&
+    !element.matches(":disabled") &&
+    !element.closest("[inert], [hidden]") &&
+    element.getClientRects().length > 0 &&
+    getComputedStyle(element).visibility !== "hidden",
+  );
+}
+
 /** Native modal semantics include focus containment, inert background and Escape. */
 export function Modal({
   title,
@@ -21,11 +33,8 @@ export function Modal({
     const dialog = ref.current;
     const previous = document.activeElement as HTMLElement | null;
     dialog?.showModal();
-    dialog
-      ?.querySelector<HTMLElement>(
-        "[autofocus], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled]), a[href]",
-      )
-      ?.focus();
+    const controls = focusableControls(dialog);
+    (controls.find(control => control.hasAttribute("autofocus")) ?? controls[0])?.focus();
     return () => {
       dialog?.close();
       previous?.focus();
@@ -44,11 +53,7 @@ export function Modal({
       }}
       onKeyDown={(event) => {
         if (event.key !== "Tab") return;
-        const controls = Array.from(
-          ref.current?.querySelectorAll<HTMLElement>(
-            "button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex='0']",
-          ) || [],
-        );
+        const controls = focusableControls(ref.current);
         const first = controls[0],
           last = controls.at(-1);
         if (event.shiftKey && document.activeElement === first) {

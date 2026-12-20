@@ -1110,7 +1110,7 @@ test("academic errors and empty lists expose recovery, without a fabricated prac
     route.fulfill({ status: 503, json: { code: "ERROR" } }),
   );
   await goTo(page, "/question-bank");
-  await expect(page.getByRole("alert")).toContainText("Đã có lỗi xảy ra");
+  await expect(page.getByRole("alert")).toContainText("Máy chủ tạm thời không khả dụng");
   await page.unroute("**/api/v1/search?**");
   await page.getByRole("button", { name: "Thử lại", exact: true }).click();
   await expect(

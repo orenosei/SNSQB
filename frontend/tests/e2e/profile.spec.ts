@@ -101,7 +101,7 @@ test("shows profile error and supports explicit retry", async ({ page }) => {
       : route.fulfill({ json: ok(profile) }),
   );
   await signIn(page);
-  await expect(page.getByRole("alert")).toContainText("Đã có lỗi xảy ra");
+  await expect(page.getByRole("alert")).toContainText("Máy chủ tạm thời không khả dụng");
   fail = false;
   await page.getByRole("button", { name: "Thử lại" }).click();
   await expect(

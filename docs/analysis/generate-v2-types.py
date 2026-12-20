@@ -13,7 +13,8 @@ GlobalResponseLeaderboardSearchResponse GlobalResponsePageGroup GlobalResponseGa
 GlobalResponsePageSubmission GlobalResponseGame5Counts GlobalResponseListCommentResponseDto
 GlobalResponseNotificationDto LeaderboardResponse PresignMediaRequest PresignMediaResponse
 MediaVerifyRequest MediaVerifyResponse Status ProposeSessionRequest
-AiRefineRequest AiRefineResponse AiApplyRequest AiApplyResponse DuplicateWarning""".split())
+AiRefineRequest AiRefineResponse AiApplyRequest AiApplyResponse DuplicateWarning
+BadgeResponseDto UserBadgeResponseDto""".split())
 definitions = {}
 
 

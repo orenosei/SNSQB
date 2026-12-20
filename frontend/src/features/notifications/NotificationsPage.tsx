@@ -11,7 +11,7 @@ import { Link, useParams } from "react-router";
 import { ErrorNotice, Loading } from "../../components/Feedback";
 import { EmptyState, LoadMore, QueryError } from "../../components/SocialFeedback";
 import { StickyHeader } from "../../components/ui/StickyHeader";
-import { errorMessage } from "../../lib/api";
+import { errorMessage, isAccessDenied } from "../../lib/api";
 import { formatTime, nextCursor, routeId, validId } from "../../lib/cursor";
 import { useProfile } from "../profile/api";
 import { notificationDestination } from "../../lib/notificationTarget";
@@ -69,13 +69,14 @@ export function NotificationsPage() {
   });
 
   const seen = new Set<number>();
-  const items = (query.data?.pages.flatMap((page) => page.items || []) || []).filter(item => {
+  const denied = isAccessDenied(query.error);
+  const items = (denied ? [] : query.data?.pages.flatMap((page) => page.items || []) || []).filter(item => {
     if (!validId(item.notification_id)) return true;
     if (seen.has(item.notification_id)) return false;
     seen.add(item.notification_id);
     return true;
   });
-  const unread = query.data?.pages[0]?.unread_count || 0;
+  const unread = !denied ? query.data?.pages[0]?.unread_count || 0 : 0;
 
   return (
     <div className="x-feed-page">
@@ -208,7 +209,7 @@ export function NotificationsPage() {
         />
       )}
       <LoadMore
-        hasNext={!!query.hasNextPage}
+        hasNext={!!query.hasNextPage && !denied}
         pending={query.isFetchingNextPage}
         load={() => void query.fetchNextPage()}
       />
@@ -232,7 +233,8 @@ export function NotificationDetailPage() {
   });
   const status = axios.isAxiosError(query.error) ? query.error.response?.status : undefined;
   const missing = status === 404;
-  const cachedPages = client.getQueryData<InfiniteData<NotificationList>>(["notifications"]);
+  const cachedList = client.getQueryState<InfiniteData<NotificationList>>(["notifications"]);
+  const cachedPages = isAccessDenied(cachedList?.error) ? undefined : cachedList?.data;
   const listed = cachedPages?.pages.flatMap(page => page.items ?? [])
     .find(item => item.notification_id === id);
   const fallback = useQuery({
@@ -241,7 +243,7 @@ export function NotificationDetailPage() {
     enabled: missing && !listed,
   });
   const summary = missing
-    ? listed ?? fallback.data?.items?.find(entry => entry.notification_id === id)
+    ? listed ?? (isAccessDenied(fallback.error) ? undefined : fallback.data?.items?.find(entry => entry.notification_id === id))
     : undefined;
   const item = query.isError ? summary : query.data?.notification_id === id ? query.data : undefined;
   const destination = item && notificationDestination(item, canReview);

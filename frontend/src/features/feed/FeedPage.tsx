@@ -10,6 +10,7 @@ import {
 } from "../../components/SocialFeedback";
 import { StickyHeader } from "../../components/ui/StickyHeader";
 import { TabBar } from "../../components/ui/TabBar";
+import { isAccessDenied } from "../../lib/api";
 import { formatTime, validId } from "../../lib/cursor";
 import { usePost } from "../posts/api";
 import { PostCard } from "../posts/PostCard";
@@ -61,6 +62,8 @@ function FeedItem({ item }: { item: ActivityFeedItemDto }) {
         <time className="x-post-meta">{formatTime(item.created_at)}</time>
         {item.action_type === "LEADERBOARD_HONOR_PUBLISHED" ? (
           <Link className="x-activity-link" to="/rewards?tab=leaderboard">Xem bảng xếp hạng →</Link>
+        ) : validId(item.target_id) && item.target_type === "BADGE" ? (
+          <Link className="x-activity-link" to={`/badges/${item.target_id}`}>Xem huy hiệu →</Link>
         ) : validId(item.target_id) && item.target_type === "SESSION" ? (
           <Link className="x-activity-link" to={`/practice/${item.target_id}`}>
             Khám phá bộ câu hỏi →
@@ -90,7 +93,7 @@ export function FeedPage() {
   const query = useFeed();
   const [since, setSince] = useState(Date.now);
   const [filter, setFilter] = useState("ALL");
-  const newFeed = useNewFeedCount(since, !!query.data);
+  const newFeed = useNewFeedCount(since, !!query.data && !isAccessDenied(query.error));
 
   async function refresh() {
     const startedAt = Date.now();
@@ -101,7 +104,7 @@ export function FeedPage() {
   const [created, setCreated] = useState<number>();
   const seen = new Set<number>();
   const items = (
-    query.data?.pages.flatMap((page) => page.items || []) || []
+    isAccessDenied(query.error) ? [] : query.data?.pages.flatMap((page) => page.items || []) || []
   ).filter((item) => {
     if (item.target_type !== "POST" || !validId(item.target_id)) return true;
     if (seen.has(item.target_id)) return false;
@@ -223,7 +226,7 @@ export function FeedPage() {
           )}
 
           <LoadMore
-            hasNext={!!query.hasNextPage}
+            hasNext={!!query.hasNextPage && !isAccessDenied(query.error)}
             pending={query.isFetchingNextPage}
             load={() => void query.fetchNextPage()}
           />

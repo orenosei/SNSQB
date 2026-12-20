@@ -18,12 +18,13 @@ import { CommentContextPage } from "../features/posts/Comments";
 import { PeoplePage } from "../features/people/PeoplePage";
 import { UserPage } from "../features/people/UserPage";
 import { SearchPage } from "../features/search/SearchPage";
-import { ChatPage } from "../features/chat/ChatPage";
 import { NotificationDetailPage, NotificationsPage } from "../features/notifications/NotificationsPage";
 import { NotificationSettingsPage } from "../features/notifications/SettingsPage";
 import { ChangePasswordPage } from "../features/auth/ChangePasswordPage";
 import { VideoPage } from "../features/feed/VideoPage";
 import { LecturerOnly } from "../features/academic/components";
+
+const ChatPage = lazy(() => import("../features/chat/ChatPage").then(module => ({ default: module.ChatPage })));
 
 // Keep academic screens out of the initial social/auth bundle.
 const BankPage = lazy(() =>

@@ -51,6 +51,23 @@ export type AuthorDto = {
   role?: "STUDENT" | "LECTURER" | "ADMIN" | "SYSTEM";
 };
 
+export type BadgeCriteria = {
+  type?: "COUNTER_THRESHOLD" | "STREAK" | "SUBJECT_MASTERY" | "LEADERBOARD_RANK" | "MANUAL_GRANT";
+};
+
+export type BadgeResponseDto = {
+  badge_id?: number;
+  name?: string;
+  description?: string;
+  badge_tier?: "BRONZE" | "SILVER" | "GOLD" | "PLATINUM";
+  badge_trigger_event?: "APPROVED_QUESTIONS" | "PROPOSED_QUESTIONS" | "REVIEWED_SESSIONS" | "ACCEPTED_FRIENDS" | "PUBLIC_POINTS" | "STUDY_STREAK" | "LEADERBOARD_RANK" | "MANUAL_GRANT";
+  icon_url?: string;
+  criteria?: BadgeCriteria;
+  total_earned_users?: number;
+  active?: boolean;
+  created_at?: string;
+};
+
 export type BankConflictRequest = {
   action: "WITHDRAW" | "REQUEST_REVIEW";
   reason: string;
@@ -530,6 +547,16 @@ export type UpdatePushSettingsRequestDto = {
   quiet_hours?: QuietHoursDto;
   sound_enabled?: boolean;
   vibration_enabled?: boolean;
+};
+
+export type UserBadgeResponseDto = {
+  badge_id?: number;
+  name?: string;
+  description?: string;
+  badge_tier?: "BRONZE" | "SILVER" | "GOLD" | "PLATINUM";
+  icon_url?: string;
+  earned_at?: string;
+  active?: boolean;
 };
 
 export type UserSummaryDto = {

@@ -118,3 +118,5 @@ Mỗi ô ghi hai theme theo thứ tự sáng/tối. `Hiện` nghĩa là có nộ
 | `videos` | Hiện/Hiện | Hiện/Hiện | Hiện/Hiện | Hiện/Hiện |
 
 Phase C3 theo dõi các luật và fixture còn thiếu cho từng game tại [checklist](API_CHECKLIST.md#phase-c3--game-16-điểm-danh-và-xếp-hạng). TLS vẫn BLOCKED cho live và các ca chạy lại B5/C1.
+
+C5 đã chứng minh đọc badge/profile chéo, refresh cookie khi reload và STOMP reconnect qua local proxy. Hai collection live trống, thiếu fixture thu hồi/ẩn huy hiệu. Sáu viewport và hai theme được đo với mock; RT48 vẫn chờ xác nhận gesture/cache theo phạm vi Web và bằng chứng Redis/mã hóa. RT47 giữ phần cosmetics tùy chọn Phase D. [Kết quả C5](API_CHECKLIST.md#phase-c5--huy-hiệu-trải-nghiệm-và-yêu-cầu-phi-chức-năng-web).

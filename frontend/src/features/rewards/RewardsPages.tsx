@@ -172,6 +172,7 @@ function CheckInPanel() {
         client.invalidateQueries({ queryKey }),
         client.invalidateQueries({ queryKey: ["rewards", "/cosmetics/shop"] }),
         client.invalidateQueries({ queryKey: ["profile", "me"] }),
+        client.invalidateQueries({ queryKey: ["rewards", "/badges/me"] }),
         client.invalidateQueries({ queryKey: ["rewards", "leaderboard"] }),
       ]);
     },

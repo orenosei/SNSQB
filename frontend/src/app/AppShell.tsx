@@ -1,5 +1,5 @@
-import { Suspense, useEffect, useRef, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Suspense, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { onlineManager, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Award,
   Bell,
@@ -31,6 +31,7 @@ import { Loading } from "../components/Feedback";
 import { Modal } from "../components/Modal";
 import { RightRail } from "../components/ui/RightRail";
 import { ChatConnectionProvider } from "../features/chat/ChatConnection";
+import { isAccessDenied } from "../lib/api";
 import { getNotifications } from "../features/notifications/api";
 import { pushConfigured } from "../features/notifications/firebaseConfig";
 import { useProfile } from "../features/profile/api";
@@ -84,6 +85,7 @@ function isWideRoute(pathname: string) {
 
 export function AppShell() {
   useGlobalShortcuts();
+  const online = useSyncExternalStore(onlineManager.subscribe, () => onlineManager.isOnline());
   const [menuOpen, setMenuOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const moreRef = useRef<HTMLDivElement>(null);
@@ -119,7 +121,7 @@ export function AppShell() {
   const surfaceRef = useRef<HTMLElement>(null);
   useSurfaceEntrance(surfaceRef, path);
   const isLecturer = profile.data?.role === "LECTURER";
-  const unreadCount = notifications.data?.unread_count ?? 0;
+  const unreadCount = isAccessDenied(notifications.error) ? 0 : notifications.data?.unread_count ?? 0;
   const wide = isWideRoute(path);
 
   const lastPath = useRef(path + location.search);
@@ -441,6 +443,9 @@ export function AppShell() {
 
           <main ref={surfaceRef} className="x-main" id="main-content" tabIndex={-1}>
             <Suspense fallback={<Loading label="Đang mở không gian học tập…" />}>
+              {!online && <p className="notice" role="status">
+                Bạn đang ngoại tuyến. Kết nối lại trước khi gửi thay đổi.
+              </p>}
               <Outlet />
             </Suspense>
           </main>
