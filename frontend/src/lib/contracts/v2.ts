@@ -11,6 +11,38 @@ export type ActivityFeedItemDto = {
   weight?: number;
 };
 
+export type AiApplyRequest = {
+  edit_log_id: number;
+  approve: boolean;
+  audit_acknowledged?: boolean;
+};
+
+export type AiApplyResponse = {
+  question_id?: number;
+  status?: string;
+  confidence_score?: number;
+  hallucination?: boolean;
+};
+
+export type AiMetadataDto = {
+  model?: string;
+  tokens_used?: number;
+  processing_time_ms?: number;
+};
+
+export type AiRefineRequest = {
+  prompt: string;
+  chat_session_id?: string;
+  previous_edit_log_id?: number;
+};
+
+export type AiRefineResponse = {
+  edit_log_id?: number;
+  suggested_question?: SuggestedQuestionDto;
+  hallucination_audit?: BtpropAuditDto;
+  ai_metadata?: AiMetadataDto;
+};
+
 export type AuthorDto = {
   user_id?: number;
   full_name?: string;
@@ -22,6 +54,13 @@ export type AuthorDto = {
 export type BankConflictRequest = {
   action: "WITHDRAW" | "REQUEST_REVIEW";
   reason: string;
+};
+
+export type BtpropAuditDto = {
+  is_hallucinated?: boolean;
+  confidence_score?: number;
+  belief_tree_depth?: number;
+  violations?: Array<ViolationDto>;
 };
 
 export type CommentResponseDto = {
@@ -62,6 +101,19 @@ export type DuplicateMatchResponse = {
   bank_action?: "WITHDRAW" | "REQUEST_REVIEW";
   review_requested?: boolean;
   withdrawn?: boolean;
+};
+
+export type DuplicateWarning = {
+  question_id?: number;
+  question_index?: number;
+  similar_question_id?: number;
+  scope?: "SAME_SESSION" | "QUESTION_BANK";
+  kind?: "EXACT" | "ANSWER_CONFLICT" | "SIMILAR";
+  similarity_score?: number;
+  hamming_distance?: number;
+  tier?: "RULE_BASED" | "TRIGRAM" | "P_HASH" | "TEXT_EMBEDDING" | "IMAGE_EMBEDDING";
+  matched_snippet?: string;
+  media_url?: string;
 };
 
 export type Game1PredictionRequest = {
@@ -461,6 +513,13 @@ export type SubmittedOptionDto = {
   text?: string;
 };
 
+export type SuggestedQuestionDto = {
+  content?: string;
+  options?: Array<QuestionOption>;
+  explanation?: string;
+  refusal_reason?: string;
+};
+
 export type UpdatePushSettingsRequestDto = {
   push_enabled?: boolean;
   replies?: boolean;
@@ -478,4 +537,11 @@ export type UserSummaryDto = {
   full_name?: string;
   avatar_url?: string;
   frame_url?: string;
+};
+
+export type ViolationDto = {
+  type?: string;
+  node_statement?: string;
+  detail?: string;
+  severity?: string;
 };

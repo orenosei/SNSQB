@@ -1356,3 +1356,21 @@
     display: none;
   }
 }
+
+dialog.workspace-modal.ai-refine-modal {
+  width: min(920px, calc(100% - 24px));
+}
+
+.ai-refine-comparison {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-block: 12px;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 640px) {
+  .ai-refine-comparison {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

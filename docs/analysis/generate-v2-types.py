@@ -12,7 +12,8 @@ NotificationMetadata SessionQuestionReviewDto DuplicateMatchResponse ActivityFee
 GlobalResponseLeaderboardSearchResponse GlobalResponsePageGroup GlobalResponseGame5Detail
 GlobalResponsePageSubmission GlobalResponseGame5Counts GlobalResponseListCommentResponseDto
 GlobalResponseNotificationDto LeaderboardResponse PresignMediaRequest PresignMediaResponse
-MediaVerifyRequest MediaVerifyResponse Status ProposeSessionRequest""".split())
+MediaVerifyRequest MediaVerifyResponse Status ProposeSessionRequest
+AiRefineRequest AiRefineResponse AiApplyRequest AiApplyResponse DuplicateWarning""".split())
 definitions = {}
 
 

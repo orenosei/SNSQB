@@ -1,13 +1,14 @@
-import type { BankConflictRequest, DuplicateMatchResponse } from "../../lib/contracts/v2";
-import { useState } from "react";
+import type { AiApplyRequest, AiApplyResponse, AiRefineRequest, AiRefineResponse, BankConflictRequest, DuplicateMatchResponse } from "../../lib/contracts/v2";
+import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { isAxiosError } from "axios";
 import { Flag } from "lucide-react";
 import { Modal } from "../../components/Modal";
 import { OverflowActions } from "../../components/ui/OverflowActions";
 import { useToast } from "../../components/ui/Toast";
 import { ErrorNotice, Loading } from "../../components/Feedback";
 import { QueryError } from "../../components/SocialFeedback";
-import { api, type ApiEnvelope, errorMessage, unwrap } from "../../lib/api";
+import { api, ApiError, type ApiEnvelope, errorMessage, unwrap } from "../../lib/api";
 import { validId } from "../../lib/cursor";
 import { errorReportsKey, getAcademic, refreshQuestionViews, resolveBankConflict } from "./api";
 import { QuestionContent } from "./components";
@@ -19,18 +20,8 @@ type QuestionPreview = {
   image_urls?: string[];
   options?: QuestionOption[];
   explanation?: string;
-  refusal_reason?: string;
+  correct_answer?: string;
 };
-type Proposal = {
-  edit_log_id?: number;
-  suggested_question?: QuestionPreview;
-  hallucination_audit?: {
-    is_hallucinated?: boolean;
-    confidence_score?: number;
-    violations?: { type?: string; detail?: string; severity?: string }[];
-  };
-};
-
 export function QuestionReport({ questionId, initialDescription }: { questionId: number; initialDescription?: string }) {
   const toast = useToast();
   const [open, setOpen] = useState(false);
@@ -149,7 +140,9 @@ export function DuplicateMatches({
           `/lecturer/questions/${questionId}/retry-duplicate-check`,
         ),
       ),
-    onSuccess: () => matches.refetch(),
+    onSuccess: async () => {
+      await Promise.allSettled([matches.refetch(), refreshQuestionViews(client)]);
+    },
   });
   const resolve = useMutation({
     mutationFn: ({ matchId, action, reason }: BankConflictRequest & { matchId: number }) =>
@@ -193,13 +186,13 @@ export function DuplicateMatches({
       {canRetry && (
         <button
           className="button button-secondary"
-          disabled={retry.isPending}
+          disabled={retry.isPending || retry.isSuccess}
           onClick={() => retry.mutate()}
         >
           Yêu cầu dò trùng lại
         </button>
       )}
-      {retry.isSuccess && <p role="status">Đã gửi yêu cầu dò trùng.</p>}
+      {retry.isSuccess && <p role="status">Đã đưa yêu cầu vào hàng chờ. Tải lại phiên để kiểm tra trạng thái mới.</p>}
       {retry.isError && <ErrorNotice message={errorMessage(retry.error)} />}
       {matches.isPending && <Loading label="Đang tải câu đối sánh…" />}
       {matches.isError && (
@@ -243,63 +236,132 @@ export function DuplicateMatches({
   );
 }
 
+function refinementStatus(error: unknown) {
+  return isAxiosError(error) ? error.response?.status : undefined;
+}
+
+function refinementError(error: unknown, applying: boolean) {
+  switch (refinementStatus(error)) {
+    case 403:
+      return applying
+        ? "Bạn không có quyền xử lý đề xuất AI của câu hỏi này."
+        : "Không thể tinh chỉnh. Kiểm tra quyền duyệt lớp hoặc nội dung yêu cầu.";
+    case 404:
+      return "Câu hỏi không còn khả dụng.";
+    case 409:
+      return applying
+        ? "Phiên đã chốt hoặc đề xuất đã được xử lý. Hãy kiểm tra lại phiên duyệt."
+        : "Phiên đã chốt kết quả duyệt.";
+    case 412:
+      return "Câu hỏi đã thay đổi. Hãy tải lại phiên và tạo đề xuất mới.";
+    case 422:
+      return "Hãy xác nhận đã tự rà soát cảnh báo BTProp trước khi áp dụng.";
+    default:
+      return errorMessage(error);
+  }
+}
+
 export function RefineQuestion({
   questionId,
+  original,
+  readOnly,
   onClose,
-  onApplied,
+  refreshReview,
 }: {
   questionId: number;
+  original: QuestionPreview;
+  readOnly: boolean;
   onClose: () => void;
-  onApplied: (question: QuestionPreview) => void;
+  refreshReview: () => Promise<unknown>;
 }) {
   const [prompt, setPrompt] = useState("");
   const [acknowledged, setAcknowledged] = useState(false);
+  const [proposal, setProposal] = useState<AiRefineResponse>();
+  const [unavailable, setUnavailable] = useState(false);
+  const sending = useRef(false);
   const client = useQueryClient();
   const propose = useMutation({
-    mutationFn: async () =>
-      unwrap(
-        await api.post<ApiEnvelope<Proposal>>(
-          `/questions/${questionId}/ai-refine`,
-          { prompt: prompt.trim() },
-          { timeout: 90000 },
-        ),
-      ),
+    mutationFn: async (body: AiRefineRequest) =>
+      unwrap(await api.post<ApiEnvelope<AiRefineResponse>>(
+        `/questions/${questionId}/ai-refine`, body, { timeout: 90000 },
+      )),
+    onSuccess: (result) => {
+      setProposal(result);
+      setAcknowledged(false);
+    },
+    onError: (error) => {
+      if ([404, 409].includes(refinementStatus(error) ?? 0)) setUnavailable(true);
+    },
+    onSettled: () => { sending.current = false; },
   });
-  const proposal = propose.data;
   const resolve = useMutation({
-    mutationFn: async (approve: boolean) =>
-      unwrap(
-        await api.post<ApiEnvelope<unknown>>(
-          `/questions/${questionId}/ai-apply`,
-          {
-            edit_log_id: proposal?.edit_log_id,
-            approve,
-            audit_acknowledged: acknowledged,
-          },
-        ),
-      ),
-    onSuccess: async (_data, applied) => {
-      if (applied && proposal?.suggested_question)
-        onApplied(proposal.suggested_question);
-      await client.invalidateQueries({ queryKey: ["academic"] });
-      onClose();
+    mutationFn: async (body: AiApplyRequest) => {
+      const result = unwrap(await api.post<ApiEnvelope<AiApplyResponse>>(
+        `/questions/${questionId}/ai-apply`, body,
+      ));
+      if (result?.status !== (body.approve ? "APPLIED" : "DISCARDED") ||
+          (result.question_id != null && result.question_id !== questionId)) {
+        setUnavailable(true);
+        throw new ApiError("Máy chủ chưa xác nhận kết quả phù hợp. Hãy kiểm tra lại phiên duyệt.");
+      }
+      return result;
+    },
+    onSuccess: async (_result, decision) => {
+      setProposal(undefined);
+      setAcknowledged(false);
+      if (decision.approve) {
+        await Promise.allSettled([refreshReview(), refreshQuestionViews(client)]);
+        onClose();
+      }
+    },
+    onError: (error) => {
+      const status = refinementStatus(error);
+      if (status === 422) setAcknowledged(false);
+      if (status != null && [400, 403, 404, 409, 412].includes(status)) setUnavailable(true);
+    },
+    onSettled: () => { sending.current = false; },
+  });
+  const reload = useMutation({
+    mutationFn: refreshReview,
+    onSuccess: () => {
+      setProposal(undefined);
+      setAcknowledged(false);
+      setUnavailable(false);
+      resolve.reset();
     },
   });
-  const busy = propose.isPending || resolve.isPending;
+  const busy = propose.isPending || resolve.isPending || reload.isPending;
+  const locked = readOnly || unavailable;
   const audit = proposal?.hallucination_audit;
   const suggestion = proposal?.suggested_question;
+  const editLogId = proposal?.edit_log_id;
+  const canApply = !!suggestion?.content?.trim() && !suggestion.refusal_reason && acknowledged;
+  const changed = suggestion && [
+    suggestion.content !== undefined && suggestion.content !== original.content && "Nội dung",
+    suggestion.options !== undefined && JSON.stringify(suggestion.options) !== JSON.stringify(original.options) && "Phương án và đáp án",
+    suggestion.explanation !== undefined && suggestion.explanation !== original.explanation && "Giải thích",
+  ].filter(Boolean);
+
+  function decide(approve: boolean) {
+    if (busy || sending.current || locked || !validId(editLogId) || (approve && !canApply)) return;
+    sending.current = true;
+    propose.reset();
+    resolve.mutate({ edit_log_id: editLogId, approve, audit_acknowledged: acknowledged });
+  }
+
   return (
-    <Modal title="Tinh chỉnh câu hỏi bằng AI" onClose={onClose} pending={busy}>
-      <form
-        className="rewards-form"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (!busy && prompt.trim()) {
-            setAcknowledged(false);
-            propose.mutate();
-          }
-        }}
-      >
+    <Modal title="Tinh chỉnh câu hỏi bằng AI" className="ai-refine-modal" onClose={onClose} pending={busy}>
+      <form className="rewards-form" onSubmit={(event) => {
+        event.preventDefault();
+        const instruction = prompt.trim();
+        if (busy || sending.current || locked || !instruction || instruction.length > 1000) return;
+        sending.current = true;
+        resolve.reset();
+        propose.mutate({
+          prompt: instruction,
+          ...(validId(editLogId) && { previous_edit_log_id: editLogId }),
+        });
+      }}>
         <label>
           Yêu cầu tinh chỉnh{" "}
           <textarea
@@ -311,72 +373,64 @@ export function RefineQuestion({
             onChange={(event) => setPrompt(event.target.value)}
           />
         </label>
-        <button
-          className="button button-primary"
-          disabled={busy || !prompt.trim()}
-        >
-          {propose.isPending ? "Đang tạo đề xuất…" : "Tạo đề xuất"}
+        <button className="button button-primary" disabled={busy || locked || !prompt.trim()}>
+          {propose.isPending ? "Đang tạo đề xuất…" : validId(editLogId) ? "Tiếp tục tinh chỉnh" : "Tạo đề xuất"}
         </button>
       </form>
-      {(propose.isError || resolve.isError) && (
-        <ErrorNotice message={errorMessage(resolve.error || propose.error)} />
+      {propose.error && <ErrorNotice message={refinementError(propose.error, false)} />}
+      {resolve.error && <ErrorNotice message={refinementError(resolve.error, true)} />}
+      {refinementStatus(resolve.error) === 412 && (
+        <button className="button button-secondary" disabled={busy} onClick={() => reload.mutate()}>
+          Tải câu hỏi hiện tại
+        </button>
       )}
-      {suggestion?.refusal_reason && <p>{suggestion.refusal_reason}</p>}
-      {suggestion?.content && (
+      {reload.error && <ErrorNotice message={errorMessage(reload.error)} />}
+      {readOnly && <p role="status">Phiên đã chốt kết quả duyệt.</p>}
+      {resolve.isSuccess && resolve.data.status === "DISCARDED" && <p role="status">Đã loại bỏ đề xuất.</p>}
+      <div className="ai-refine-comparison">
         <section className="surface rewards-panel">
-          <h3>Bản đề xuất</h3>
-          <QuestionContent
-            content={suggestion.content}
-            options={suggestion.options}
-            reveal
-          />
-          {suggestion.explanation && <p>{suggestion.explanation}</p>}
-          {audit?.confidence_score != null && (
-            <p>
-              Độ tin cậy:{" "}
-              {new Intl.NumberFormat("vi-VN", { style: "percent" }).format(
-                audit.confidence_score,
-              )}
-            </p>
-          )}
-          {audit?.is_hallucinated && (
-            <p role="alert">Kiểm định phát hiện nội dung có thể sai.</p>
-          )}
+          <h3>Câu hỏi gốc</h3>
+          <QuestionContent content={original.content} images={original.image_urls} options={original.options} reveal />
+          {original.correct_answer && <p>Đáp án gốc: {original.correct_answer}</p>}
+          {original.explanation && <p>{original.explanation}</p>}
+        </section>
+        {proposal && (
+          <section className="surface rewards-panel">
+            <h3>Bản đề xuất</h3>
+            {suggestion?.refusal_reason && <p role="status">{suggestion.refusal_reason}</p>}
+            {(suggestion?.content || suggestion?.options?.length) && <QuestionContent content={suggestion.content} options={suggestion.options} reveal />}
+            {suggestion?.explanation && <p>{suggestion.explanation}</p>}
+            {!!changed?.length && <p>Trường thay đổi: {changed.join(", ")}</p>}
+            {!validId(editLogId) && <ErrorNotice message="Máy chủ chưa trả mã đề xuất đã lưu." />}
+          </section>
+        )}
+      </div>
+      {proposal && (
+        <section className="surface rewards-panel">
+          <h3>Kiểm định BTProp</h3>
+          {audit?.confidence_score != null && <p>Độ tin cậy: {new Intl.NumberFormat("vi-VN", { style: "percent" }).format(audit.confidence_score)}</p>}
+          {audit?.belief_tree_depth != null && <p>Độ sâu cây kiểm định: {audit.belief_tree_depth}</p>}
+          {audit?.is_hallucinated === true && <p role="alert">Kiểm định phát hiện nội dung có thể sai.</p>}
+          {audit?.is_hallucinated === false && <p>BTProp không đánh dấu ảo giác.</p>}
+          {audit?.is_hallucinated == null && <p>Máy chủ chưa xác nhận kết quả kiểm định ảo giác.</p>}
           {audit?.violations?.map((item, index) => (
-            <p key={index}>
-              {item.severity} · {item.detail || item.type}
-            </p>
+            <p key={index}>{[item.severity, item.type, item.node_statement, item.detail].filter(Boolean).join(" · ")}</p>
           ))}
-          <label className="check-label">
-            <input
-              type="checkbox"
-              checked={acknowledged}
-              disabled={busy}
-              onChange={(event) => setAcknowledged(event.target.checked)}
-            />
-            Tôi đã đọc đề xuất và kết quả kiểm định.
-          </label>
+          {validId(editLogId) && suggestion?.content && !suggestion.refusal_reason && (
+            <label className="check-label">
+              <input type="checkbox" checked={acknowledged} disabled={busy || locked}
+                onChange={(event) => setAcknowledged(event.target.checked)} />
+              Tôi đã đọc đề xuất và kết quả kiểm định.
+            </label>
+          )}
         </section>
       )}
-      {validId(proposal?.edit_log_id) && (
+      {validId(editLogId) && (
         <div className="invite-actions">
-          <button
-            className="button button-secondary"
-            disabled={busy}
-            onClick={() => resolve.mutate(false)}
-          >
+          <button className="button button-secondary" disabled={busy || locked} onClick={() => decide(false)}>
             Từ chối đề xuất
           </button>
-          <button
-            className="button button-primary"
-            disabled={
-              busy ||
-              !acknowledged ||
-              !suggestion?.content ||
-              !!suggestion.refusal_reason
-            }
-            onClick={() => resolve.mutate(true)}
-          >
+          <button className="button button-primary" disabled={busy || locked || !canApply} onClick={() => decide(true)}>
             Áp dụng đề xuất
           </button>
         </div>

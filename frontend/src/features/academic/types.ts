@@ -192,19 +192,8 @@ export interface SessionQuestionReviewDto extends Omit<V2.SessionQuestionReviewD
   topic_id?: number | null;
 }
 
-export interface DuplicateWarning {
-  question_index?: number;
-  similar_question_id?: number;
-  similarity_score?: number;
-  tier?:
-    | "RULE_BASED"
-    | "TRIGRAM"
-    | "P_HASH"
-    | "TEXT_EMBEDDING"
-    | "IMAGE_EMBEDDING";
+export interface DuplicateWarning extends V2.DuplicateWarning {
   matched_snipet?: string;
-  matched_snippet?: string;
-  media_url?: string;
 }
 
 export interface SessionDetailReviewResponse {

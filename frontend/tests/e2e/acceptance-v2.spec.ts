@@ -194,7 +194,8 @@ async function verifySurfaces(page: import("@playwright/test").Page, routes: rea
 }
 
 test("AI refine exposes the audit and applies only the saved and acknowledged proposal", async ({ page }) => {
-  await installAcademicMock(page, academicState(), "LECTURER");
+  const state = academicState();
+  await installAcademicMock(page, state, "LECTURER");
   await page.route("**/api/v1/questions/701/ai-refine", route => {
     expect(route.request().postDataJSON()).toEqual({ prompt: "Làm rõ ngữ cảnh" });
     return route.fulfill({ json: ok({
@@ -209,7 +210,8 @@ test("AI refine exposes the audit and applies only the saved and acknowledged pr
     expect(route.request().postDataJSON()).toEqual({
       edit_log_id: 22, approve: true, audit_acknowledged: true,
     });
-    return route.fulfill({ json: ok(null) });
+    state.sessions.get(70)!.questions[0].content = "Câu hỏi đã làm rõ";
+    return route.fulfill({ json: ok({ question_id: 701, status: "APPLIED" }) });
   });
   await signIn(page);
   await goTo(page, "/lecturer/reviews/70");

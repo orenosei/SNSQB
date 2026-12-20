@@ -1046,3 +1046,39 @@ Mọi dòng có enum dùng `NotificationDto` và kiểm quyền người nhận 
 - Fixture cần có hộp thư riêng của Student/Lecturer, đủ ba nhóm detail Swagger mô tả, tác nhân tương tác xã hội riêng và origin/firebase có thể gửi thử foreground/background và sau logout.
 
 File thay đổi gồm AppShell, NotificationsPage, SettingsPage, WebPushSettings, webPush, pushState, pushWorker, test Playwright `notifications-phase-c2.spec.ts` và bốn tài liệu audit.
+
+## Phase C4 · AI refinement và đối sánh câu hỏi
+
+Đối chiếu [Swagger v2](source/openapi_v2.json), [đề bài tr.31–32,38,45,53,111–115](source/requirements.pdf), [RT33–RT34](REQUIREMENT_TRACEABILITY_MATRIX.md) và [kế hoạch](REMAINING_IMPLEMENTATION_PLAN.md). OpenAPI công khai trên backend trả 200 khi kiểm lại; ba operation AI cùng sáu schema AI/audit/đối sánh được so sánh trùng snapshot.
+
+| Operation | Trạng thái | Contract và triển khai |
+|---|---|---|
+| `POST /questions/{questionId}/ai-refine` | **PARTIALLY_IMPLEMENTED** · UI mock đạt, live thiếu fixture | Prompt trim, tối đa 1.000 ký tự và cần nội dung để gửi. Từ lượt sau gửi `previous_edit_log_id` của bản đã lưu, thuộc cùng người duyệt và câu hỏi theo Swagger. `AiRefineResponse` không trả `chat_session_id` và chưa có API cấp ID, vì vậy frontend không truyền ID hội thoại. UI giữ prompt và bản gần nhất khi lỗi, hiển thị bản gốc và đề xuất, đáp án/ảnh phương án, lời giải, từ chối và audit. 400/403/404/409 xử lý mà không tự kết luận 403 từ quyền hay chính sách đối với refine. |
+| `POST /questions/{questionId}/ai-apply` | **PARTIALLY_IMPLEMENTED** · UI mock đạt, live thiếu fixture | Chỉ gửi edit log đang hiện, chỉ apply khi có nội dung hợp lệ và xác nhận ACK, hỗ trợ discard bằng `approve: false`. Dùng DTO đọc trạng thái APPLIED/DISCARDED, từ chối kết quả lệch câu hỏi hoặc thiếu xác nhận thành công tương ứng. 403/404 chặn thao tác trên đề xuất, 409 tách trạng thái phiên đã chốt hoặc log đã xử lý, 412 giữ prompt và đề xuất để đối chiếu, 422 bỏ ACK để rà lại. Sau 412 có thao tác tải câu hiện tại, giữ prompt và bỏ bản cũ sau khi tải thành công. Sau APPLIED đọc lại phiên đang mở và làm mới cache học thuật. |
+| `POST /questions/{questionId}/ai-refine/stream` | **REQUIREMENT_UNCLEAR / Phase D** | C4 giữ luồng đồng bộ. Swagger nêu SSE `data:` chứa JSON `{type,data}`: `proposal` là preview chưa qua BTProp, `complete` là kết quả đã kiểm và lưu, `error` có `data.message`. Cần schema từng event, ID log hợp lệ xuất hiện ở event nào, thứ tự/idempotency, xử lý disconnect giữa preview/complete và hủy client/server. Proxy hiện gom `arrayBuffer()` rồi gửi, chưa chuyển tiếp stream hay truyền tín hiệu đóng từ client sang upstream. |
+| `GET /lecturer/sessions/{sessionId}/questions/{questionId}/duplicate-matches` | **PARTIALLY_IMPLEMENTED** | UI hiển thị câu đối sánh, ảnh, đáp án và lời giải. `DuplicateWarning` của phiên cung cấp phạm vi, loại kết quả, tầng dò, similarity, Hamming và URL bằng chứng. Các trường tùy chọn chỉ hiển thị khi có; metric Hamming hiển thị theo đơn vị từ backend, không quy đổi sang phần trăm. |
+| `POST /lecturer/questions/{questionId}/retry-duplicate-check` | **PARTIALLY_IMPLEMENTED** | Chỉ hiện theo `can_retry_duplicate_check` trong phiên chưa chốt. Sau yêu cầu thành công báo đã xếp hàng, chặn gửi lại ở modal hiện tại. Đọc lại đối sánh và làm mới cache; giảng viên tải lại phiên để kiểm kết quả xử lý bất đồng bộ. |
+| `POST /lecturer/sessions/{sessionId}/questions/{questionId}/duplicate-matches/{matchId}/resolve` | **PARTIALLY_IMPLEMENTED** | Dùng `bank_action` và trạng thái withdrawn/review_requested. Hai thao tác WITHDRAW/REQUEST_REVIEW có xác nhận và lý do riêng. Quyết định câu trong ngân hàng độc lập với duyệt câu đang đề xuất. Mock hai hành động; live thiếu fixture cạnh tranh và dữ liệu có thể dọn. |
+
+**Ranh giới triển khai.** Frontend trình bày kết quả BTProp, Trigram, pHash, embedding văn bản/hình ảnh và dữ liệu đối sánh do máy chủ trả. Việc tạo vector, kiểm định, chọn mức tương đồng và cập nhật ngân hàng thuộc backend. UI route giới hạn Lecturer và API kiểm scope lớp/môn. Đề xuất nằm trong state modal đến khi áp dụng; khi APPLIED, nội dung hiển thị lấy lại từ phiên thay vì chép trực tiếp bản preview. UI không hiển thị trường tác giả khai nguồn LLM và không ghi log prompt hay token.
+
+### Kiểm thử và điều kiện còn thiếu
+
+| Nhóm | Kết quả |
+|---|---|
+| B5 · 23 ca thiếu JWT | **PASS 23/23** trên backend thực, đều trả HTTP 401. Riêng Student bị chặn API đề thi 403/1009, Lecturer đọc danh sách và chi tiết đề 200/1000. Response mẫu chi tiết không chứa `source`, `source_url` hoặc `llm_generated` ở các câu trả về. Cả hai đọc video 200. Export, vòng đời upload và tạo đề không chạy trong lượt này. |
+| C1 · Tìm kiếm | **PASS đường đọc** cho Student và Lecturer. Cả hai nhận kết quả hỗn hợp ALL (QUESTION, USER, SESSION), USER có dấu và không dấu có dữ liệu, SUBJECT 200 rỗng với từ khóa thử, và đọc lịch sử tìm kiếm 200. Chưa kiểm relevance, full-text đảo từ hoặc SUBJECT có dữ liệu. |
+| C2 · Thông báo | **PASS** list/settings/devices 200 trên hai role. **FAIL đối với GET detail của các ID mẫu** trong danh sách, 404/1012 cho NEW_COMMENT, COMMENT_REPLY, FRIEND_ACCEPTED và QUESTION_ERROR_REPORTED. Kết quả phù hợp giới hạn được gợi ý trong Swagger, chưa xác nhận nhóm tổng kết/trừ điểm/kiểm duyệt. Ghi notification/FCM vẫn BLOCKED do thiếu fixture và staging. |
+| C3 · Game | **PASS đường đọc** check-in, lớp Game 1, lịch sử, leaderboard và leaderboard search trên hai role. Active session trả HTTP 200/code 9994: không có fixture phiên mở. Điểm, ghi dự đoán và quyết toán chưa chạy. |
+| C4 · AI và dò trùng thật | **BLOCKED**. Backend đã phản hồi API và đăng nhập Student/Lecturer. Chưa có câu hỏi có thể refine/apply/discard, cặp văn bản và ảnh có kết quả chuẩn, hai người duyệt để tạo version conflict, hoặc thiết lập AI/BTProp staging có thể dọn. Không gọi POST AI hay mở phiên nghiệp vụ có sẵn để thử. |
+
+Build, lint, typecheck, inventory 191 operation và kiểm 65 DTO đều **PASS**. Toàn bộ Playwright UI **344 PASS, 0 FAIL** gồm 172 ca mỗi viewport và 6 lượt của 3 ca C4 mới. Mock C4 kiểm so sánh bản gốc và bản mới, trường BTProp, nối tiếp bằng edit log, lần refine lỗi giữ bản cũ, reset ACK khi có bản mới hoặc 422, apply đúng ID, 412 và tải lại giữ prompt, 403, hiển thị similarity/Hamming và retry một lần. Hồi quy giữ các ca Student bị chặn ở route Lecturer, duyệt câu hỏi và hai action xử lý xung đột. [Test C4](../frontend/tests/e2e/ai-phase-c4.spec.ts) · [Audit và apply thành công](../frontend/tests/e2e/acceptance-v2.spec.ts#L196).
+
+Functional F Web **69/157 → 69/157 (43,9%)**, transport/call site **156/157 → 156/157**. Nhóm AI giữ **0/3 F** vì hai API ghi chưa nghiệm thu live và SSE thuộc Phase D. Nhóm duyệt/dò trùng giữ **0/9 F**, chưa có chứng cứ live cho xử lý kết quả và thay đổi ngân hàng.
+
+### File thay đổi
+
+- UI và style: `frontend/src/features/academic/QuestionActions.tsx`, `ReviewPages.tsx`, `types.ts` và `frontend/src/academic.css`.
+- DTO: `docs/analysis/generate-v2-types.py` và `frontend/src/lib/contracts/v2.ts`.
+- Test: `frontend/tests/e2e/ai-phase-c4.spec.ts` và `acceptance-v2.spec.ts`.
+- Audit: `docs/API_CHECKLIST.md`, `FULL_API_AUDIT.md`, `FUNCTIONAL_GAP_REPORT.md`, `REQUIREMENT_TRACEABILITY_MATRIX.md`.

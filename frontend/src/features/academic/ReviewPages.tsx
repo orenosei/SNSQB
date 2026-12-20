@@ -27,6 +27,7 @@ import {
 } from "./api";
 import { AcademicPage, QuestionContent, QuestionRejectionReason, rejectionLabels, StatusBadge } from "./components";
 import { ErrorReportQueue, ErrorReportReview } from "./ErrorReportReview";
+import { imageUrl } from "../../components/Avatar";
 import { DuplicateMatches, RefineQuestion } from "./QuestionActions";
 import {
   emptyQuestion,
@@ -260,18 +261,27 @@ function ReviewSession({ id }: { id: number }) {
                 {review.duplicate_warnings.map((warning, index) => (
                   <p key={index}>
                     Câu{" "}
-                    {warning.question_index === undefined
-                      ? "—"
-                      : warning.question_index + 1}{" "}
+                    {validId(warning.question_id)
+                      ? `#${warning.question_id}`
+                      : warning.question_index == null ? "—" : warning.question_index + 1}{" "}
                     · Tương đồng với #{warning.similar_question_id} ·{" "}
                     {warning.similarity_score === undefined
                       ? "Chưa có tỷ lệ"
                       : new Intl.NumberFormat("vi-VN", {
                           style: "percent",
                         }).format(warning.similarity_score)}{" "}
-                    · {warning.tier}
+                    {warning.tier && ` · ${warning.tier}`}
+                    {warning.scope === "SAME_SESSION" && " · Cùng phiên"}
+                    {warning.scope === "QUESTION_BANK" && " · Ngân hàng câu hỏi"}
+                    {warning.kind === "EXACT" && " · Trùng hoàn toàn"}
+                    {warning.kind === "ANSWER_CONFLICT" && " · Mâu thuẫn đáp án"}
+                    {warning.kind === "SIMILAR" && " · Tương tự"}
+                    {warning.hamming_distance != null && ` · Khoảng cách Hamming: ${warning.hamming_distance}`}
                     <br />
                     {warning.matched_snippet || warning.matched_snipet}
+                    {imageUrl(warning.media_url) && (
+                      <>{" "}<a href={imageUrl(warning.media_url)} target="_blank" rel="noopener noreferrer">Xem ảnh đối sánh</a></>
+                    )}
                   </p>
                 ))}
               </div>
@@ -407,34 +417,18 @@ function ReviewSession({ id }: { id: number }) {
               onClose={() => setQuestionTool(undefined)}
             />
           )}
-          {questionTool?.type === "ai" && (
+          {questionTool?.type === "ai" && review.items?.filter(
+            (item) => item.question_id === questionTool.id,
+          ).map(original => (
             <RefineQuestion
+              key={questionTool.id}
               questionId={questionTool.id}
+              original={original}
               onClose={() => setQuestionTool(undefined)}
-              onApplied={(suggestion) => {
-                setReview(
-                  (current) =>
-                    current && {
-                      ...current,
-                      items: current.items?.map((item) =>
-                        item.question_id === questionTool.id
-                          ? {
-                              ...item,
-                              content: suggestion.content,
-                              options: suggestion.options,
-                              explanation: suggestion.explanation,
-                              correct_answer: suggestion.options
-                                ?.filter((option) => option.is_correct)
-                                .map((option) => option.key)
-                                .join(", "),
-                            }
-                          : item,
-                      ),
-                    },
-                );
-              }}
+              readOnly={completed}
+              refreshReview={open.mutateAsync}
             />
-          )}
+          ))}
           {!review.items?.length && (
             <EmptyState
               title="Phiên chưa có câu hỏi để duyệt"
