@@ -54,6 +54,77 @@ type PendingSends = Record<number, { content: string; knownIds: number[]; mediaU
 type ChatAttachment = { file: File; url?: string };
 type DeleteTarget = { id: number; conversationId: number; scope: MessageDeleteScope };
 
+const GROUP_WINDOW_MS = 5 * 60 * 1000;
+
+function messageDayKey(value?: string) {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return new Intl.DateTimeFormat("en-CA", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    timeZone: "Asia/Ho_Chi_Minh",
+  }).format(date);
+}
+
+function formatDayLabel(value?: string) {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  const nowKey = messageDayKey(new Date().toISOString());
+  const msgKey = messageDayKey(value);
+  if (msgKey === nowKey) return "Hôm nay";
+  const yesterday = new Date(Date.now() - 86_400_000).toISOString();
+  if (msgKey === messageDayKey(yesterday)) return "Hôm qua";
+  const sameYear = nowKey.slice(0, 4) === msgKey.slice(0, 4);
+  return new Intl.DateTimeFormat("vi-VN", {
+    day: "numeric",
+    month: "short",
+    ...(sameYear ? {} : { year: "numeric" }),
+    timeZone: "Asia/Ho_Chi_Minh",
+  }).format(date);
+}
+
+function formatClock(value?: string) {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return new Intl.DateTimeFormat("vi-VN", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+    timeZone: "Asia/Ho_Chi_Minh",
+  }).format(date);
+}
+
+function formatListTime(value?: string) {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  const nowKey = messageDayKey(new Date().toISOString());
+  const msgKey = messageDayKey(value);
+  if (msgKey === nowKey) return formatClock(value);
+  const yesterday = new Date(Date.now() - 86_400_000).toISOString();
+  if (msgKey === messageDayKey(yesterday)) return "Hôm qua";
+  return new Intl.DateTimeFormat("vi-VN", {
+    day: "2-digit",
+    month: "2-digit",
+    timeZone: "Asia/Ho_Chi_Minh",
+  }).format(date);
+}
+
+function sameMessageGroup(a?: MessageList["messages"] extends (infer U)[] | undefined ? U : never, b?: MessageList["messages"] extends (infer U)[] | undefined ? U : never) {
+  if (!a || !b) return false;
+  if (a.message_type === "SYSTEM" || b.message_type === "SYSTEM") return false;
+  if (!validId(a.sender_id) || a.sender_id !== b.sender_id) return false;
+  if (messageDayKey(a.created_at) !== messageDayKey(b.created_at)) return false;
+  const ta = Date.parse(a.created_at || "");
+  const tb = Date.parse(b.created_at || "");
+  if (Number.isNaN(ta) || Number.isNaN(tb)) return false;
+  return Math.abs(tb - ta) <= GROUP_WINDOW_MS;
+}
+
 export function ChatPage() {
   const client = useQueryClient();
   const sessionRevision = useRef(getSession().revision);
@@ -515,26 +586,29 @@ export function ChatPage() {
           <button
             type="button"
             className="x-chat-quick-btn"
+            title="Lời mời vào nhóm"
             onClick={() => setInvitationsOpen(true)}
           >
-            <Mail size={14} />
-            <span>Lời mời vào nhóm</span>
+            <Mail size={14} aria-hidden="true" />
+            <span>Lời mời</span>
           </button>
           <button
             type="button"
             className="x-chat-quick-btn"
+            title="Tạo nhóm chat mới"
             onClick={() => setGroupDialog("create")}
           >
-            <Users size={14} />
+            <Users size={14} aria-hidden="true" />
             <span>Tạo nhóm</span>
           </button>
           <button
             type="button"
             className="x-chat-quick-btn"
+            title="Kho chat ẩn"
             onClick={() => setHiddenOpen(true)}
           >
-            <Lock size={14} />
-            <span>Kho chat ẩn</span>
+            <Lock size={14} aria-hidden="true" />
+            <span>Chat ẩn</span>
           </button>
         </div>
 
@@ -565,7 +639,8 @@ export function ChatPage() {
                     create.mutate(item.user!.user_id!)
                   }
                 >
-                  {item.user?.full_name || `Người dùng #${item.user?.user_id}`}
+                  <Avatar name={item.user?.full_name} url={item.user?.avatar_url} />
+                  <span>{item.user?.full_name || `Người dùng #${item.user?.user_id}`}</span>
                 </button>
               ))}
             {create.isError && (
@@ -592,44 +667,54 @@ export function ChatPage() {
             Chưa có hội thoại
           </p>
         ) : (
-          entries.map((c) => (
-            <button
-              type="button"
-              key={c.conversation_id}
-              className={`x-chat-row ${c.conversation_id === activeId ? "x-chat-row-active" : ""}`}
-              onClick={() => {
-                if (validId(c.conversation_id)) {
-                  setHiddenThread(undefined);
-                  setParams({ id: String(c.conversation_id) });
-                }
-              }}
-            >
-              <Avatar name={c.display_name} url={c.display_avatar_url} />
-              <span className="x-chat-row-body">
-                <strong>{c.display_name || "Hội thoại"}</strong>
-                <small>{c.last_message?.revoked ? "Tin nhắn đã được thu hồi" : c.last_message?.content || "Chưa có tin nhắn"}</small>
-                {c.type === "DIRECT" &&
-                  validId(c.conversation_id) &&
-                  !presence.isError &&
-                  presence.data?.[c.conversation_id] != null && (
-                    <small
-                      className={
-                        presence.data[c.conversation_id]
-                          ? "x-presence-active"
-                          : undefined
-                      }
-                    >
-                      {presence.data[c.conversation_id]
-                        ? "Đang hoạt động"
-                        : "Không hoạt động"}
-                    </small>
+          entries.map((c) => {
+            const isOnline =
+              c.type === "DIRECT" &&
+              validId(c.conversation_id) &&
+              !presence.isError &&
+              presence.data?.[c.conversation_id] === true;
+            const listTime = formatListTime(c.last_message?.created_at || c.updated_at);
+            return (
+              <button
+                type="button"
+                key={c.conversation_id}
+                className={`x-chat-row ${c.conversation_id === activeId ? "x-chat-row-active" : ""}`}
+                onClick={() => {
+                  if (validId(c.conversation_id)) {
+                    setHiddenThread(undefined);
+                    setParams({ id: String(c.conversation_id) });
+                  }
+                }}
+              >
+                <span className="x-chat-avatar-wrap">
+                  <Avatar name={c.display_name} url={c.display_avatar_url} />
+                  {isOnline && (
+                    <span className="x-chat-online-dot" aria-label="Đang hoạt động" />
                   )}
-              </span>
-              {!!c.unread_count && (
-                <b className="x-chat-unread">{c.unread_count}</b>
-              )}
-            </button>
-          ))
+                </span>
+                <span className="x-chat-row-body">
+                  <span className="x-chat-row-top">
+                    <strong>{c.display_name || "Hội thoại"}</strong>
+                    {listTime && <span className="x-chat-row-time">{listTime}</span>}
+                  </span>
+                  <span className="x-chat-row-bottom">
+                    <small
+                      className={`x-chat-row-preview ${
+                        c.unread_count ? "x-chat-row-preview-unread" : ""
+                      }`}
+                    >
+                      {c.last_message?.revoked
+                        ? "Tin nhắn đã được thu hồi"
+                        : c.last_message?.content || "Chưa có tin nhắn"}
+                    </small>
+                    {!!c.unread_count && (
+                      <b className="x-chat-unread">{c.unread_count}</b>
+                    )}
+                  </span>
+                </span>
+              </button>
+            );
+          })
         )}
 
         {conversations.isError && (
@@ -710,8 +795,11 @@ export function ChatPage() {
       <section className="x-chat-main" aria-label="Nội dung hội thoại">
         {!validId(activeId) ? (
           <div className="x-chat-empty">
-            <MessageCircle size={40} />
+            <span className="x-chat-empty-icon" aria-hidden="true">
+              <MessageCircle size={32} />
+            </span>
             <h2>Chọn một hội thoại</h2>
+            <p>Nhắn tin trực tiếp với bạn học hoặc tạo nhóm học tập để trao đổi bài tập.</p>
           </div>
         ) : (
           <>
@@ -728,13 +816,32 @@ export function ChatPage() {
                 >
                   <ArrowLeft size={20} />
                 </button>
-                <Avatar
-                  name={current?.display_name}
-                  url={current?.display_avatar_url}
-                />
+                <span className="x-chat-avatar-wrap">
+                  <Avatar
+                    name={current?.display_name}
+                    url={current?.display_avatar_url}
+                  />
+                  {current?.type === "DIRECT" &&
+                    !presence.isError &&
+                    presence.data?.[activeId] === true && (
+                      <span className="x-chat-online-dot" aria-label="Đang hoạt động" />
+                    )}
+                </span>
                 <div className="x-chat-main-identity">
                   <strong title={current?.display_name}>{current?.display_name || "Hội thoại"}</strong>
-                  {!connected && <span className="x-chat-conn" role="status">Mất kết nối hoặc đang kết nối lại…</span>}
+                  {!connected ? (
+                    <span className="x-chat-conn" role="status">Đang kết nối lại…</span>
+                  ) : current?.type === "GROUP" ? (
+                    <span className="x-chat-main-subtitle">Cuộc trò chuyện nhóm</span>
+                  ) : !presence.isError && presence.data?.[activeId] != null ? (
+                    <span
+                      className={`x-chat-main-subtitle ${
+                        presence.data[activeId] ? "x-chat-main-subtitle-online" : ""
+                      }`}
+                    >
+                      {presence.data[activeId] ? "Đang hoạt động" : "Không hoạt động"}
+                    </span>
+                  ) : null}
                 </div>
               </div>
               <div className="x-chat-main-actions">
@@ -801,88 +908,188 @@ export function ChatPage() {
                     </p>
                   )}
 
-                  {unique.map((m) =>
-                    m.message_type === "SYSTEM" ? (
-                      <p key={m.message_id} className="x-chat-system">
-                        {m.content}
-                      </p>
-                    ) : (
-                      <div
-                        key={m.message_id}
-                        className={`x-chat-bubble ${m.sender_id === profile.data?.user_id ? "x-chat-mine" : ""}`}
-                      >
-                        <small>
-                          {m.sender_name || "Thành viên"} ·{" "}
-                          {formatTime(m.created_at)}
-                        </small>
-                        <p>
-                          {m.revoked ? "Tin nhắn đã được thu hồi" : m.content}
-                        </p>
-                        {!m.revoked &&
-                          m.media_urls?.map((url, index) => {
-                            const src = imageUrl(url);
-                            if (!src) return null;
-                            return m.message_type === "VIDEO" ? (
-                              <video
-                                key={index}
-                                src={src}
-                                controls
-                                preload="metadata"
-                              />
-                            ) : (
-                              <a
-                                key={index}
-                                href={src}
-                                target="_blank"
-                                rel="noreferrer"
-                              >
-                                <img
-                                  src={src}
-                                  alt="Ảnh đính kèm"
-                                  loading="lazy"
-                                  referrerPolicy="no-referrer"
-                                />
-                              </a>
-                            );
-                          })}
-                        {confirmedRead?.id === activeId && confirmedRead.messageId === m.message_id &&
-                          m.sender_id === profile.data?.user_id && !m.revoked && <small>Đã đọc</small>}
-                        <div className="x-chat-message-actions">
-                          <button
-                            type="button"
-                            className="x-chat-revoke"
-                            aria-label="Xóa tin nhắn phía tôi"
-                            title="Xóa phía tôi"
-                            disabled={remove.isPending}
-                            onClick={() => {
-                              remove.reset();
-                              setDeleteTarget({ id: m.message_id!, conversationId: activeId, scope: "ME" });
-                            }}
-                          >
-                            <EyeOff size={14} />
-                          </button>
-                          {validId(profile.data?.user_id) && m.sender_id === profile.data.user_id && !m.revoked && (
-                            <button
-                              type="button"
-                              className="x-chat-revoke"
-                              aria-label="Thu hồi tin nhắn"
-                              title="Thu hồi tin nhắn"
-                              disabled={remove.isPending}
-                              onClick={() => {
-                                remove.reset();
-                                setDeleteTarget({ id: m.message_id!, conversationId: activeId, scope: "EVERYONE" });
-                              }}
-                            >
-                              <Trash2 size={14} />
-                            </button>
+                  {unique.map((m, idx) => {
+                    const prev = unique[idx - 1];
+                    const next = unique[idx + 1];
+                    const showDay =
+                      !prev || messageDayKey(prev.created_at) !== messageDayKey(m.created_at);
+                    const dayLabel = showDay ? formatDayLabel(m.created_at) : "";
+                    if (m.message_type === "SYSTEM") {
+                      return (
+                        <div key={m.message_id} style={{ display: "contents" }}>
+                          {dayLabel && (
+                            <div className="x-chat-date-divider">
+                              <span>{dayLabel}</span>
+                            </div>
                           )}
+                          <p className="x-chat-system">{m.content}</p>
+                        </div>
+                      );
+                    }
+                    const isMine = m.sender_id === profile.data?.user_id;
+                    const samePrev = sameMessageGroup(prev, m);
+                    const sameNext = sameMessageGroup(m, next);
+                    const shapeClass = !samePrev && !sameNext
+                      ? ""
+                      : isMine
+                        ? !samePrev
+                          ? "x-chat-bubble-out-first"
+                          : sameNext
+                            ? "x-chat-bubble-out-mid"
+                            : "x-chat-bubble-out-last"
+                        : !samePrev
+                          ? "x-chat-bubble-in-first"
+                          : sameNext
+                            ? "x-chat-bubble-in-mid"
+                            : "x-chat-bubble-in-last";
+                    const hasMedia = !m.revoked && !!m.media_urls?.length;
+                    const isRead =
+                      confirmedRead?.id === activeId &&
+                      confirmedRead.messageId === m.message_id &&
+                      isMine &&
+                      !m.revoked;
+                    const showMeta = !sameNext || isRead;
+                    const showSenderName =
+                      !isMine && !samePrev && current?.type === "GROUP";
+                    return (
+                      <div key={m.message_id} style={{ display: "contents" }}>
+                        {dayLabel && (
+                          <div className="x-chat-date-divider">
+                            <span>{dayLabel}</span>
+                          </div>
+                        )}
+                        <div
+                          className={`x-chat-msg-row ${isMine ? "x-chat-msg-row-mine" : ""} ${
+                            !samePrev ? "x-chat-msg-row-new-group" : ""
+                          }`}
+                        >
+                          {!isMine && (
+                            <span className="x-chat-msg-avatar-slot">
+                              {!sameNext && (
+                                <Avatar
+                                  name={m.sender_name || current?.display_name}
+                                  url={
+                                    current?.type === "DIRECT"
+                                      ? current?.display_avatar_url
+                                      : undefined
+                                  }
+                                />
+                              )}
+                            </span>
+                          )}
+                          <div className="x-chat-msg-col">
+                            {showSenderName && (
+                              <span className="x-chat-msg-sender">
+                                {m.sender_name || "Thành viên"}
+                              </span>
+                            )}
+                            <div className="x-chat-msg-line">
+                              <div
+                                title={formatTime(m.created_at)}
+                                className={`x-chat-bubble ${isMine ? "x-chat-mine" : ""} ${
+                                  m.revoked ? "x-chat-revoked" : ""
+                                } ${hasMedia ? "x-chat-bubble-media" : ""} ${shapeClass}`}
+                              >
+                                {hasMedia &&
+                                  m.media_urls?.map((url, index) => {
+                                    const src = imageUrl(url);
+                                    if (!src) return null;
+                                    return m.message_type === "VIDEO" ? (
+                                      <video
+                                        key={index}
+                                        src={src}
+                                        controls
+                                        preload="metadata"
+                                      />
+                                    ) : (
+                                      <a
+                                        key={index}
+                                        href={src}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                      >
+                                        <img
+                                          src={src}
+                                          alt="Ảnh đính kèm"
+                                          loading="lazy"
+                                          referrerPolicy="no-referrer"
+                                        />
+                                      </a>
+                                    );
+                                  })}
+                                {(m.revoked || !hasMedia || m.content) && (
+                                  <p>
+                                    {m.revoked ? "Tin nhắn đã được thu hồi" : m.content}
+                                  </p>
+                                )}
+                              </div>
+                              <div className="x-chat-msg-actions-float">
+                                <button
+                                  type="button"
+                                  className="x-chat-revoke"
+                                  aria-label="Xóa tin nhắn phía tôi"
+                                  title="Xóa phía tôi"
+                                  disabled={remove.isPending}
+                                  onClick={() => {
+                                    remove.reset();
+                                    setDeleteTarget({
+                                      id: m.message_id!,
+                                      conversationId: activeId,
+                                      scope: "ME",
+                                    });
+                                  }}
+                                >
+                                  <EyeOff size={14} />
+                                </button>
+                                {validId(profile.data?.user_id) &&
+                                  isMine &&
+                                  !m.revoked && (
+                                    <button
+                                      type="button"
+                                      className="x-chat-revoke x-chat-revoke-danger"
+                                      aria-label="Thu hồi tin nhắn"
+                                      title="Thu hồi tin nhắn"
+                                      disabled={remove.isPending}
+                                      onClick={() => {
+                                        remove.reset();
+                                        setDeleteTarget({
+                                          id: m.message_id!,
+                                          conversationId: activeId,
+                                          scope: "EVERYONE",
+                                        });
+                                      }}
+                                    >
+                                      <Trash2 size={14} />
+                                    </button>
+                                  )}
+                              </div>
+                            </div>
+                            {showMeta && (
+                              <span className="x-chat-msg-meta">
+                                <span>{formatClock(m.created_at)}</span>
+                                {isRead && <span className="x-chat-read-flag">Đã đọc</span>}
+                              </span>
+                            )}
+                          </div>
                         </div>
                       </div>
-                    ),
-                  )}
+                    );
+                  })}
 
                   {typing && (
-                    <p className="x-post-meta">Đang soạn tin…</p>
+                    <div className="x-chat-msg-row x-chat-msg-row-new-group" aria-label="Đang soạn tin">
+                      <span className="x-chat-msg-avatar-slot">
+                        <Avatar
+                          name={current?.display_name}
+                          url={current?.display_avatar_url}
+                        />
+                      </span>
+                      <div className="x-chat-typing-bubble" aria-hidden="true">
+                        <span />
+                        <span />
+                        <span />
+                      </div>
+                    </div>
                   )}
                   {remove.isError && (
                     <ErrorNotice message={errorMessage(remove.error)} />
@@ -979,7 +1186,8 @@ export function ChatPage() {
                 />
                 <button
                   type="submit"
-                  className="button button-primary"
+                  className="x-chat-send-btn"
+                  aria-label="Gửi tin nhắn"
                   disabled={
                     uploadingChat ||
                     (!draft.trim() && !attachment) ||
@@ -988,7 +1196,7 @@ export function ChatPage() {
                     !messages.data || historyDenied
                   }
                 >
-                  <Send size={16} />
+                  <Send size={16} aria-hidden="true" />
                   <span>{uploadingChat ? "Đang tải…" : "Gửi"}</span>
                 </button>
               </form>
