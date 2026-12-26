@@ -19,6 +19,7 @@ import {
   Send,
   Settings2,
   Trash2,
+  Undo2,
   Users,
   X,
 } from "lucide-react";
@@ -1026,7 +1027,7 @@ export function ChatPage() {
                               <div className="x-chat-msg-actions-float">
                                 <button
                                   type="button"
-                                  className="x-chat-revoke"
+                                  className="x-chat-revoke x-chat-revoke-danger"
                                   aria-label="Xóa tin nhắn phía tôi"
                                   title="Xóa phía tôi"
                                   disabled={remove.isPending}
@@ -1039,14 +1040,14 @@ export function ChatPage() {
                                     });
                                   }}
                                 >
-                                  <EyeOff size={14} />
+                                  <Trash2 size={14} />
                                 </button>
                                 {validId(profile.data?.user_id) &&
                                   isMine &&
                                   !m.revoked && (
                                     <button
                                       type="button"
-                                      className="x-chat-revoke x-chat-revoke-danger"
+                                      className="x-chat-revoke"
                                       aria-label="Thu hồi tin nhắn"
                                       title="Thu hồi tin nhắn"
                                       disabled={remove.isPending}
@@ -1059,7 +1060,7 @@ export function ChatPage() {
                                         });
                                       }}
                                     >
-                                      <Trash2 size={14} />
+                                      <Undo2 size={14} />
                                     </button>
                                   )}
                               </div>
