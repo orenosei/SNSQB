@@ -63,28 +63,28 @@ type Prediction = {
 
 
 const gameNames: Record<string, string> = {
-  GAME_1_PARTICIPANTS: "Số người nộp câu hỏi",
-  GAME_2_APPROVED_QUESTIONS: "Số câu hỏi được duyệt",
-  GAME_3_AUTHOR_CONFIDENCE: "Tự đánh giá câu hỏi",
-  GAME_4_SUBJECT_BANK_SIZE: "Quy mô ngân hàng câu hỏi",
-  GAME_5_REPORT_ERROR: "Báo lỗi câu hỏi",
-  GAME_6_LLM_IDENTIFICATION: "Nhận diện câu hỏi do AI tạo",
+  GAME_1_PARTICIPANTS: "Game 1 · Nộp bài ngày mai",
+  GAME_2_APPROVED_QUESTIONS: "Game 2 · Duyệt câu hỏi",
+  GAME_3_AUTHOR_CONFIDENCE: "Game 3 · Độ tự tin",
+  GAME_4_SUBJECT_BANK_SIZE: "Game 4 · Quy mô cuối kỳ",
+  GAME_5_REPORT_ERROR: "Game 5 · Thợ săn lỗi",
+  GAME_6_LLM_IDENTIFICATION: "Game 6 · Phán đoán AI",
 };
 
-function predictionOutcome(item: Prediction) {
-  if (item.status === "PENDING") return "Đang chờ kết quả";
-  if (item.status !== "RESOLVED") return "Chưa có trạng thái";
+function predictionOutcome(item: Prediction): { label: string; tone: string } {
+  if (item.status === "PENDING") return { label: "Đang chờ", tone: "status-pending" };
+  if (item.status !== "RESOLVED") return { label: "Chưa có trạng thái", tone: "status-unknown" };
   if (item.game_type === "GAME_3_AUTHOR_CONFIDENCE") {
     switch (item.actual_data?.outcome) {
-      case "WON": return "Dự đoán đúng";
-      case "LOST": return "Dự đoán sai";
-      case "INSUFFICIENT_RATINGS": return "Chưa đủ lượt đánh giá";
-      default: return "Đã có kết quả";
+      case "WON": return { label: "Chính xác", tone: "status-approved" };
+      case "LOST": return { label: "Chưa chính xác", tone: "status-rejected" };
+      case "INSUFFICIENT_RATINGS": return { label: "Chưa đủ đánh giá", tone: "status-unknown" };
+      default: return { label: "Đã có kết quả", tone: "status-unknown" };
     }
   }
-  if (item.is_correct === true) return "Dự đoán đúng";
-  if (item.is_correct === false) return "Dự đoán sai";
-  return "Đã có kết quả";
+  if (item.is_correct === true) return { label: "Chính xác", tone: "status-approved" };
+  if (item.is_correct === false) return { label: "Chưa chính xác", tone: "status-rejected" };
+  return { label: "Đã có kết quả", tone: "status-unknown" };
 }
 
 export function RewardsTabs({
@@ -370,7 +370,7 @@ function rankingEntries(pages?: { entries?: LeaderboardEntryDto[] }[]) {
 function Predictions() {
   const client = useQueryClient();
   const [selected, setSelected] = useState("");
-  const [count, setCount] = useState("");
+  const [count, setCount] = useState("1");
   const path = "/games/prediction/game-1/classes";
   const queryKey = ["rewards", path];
   const classes = useQuery({
@@ -427,9 +427,14 @@ function Predictions() {
     validParticipantCount(predictedCount);
   return (
     <>
-      <section className="surface rewards-panel">
-        <h2>Dự đoán số người nộp câu hỏi</h2>
-        <p className="x-post-meta">Dự đoán cho ngày mai · Hạn gửi 22:00 · Sai số ±5% theo đề bài</p>
+      <section className="surface rewards-panel game-panel-stack">
+        <div>
+          <h2>Số sinh viên nộp bài ngày mai</h2>
+          <p className="x-post-meta">
+            Dự đoán số sinh viên sẽ đề xuất câu hỏi trong một lớp học phần. Đặt trước 22:00.
+            Kết quả được chốt từ 00:05 sau ngày dự đoán, theo giờ Việt Nam.
+          </p>
+        </div>
         {classes.isPending ? (
           <Loading label="Đang tải lớp học phần…" />
         ) : classes.isError ? (
@@ -438,97 +443,130 @@ function Predictions() {
             retry={() => void classes.refetch()}
           />
         ) : !classes.data?.length ? (
-          <p>Chưa có lớp học phần để dự đoán.</p>
+          <EmptyState title="Bạn chưa tham gia lớp học phần nào trong học kỳ này" />
         ) : (
-          <form
-            className="rewards-form"
-            onSubmit={(event) => {
-              event.preventDefault();
-              if (canSubmit && !prediction.isPending)
-                prediction.mutate({
-                  course_class_id: selectedClass.course_class_id,
-                  predicted_count: predictedCount,
-                });
-            }}
-          >
-            <label>
-              Lớp học phần
-              <SelectMenu
-                ariaLabel="Lớp học phần"
-                value={selected}
-                disabled={prediction.isPending}
-                onChange={(value) => {
-                  setSelected(value);
-                  setCount("");
-                  prediction.reset();
+          <>
+            <div className="game-class-grid" role="group" aria-label="Chọn lớp học phần">
+              {classes.data.map((item) => {
+                const isSelected = selectedClass?.course_class_id === item.course_class_id;
+                const predicted = item.already_predicted === true;
+                return (
+                  <button
+                    key={item.course_class_id}
+                    type="button"
+                    className="game-class-card"
+                    disabled={predicted || prediction.isPending}
+                    aria-pressed={isSelected}
+                    onClick={() => {
+                      setSelected(String(item.course_class_id));
+                      setCount("1");
+                      prediction.reset();
+                    }}
+                  >
+                    <div className="game-class-card-top">
+                      <span className="game-class-code">
+                        {item.class_code || `Lớp #${item.course_class_id}`}
+                      </span>
+                      {predicted ? (
+                        <span className="academic-badge status-approved">
+                          Đã đặt{item.predicted_count != null ? ` · ${item.predicted_count} sinh viên` : ""}
+                        </span>
+                      ) : item.semester ? (
+                        <span className="academic-badge">Kỳ {item.semester}</span>
+                      ) : null}
+                    </div>
+                    <strong className="game-class-subject">
+                      {item.subject_name || `Lớp ${item.course_class_id}`}
+                    </strong>
+                    {item.lecturer_name && (
+                      <span className="game-class-meta">GV {item.lecturer_name}</span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+            {selectedClass && !selectedClass.already_predicted ? (
+              <form
+                className="rewards-form"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  if (canSubmit && !prediction.isPending)
+                    prediction.mutate({
+                      course_class_id: selectedClass.course_class_id,
+                      predicted_count: predictedCount,
+                    });
                 }}
-                options={[
-                  { value: "", label: "Chọn lớp" },
-                  ...classes.data.map((item) => ({
-                    value: String(item.course_class_id),
-                    label: [item.class_code, item.subject_name, item.semester]
-                      .filter(Boolean)
-                      .join(" · ") || `Lớp ${item.course_class_id}`,
-                  })),
-                ]}
-              />
-            </label>
-            {selectedClass?.already_predicted ? (
-              <p>
-                Đã dự đoán
-                {selectedClass.predicted_count != null
-                  ? ` ${selectedClass.predicted_count} người`
-                  : ""}
-                .
-              </p>
-            ) : (
-              <label>
-                Số người dự đoán
-                <input
-                  type="number"
-                  min="1"
-                  max={maximumParticipants}
-                  required
-                  value={count}
-                  disabled={prediction.isPending}
-                  onChange={(event) => setCount(event.target.value)}
-                />
-              </label>
-            )}
-            <button
-              className="button button-primary"
-              disabled={!canSubmit || prediction.isPending}
-            >
-              {prediction.isPending ? "Đang gửi…" : "Gửi dự đoán"}
-            </button>
-          </form>
+              >
+                <label>
+                  Số sinh viên dự đoán ({selectedClass.class_code || selectedClass.subject_name})
+                  <input
+                    type="number"
+                    min="1"
+                    max={maximumParticipants}
+                    required
+                    value={count}
+                    disabled={prediction.isPending}
+                    onChange={(event) => setCount(event.target.value)}
+                  />
+                </label>
+                <button
+                  className="button button-primary"
+                  disabled={!canSubmit || prediction.isPending}
+                >
+                  {prediction.isPending ? "Đang gửi…" : "Gửi dự đoán"}
+                </button>
+              </form>
+            ) : !classes.data.every((item) => item.already_predicted) ? (
+              <p className="x-post-meta">Chọn một lớp học phần bên trên để đặt dự đoán.</p>
+            ) : null}
+          </>
         )}
-        {prediction.isSuccess && <p role="status">Đã gửi dự đoán.</p>}
+        {prediction.isSuccess && <p role="status" className="notice notice-success">Đã gửi dự đoán.</p>}
         {prediction.isError && (
           <ErrorNotice message={errorMessage(prediction.error)} />
         )}
       </section>
-      <h2 className="rewards-section-title">Lịch sử dự đoán</h2>
+      <div className="game-section-head">
+        <div>
+          <h2 className="rewards-section-title">Lịch sử dự đoán</h2>
+          <p className="x-post-meta">Ngày đặt và ngày dự đoán của Game 1 hiển thị theo giờ Việt Nam.</p>
+        </div>
+        <button
+          type="button"
+          className="button button-secondary"
+          disabled={history.isFetching}
+          onClick={() => void history.refetch()}
+        >
+          {history.isFetching ? "Đang tải…" : "Làm mới"}
+        </button>
+      </div>
       {history.isPending && <Loading label="Đang tải lịch sử dự đoán…" />}
       {history.isError && <QueryError error={history.error} retry={() => void history.refetch()} />}
-      {history.isSuccess && !entries.length && <EmptyState title="Bạn chưa có dự đoán" />}
+      {history.isSuccess && !entries.length && <EmptyState title="Bạn chưa có lượt dự đoán nào" />}
         {!!entries.length && (
           <ul className="surface rewards-list">
-            {entries.map((item) => (
-              <li key={item.prediction_id} className="rewards-row">
-                <div>
-                  <strong>
-                    {gameNames[item.game_type || ""] || "Dự đoán"}
-                  </strong>
-                  <div className="muted">{formatTime(item.created_at)}</div>
-                  {item.target_date && <div className="muted">Ngày dự đoán {formatTime(item.target_date)}</div>}
-                  {item.resolved_at && <div className="muted">Kết toán {formatTime(item.resolved_at)}</div>}
-                </div>
-                <span className="rewards-end">
-                  {predictionOutcome(item)}
-                </span>
-              </li>
-            ))}
+            {entries.map((item) => {
+              const outcome = predictionOutcome(item);
+              return (
+                <li key={item.prediction_id} className="rewards-row">
+                  <div>
+                    <strong>
+                      {gameNames[item.game_type || ""] || "Dự đoán"}
+                    </strong>
+                    <div className="muted">
+                      Đặt lúc {formatTime(item.created_at)}
+                      {item.resolved_at ? ` · Chốt lúc ${formatTime(item.resolved_at)}` : ""}
+                    </div>
+                    {item.target_date && (
+                      <div className="muted">Dự đoán cho ngày {formatTime(item.target_date)}</div>
+                    )}
+                  </div>
+                  <span className={`academic-badge rewards-end ${outcome.tone}`}>
+                    {outcome.label}
+                  </span>
+                </li>
+              );
+            })}
           </ul>
         )}
       <div className="inline-actions">

@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { ErrorNotice, Loading } from "../../components/Feedback";
+import { Modal } from "../../components/Modal";
 import {
   EmptyState,
   LoadMore,
@@ -11,7 +12,7 @@ import {
 } from "../../components/SocialFeedback";
 import { OverflowActions } from "../../components/ui/OverflowActions";
 import { SelectMenu } from "../../components/ui/SelectMenu";
-import { errorMessage } from "../../lib/api";
+import { api, type ApiEnvelope, errorMessage, unwrap } from "../../lib/api";
 import { formatTime, routeId, validId } from "../../lib/cursor";
 import { useBackTarget } from "../../lib/useBackTarget";
 import type {
@@ -392,8 +393,16 @@ function SubmissionForm({
   const minimumQuestions = 3;
   const [validation, setValidation] = useState("");
   const [uploads, setUploads] = useState(0);
+  const [game2Open, setGame2Open] = useState(false);
+  const [predLlm, setPredLlm] = useState("0");
+  const [predHuman, setPredHuman] = useState("0");
+  const [game2Error, setGame2Error] = useState("");
+  const [createdWithoutGame2, setCreatedWithoutGame2] = useState<number>();
+  const llmTotal = questions.filter((question) => question.source === "LLM").length;
+  const humanTotal = questions.length - llmTotal;
+
   const save = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (game2?: { llm: number; human: number }) => {
       const common = {
         title,
         content: description,
@@ -418,7 +427,7 @@ function SubmissionForm({
           })) }),
         };
         await updateSubmission(id, payload);
-        return id;
+        return { savedId: id, game2Failed: undefined as string | undefined };
       }
       const payload: ProposeSessionRequest = {
         ...common,
@@ -432,27 +441,55 @@ function SubmissionForm({
           confidence: Number(question.confidence),
         })),
       };
-      return (await proposeSession(payload))?.session_id;
+      const savedId = (await proposeSession(payload))?.session_id;
+      if (game2 && validId(savedId)) {
+        try {
+          unwrap(
+            await api.post<ApiEnvelope<unknown>>(
+              "/games/prediction/approved-questions",
+              {
+                session_id: savedId,
+                predicted_llm_count: game2.llm,
+                predicted_human_count: game2.human,
+              },
+            ),
+          );
+        } catch (err) {
+          return {
+            savedId,
+            game2Failed: errorMessage(err),
+          };
+        }
+      }
+      return { savedId, game2Failed: undefined as string | undefined };
     },
-    onSuccess: async (saved) => {
-      await refreshAcademic(client);
-      navigate(validId(saved) ? `/submissions/${saved}` : "/submissions", {
+    onSuccess: async ({ savedId, game2Failed }) => {
+      await Promise.all([
+        refreshAcademic(client),
+        client.invalidateQueries({ queryKey: ["rewards", "/games/my-predictions"] }),
+      ]);
+      if (game2Failed) {
+        setGame2Error(game2Failed);
+        setCreatedWithoutGame2(savedId);
+        return;
+      }
+      setGame2Open(false);
+      navigate(validId(savedId) ? `/submissions/${savedId}` : "/submissions", {
         replace: true,
       });
     },
   });
-  function submit(event: FormEvent) {
-    event.preventDefault();
+  function validateSubmission(): boolean {
     if (
       save.isPending ||
       uploads > 0 ||
       (needsClass && (classes.isPending || classes.isError))
     )
-      return;
+      return false;
     setValidation("");
     if (!title.trim()) {
       setValidation("Nhập tiêu đề bộ câu hỏi.");
-      return;
+      return false;
     }
     if (
       needsClass &&
@@ -461,29 +498,58 @@ function SubmissionForm({
       setValidation(
         "Chọn lớp học phần được phép đề xuất trong học kỳ hiện tại.",
       );
-      return;
+      return false;
     }
     if (sendQuestions) {
       for (const [index, question] of questions.entries()) {
         const message = validateQuestion(question);
         if (message) {
           setValidation(`Câu ${index + 1}: ${message}`);
-          return;
+          return false;
         }
       }
       if (questions.length < minimumQuestions) {
         setValidation(`Bộ câu hỏi cần ít nhất ${minimumQuestions} câu khi gửi hoặc cập nhật danh sách.`);
-        return;
+        return false;
       }
       if (!id) {
         const missingConfidence = questions.findIndex(question => question.confidence.trim() === "");
         if (missingConfidence >= 0) {
           setValidation(`Câu ${missingConfidence + 1}: Nhập mức tự tin từ 0 đến 4.`);
-          return;
+          return false;
         }
       }
     }
-    save.mutate();
+    return true;
+  }
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    if (!validateSubmission()) return;
+    save.mutate(undefined);
+  }
+  function openGame2() {
+    if (!validateSubmission()) return;
+    setGame2Error("");
+    setCreatedWithoutGame2(undefined);
+    setPredLlm(String(llmTotal));
+    setPredHuman(String(humanTotal));
+    setGame2Open(true);
+  }
+  function submitWithGame2(event: FormEvent) {
+    event.preventDefault();
+    if (save.isPending || validId(createdWithoutGame2)) return;
+    const llm = Number(predLlm);
+    const human = Number(predHuman);
+    if (!Number.isInteger(llm) || llm < 0 || llm > llmTotal) {
+      setGame2Error(`Số câu AI được duyệt phải là số nguyên từ 0 đến ${llmTotal}.`);
+      return;
+    }
+    if (!Number.isInteger(human) || human < 0 || human > humanTotal) {
+      setGame2Error(`Số câu tự biên soạn được duyệt phải là số nguyên từ 0 đến ${humanTotal}.`);
+      return;
+    }
+    setGame2Error("");
+    save.mutate({ llm, human });
   }
   return (
     <>
@@ -572,6 +638,10 @@ function SubmissionForm({
               onChange={(event) => setSource(event.target.value)}
             />
           </div>
+          <div className="game-source-counts" aria-label="Số câu hỏi theo nguồn">
+            <span className="game-source-pill">AI: {llmTotal}</span>
+            <span className="game-source-pill">Tự soạn: {humanTotal}</span>
+          </div>
         </fieldset>
         <p className="academic-help">Gửi hoặc cập nhật danh sách cần ít nhất {minimumQuestions} câu hỏi.</p>
         {questions.map((question, index) => (
@@ -636,6 +706,23 @@ function SubmissionForm({
           >
             Trở về
           </Link>
+          {!id && (
+            <button
+              type="button"
+              className="button button-secondary"
+              disabled={
+                save.isPending ||
+                uploads > 0 ||
+                (needsClass &&
+                  (classes.isPending ||
+                    classes.isError ||
+                    !eligibleClasses?.length))
+              }
+              onClick={openGame2}
+            >
+              Gửi và dự đoán
+            </button>
+          )}
           <button
             className="button button-primary"
             disabled={
@@ -655,6 +742,86 @@ function SubmissionForm({
           </button>
         </div>
       </form>
+      {game2Open && (
+        <Modal
+          title="Mini-game 2: Dự đoán kết quả duyệt"
+          pending={save.isPending}
+          onClose={() => {
+            if (validId(createdWithoutGame2)) {
+              navigate(`/submissions/${createdWithoutGame2}`, { replace: true });
+            } else {
+              setGame2Open(false);
+            }
+          }}
+        >
+          {validId(createdWithoutGame2) ? (
+            <div className="game-panel-stack">
+              <p className="notice notice-success" role="status">
+                Bộ câu hỏi đã được gửi thành công (#{createdWithoutGame2}), nhưng chưa thể gửi dự đoán Game 2.
+              </p>
+              {game2Error && <ErrorNotice message={game2Error} />}
+              <div className="form-actions">
+                <button
+                  type="button"
+                  className="button button-primary"
+                  onClick={() => navigate(`/submissions/${createdWithoutGame2}`, { replace: true })}
+                >
+                  Xem bộ câu hỏi
+                </button>
+              </div>
+            </div>
+          ) : (
+            <form className="rewards-form" onSubmit={submitWithGame2}>
+              <p className="x-post-meta">
+                Dự đoán chính xác cả hai số để nhận thêm <strong>0,5 điểm công khai</strong> khi giảng viên chốt phiên.
+              </p>
+              <label>
+                Số câu do AI (LLM) được duyệt (tối đa: {llmTotal})
+                <input
+                  type="number"
+                  min={0}
+                  max={llmTotal}
+                  required
+                  disabled={save.isPending}
+                  value={predLlm}
+                  onChange={(event) => setPredLlm(event.target.value)}
+                />
+              </label>
+              <label>
+                Số câu tự biên soạn được duyệt (tối đa: {humanTotal})
+                <input
+                  type="number"
+                  min={0}
+                  max={humanTotal}
+                  required
+                  disabled={save.isPending}
+                  value={predHuman}
+                  onChange={(event) => setPredHuman(event.target.value)}
+                />
+              </label>
+              {game2Error && <ErrorNotice message={game2Error} />}
+              {save.isError && <ErrorNotice message={errorMessage(save.error)} />}
+              <div className="form-actions">
+                <button
+                  type="button"
+                  className="button button-secondary"
+                  disabled={save.isPending}
+                  onClick={() => setGame2Open(false)}
+                >
+                  Bỏ qua dự đoán
+                </button>
+                <button
+                  type="submit"
+                  className="button button-primary"
+                  disabled={save.isPending}
+                >
+                  {save.isPending ? "Đang gửi…" : "Xác nhận gửi & dự đoán"}
+                </button>
+              </div>
+            </form>
+          )}
+        </Modal>
+      )}
     </>
   );
 }

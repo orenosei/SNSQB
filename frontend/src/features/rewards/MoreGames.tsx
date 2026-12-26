@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { isAxiosError } from "axios";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "react-router";
 import { ErrorNotice, Loading } from "../../components/Feedback";
-import { LoadMore, QueryError } from "../../components/SocialFeedback";
+import { Modal } from "../../components/Modal";
+import { EmptyState, LoadMore, QueryError } from "../../components/SocialFeedback";
 import { SelectMenu } from "../../components/ui/SelectMenu";
 import {
   api,
@@ -25,6 +27,15 @@ type PredictionInput =
     }
   | { subject_id: number; predicted_bank_size: number }
   | { minigame_session_id: number; selected_llm_question_ids: number[] };
+
+function isAlreadyPredictedError(error: unknown) {
+  if (error instanceof ApiError && error.code === "2201") return true;
+  if (isAxiosError(error)) {
+    const code = (error.response?.data as { code?: unknown } | undefined)?.code;
+    if (code === "2201" || error.response?.status === 409) return true;
+  }
+  return false;
+}
 
 function useGamePrediction(path: string) {
   const client = useQueryClient();
@@ -49,8 +60,9 @@ function CountPrediction({
   const prediction = useGamePrediction(`/games/prediction/${game}`);
   const [target, setTarget] = useState("");
   const [submitted, setSubmitted] = useState<number[]>([]);
+  const [duplicateOpen, setDuplicateOpen] = useState(false);
   const sending = useRef(false);
-  const [count, setCount] = useState("");
+  const [count, setCount] = useState(approved ? "" : "100");
   const [human, setHuman] = useState("");
   const id = routeId(target);
   const sessions =
@@ -64,7 +76,7 @@ function CountPrediction({
       }))
     : subjects.data?.map((subject) => ({
         id: subject.subject_id,
-        label: subject.name,
+        label: [subject.code, subject.name].filter(Boolean).join(" · ") || `#${subject.subject_id}`,
       }));
   const amount = Number(count);
   const humanAmount = Number(human);
@@ -78,14 +90,17 @@ function CountPrediction({
     valid(amount) &&
     (!approved || (human !== "" && valid(humanAmount)));
   return (
-    <section className="surface rewards-panel">
-      <h2>
-        {approved
-          ? "Dự đoán số câu được duyệt"
-          : "Dự đoán quy mô ngân hàng câu hỏi"}
-      </h2>
+    <section className={approved ? "game-panel-stack" : "surface rewards-panel game-panel-stack"}>
+      {!approved && (
+        <div>
+          <h2>Quy mô ngân hàng câu hỏi cuối kỳ</h2>
+          <p className="x-post-meta">
+            Dự đoán tổng số câu hỏi được duyệt vào ngân hàng đề của một môn khi học kỳ kết thúc.
+          </p>
+        </div>
+      )}
       {(approved ? submissions.isPending : subjects.isPending) && (
-        <Loading label="Đang tải lựa chọn…" />
+        <Loading label={approved ? "Đang tải bộ câu hỏi…" : "Đang tải môn học…"} />
       )}
       {approved && submissions.isError && (
         <QueryError
@@ -98,6 +113,9 @@ function CountPrediction({
           error={subjects.error}
           retry={() => void subjects.refetch()}
         />
+      )}
+      {!approved && subjects.isSuccess && !options?.length && (
+        <EmptyState title="Chưa có môn học để dự đoán" />
       )}
       <form
         className="rewards-form"
@@ -115,6 +133,11 @@ function CountPrediction({
               : { subject_id: id, predicted_bank_size: amount },
             {
               onSuccess: () => setSubmitted((items) => [...items, id]),
+              onError: (error) => {
+                if (!approved && isAlreadyPredictedError(error)) {
+                  setDuplicateOpen(true);
+                }
+              },
               onSettled: () => { sending.current = false; },
             },
           );
@@ -129,10 +152,11 @@ function CountPrediction({
             value={target}
             onChange={(value) => {
               setTarget(value);
+              setDuplicateOpen(false);
               prediction.reset();
             }}
             options={[
-              { value: "", label: approved ? "Chọn bộ câu hỏi" : "Chọn môn học" },
+              { value: "", label: approved ? "Chọn bộ câu hỏi" : "Chọn một môn học…" },
               ...(options ?? [])
                 .filter((item) => validId(item.id))
                 .map((item) => ({ value: String(item.id), label: item.label || `#${item.id}` })),
@@ -149,7 +173,7 @@ function CountPrediction({
         <label>
           {approved
             ? "Số câu do AI tạo được duyệt"
-            : "Số câu dự đoán cuối học kỳ"}
+            : "Tổng số câu hỏi dự đoán"}
           <input
             type="number"
             min={0}
@@ -176,14 +200,33 @@ function CountPrediction({
         {exceedsTotal && <ErrorNotice message="Tổng dự đoán không được vượt số câu trong bộ." />}
         <button
           className="button button-primary"
-          disabled={!canSubmit || prediction.isPending || prediction.isSuccess}
+          disabled={!canSubmit || prediction.isPending}
         >
-          Gửi dự đoán
+          {prediction.isPending ? "Đang gửi…" : "Gửi dự đoán"}
         </button>
       </form>
-      {!!id && submitted.includes(id) && <p role="status">Đã gửi dự đoán.</p>}
-      {prediction.isError && (
+      {!!id && submitted.includes(id) && (
+        <p role="status" className="notice notice-success">Đã gửi dự đoán.</p>
+      )}
+      {prediction.isError && !duplicateOpen && (
         <ErrorNotice message={errorMessage(prediction.error)} />
+      )}
+      {duplicateOpen && (
+        <Modal
+          title="Bạn đã dự đoán cho môn này"
+          onClose={() => setDuplicateOpen(false)}
+        >
+          <p>Mỗi môn chỉ được dự đoán một lần, nên bạn không thể dự đoán lại.</p>
+          <div className="form-actions">
+            <button
+              type="button"
+              className="button button-primary"
+              onClick={() => setDuplicateOpen(false)}
+            >
+              Đóng
+            </button>
+          </div>
+        </Modal>
       )}
     </section>
   );
@@ -233,27 +276,40 @@ function IdentifyAI() {
     return () => clearTimeout(timer);
   }, [start, end, now]);
   return (
-    <section className="surface rewards-panel">
-      <h2>Nhận diện câu hỏi do AI tạo</h2>
+    <section className="surface rewards-panel game-panel-stack">
+      <div>
+        <h2>Phán đoán câu hỏi do AI tạo</h2>
+        <p className="x-post-meta">
+          Phiên thử thách mở vào thứ Bảy. Chọn những câu hỏi bạn cho rằng do AI tạo.
+        </p>
+      </div>
       {session.isPending && <Loading label="Đang tải phiên chơi…" />}
       {session.isError &&
         (noActiveSession ? (
-          <p>Hiện chưa có phiên chơi mở.</p>
+          <EmptyState
+            title="Chưa có phiên thử thách đang mở"
+            description="Phiên thử thách mới sẽ mở vào thứ Bảy hằng tuần."
+          />
         ) : (
           <QueryError
             error={session.error}
             retry={() => void session.refetch()}
           />
         ))}
-      {session.isSuccess && !validId(data?.session_id) && <p>Hiện chưa có phiên chơi mở.</p>}
+      {session.isSuccess && !validId(data?.session_id) && (
+        <EmptyState
+          title="Chưa có phiên thử thách đang mở"
+          description="Phiên thử thách mới sẽ mở vào thứ Bảy hằng tuần."
+        />
+      )}
       {data && validId(data.session_id) && (
         <>
-          <p>
-            Chọn tất cả câu hỏi bạn cho là do AI tạo.{" "}
+          <p className="x-post-meta">
+            Đã chọn <strong>{checked.length}</strong> câu.{" "}
             {data.end_time && `Hạn gửi ${formatTime(data.end_time)}.`}
           </p>
-          {isClosed(now) && <p>{start > now ? "Phiên chưa mở." : "Phiên đã hết hạn."}</p>}
-          {questions.length < 7 && <p>Phiên chưa có đủ bảy câu hỏi khả dụng.</p>}
+          {isClosed(now) && <p className="notice">{start > now ? "Phiên chưa mở." : "Phiên đã hết hạn."}</p>}
+          {questions.length < 7 && <p className="notice">Phiên chưa có đủ bảy câu hỏi khả dụng.</p>}
           <fieldset
             disabled={unavailable || prediction.isPending || submitted.includes(data.session_id)}
             className="rewards-form"
@@ -286,6 +342,7 @@ function IdentifyAI() {
             ))}
             <button
               className="button button-primary"
+              disabled={!checked.length}
               onClick={() => {
                 const id = data.session_id!;
                 if (sending.current || unavailable || isClosed(Date.now()) || submitted.includes(id)) return;
@@ -299,12 +356,14 @@ function IdentifyAI() {
                 });
               }}
             >
-              Nộp dự đoán
+              {prediction.isPending ? "Đang gửi…" : "Gửi dự đoán"}
             </button>
           </fieldset>
         </>
       )}
-      {validId(data?.session_id) && submitted.includes(data.session_id) && <p role="status">Đã nộp dự đoán.</p>}
+      {validId(data?.session_id) && submitted.includes(data.session_id) && (
+        <p role="status" className="notice notice-success">Đã nộp dự đoán.</p>
+      )}
       {prediction.isError && (
         <ErrorNotice message={errorMessage(prediction.error)} />
       )}
@@ -312,35 +371,105 @@ function IdentifyAI() {
   );
 }
 
+const gameTabs = [
+  { id: "approved-questions", label: "2 · Duyệt câu hỏi" },
+  { id: "confidence", label: "3 · Độ tự tin" },
+  { id: "bank-size", label: "4 · Quy mô cuối kỳ" },
+  { id: "error-hunter", label: "5 · Thợ săn lỗi" },
+  { id: "ai", label: "6 · Phán đoán AI" },
+] as const;
+
 export function MoreGames() {
-  const [game, setGame] = useState<"approved-questions" | "confidence" | "bank-size" | "ai">(
+  const [game, setGame] = useState<(typeof gameTabs)[number]["id"]>(
     "approved-questions",
   );
   return (
     <>
-      <label className="rewards-filter">
-        Chọn minigame
-        <SelectMenu
-          ariaLabel="Chọn minigame"
-          value={game}
-          onChange={(value) => setGame(value as typeof game)}
-          options={[
-            { value: "approved-questions", label: "Số câu được duyệt" },
-            { value: "confidence", label: "Dự đoán mức độ yêu thích" },
-            { value: "bank-size", label: "Quy mô ngân hàng" },
-            { value: "ai", label: "Nhận diện câu hỏi AI" },
-          ]}
-        />
-      </label>
+      <div className="game-pill-bar" role="group" aria-label="Chọn minigame">
+        {gameTabs.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            className="game-pill"
+            aria-pressed={game === item.id}
+            onClick={() => setGame(item.id)}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
       {game === "ai" ? (
         <IdentifyAI />
+      ) : game === "approved-questions" ? (
+        <section className="surface rewards-panel game-panel-stack">
+          <div>
+            <h2>Thể lệ Game 2 · Số câu hỏi được duyệt</h2>
+            <p className="x-post-meta">
+              Bạn có thể tham gia Game 2 ngay khi gửi phiên đề xuất câu hỏi của mình.
+            </p>
+          </div>
+          <ol className="game-rules-list">
+            <li>Khi đề xuất phiên, nhập hai số dự đoán: số câu do AI tạo và số câu do người biên soạn sẽ được duyệt.</li>
+            <li>Khi giảng viên chốt phiên, hệ thống đối chiếu từng số với kết quả thực tế.</li>
+            <li>Bạn nhận <strong>0,5 điểm công khai</strong> khi cả hai số đều khớp.</li>
+          </ol>
+          <div className="inline-actions">
+            <Link className="button button-primary" to="/submissions/new">
+              Đề xuất câu hỏi
+            </Link>
+          </div>
+          <details className="game-secondary-fold">
+            <summary>Hoặc dự đoán cho bộ câu hỏi đã gửi</summary>
+            <div style={{ marginTop: 12 }}>
+              <CountPrediction key="approved-questions" game="approved-questions" />
+            </div>
+          </details>
+        </section>
       ) : game === "confidence" ? (
-        <section className="surface rewards-panel">
-          <h2>Game 3 · Dự đoán mức độ yêu thích</h2>
-          <p>Chưa có chế độ tham gia riêng. Bạn có thể khai báo mức tự tin trong biểu mẫu đóng góp và xem kết quả máy chủ đã ghi nhận ở tab Dự đoán.</p>
+        <section className="surface rewards-panel game-panel-stack">
+          <div>
+            <h2>Thể lệ Game 3 · Độ tự tin của tác giả</h2>
+            <p className="x-post-meta">
+              Tự động ghi nhận khi chốt phiên đề xuất có đủ 10 câu hỏi. Không cần đặt thủ công.
+            </p>
+          </div>
+          <ol className="game-rules-list">
+            <li>Khi chốt phiên có ít nhất 10 câu hỏi, bạn tự động tham gia Game 3. Hệ thống xét 10 câu đầu theo thứ tự đề xuất, gồm cả câu bị từ chối.</li>
+            <li>Hệ thống xét lần đầu sau 14 ngày kể từ khi chốt phiên. Mỗi câu cần ít nhất 3 người khác tác giả đánh giá.</li>
+            <li>Điểm đánh giá trung bình và độ tự tin được so trên thang 0–4. Chênh tối đa 0,5 điểm được tính là khớp.</li>
+            <li>Ít nhất 5 câu khớp được thưởng <strong>0,25 điểm công khai</strong>. Nếu 6 câu trở lên lệch quá 0,5 điểm, lượt dự đoán kết thúc với kết quả chưa chính xác.</li>
+            <li>Nếu chưa thể kết luận, hệ thống xét lại ở mốc 28 ngày hoặc lúc chốt sổ học kỳ, tùy mốc nào đến trước. Nếu vẫn chưa thể kết luận, lịch sử sẽ ghi “Chưa đủ đánh giá”.</li>
+            <li>Nếu học kỳ chốt sổ trước mốc 14 ngày, hệ thống xét kết quả ngay khi chốt sổ.</li>
+            <li>Kết quả thắng hoặc thua được chốt ngay khi đủ điều kiện. Bạn vẫn có thể sửa đánh giá sau đó; lịch sử hiển thị số liệu tại lần xét đã chốt.</li>
+          </ol>
+        </section>
+      ) : game === "error-hunter" ? (
+        <section className="surface rewards-panel game-panel-stack">
+          <div>
+            <h2>Thợ săn lỗi câu hỏi</h2>
+            <p className="x-post-meta">
+              Báo lỗi kiến thức, dữ kiện hoặc đáp án trong lúc luyện tập để giảng viên thẩm định.
+            </p>
+            <span className="game-reward-callout">
+              +0,5 điểm bí mật · Mỗi báo cáo hợp lệ được xác nhận
+            </span>
+          </div>
+          <ol className="game-steps">
+            <li>1. Luyện tập câu hỏi</li>
+            <li>2. Gửi báo lỗi</li>
+            <li>3. Chờ thẩm định</li>
+          </ol>
+          <div className="inline-actions">
+            <Link className="button button-primary" to="/practice-catalog">
+              Mở bộ câu hỏi luyện tập
+            </Link>
+            <Link className="button button-secondary" to="/rewards?tab=error-reports">
+              Xem báo lỗi của tôi
+            </Link>
+          </div>
         </section>
       ) : (
-        <CountPrediction key={game} game={game} />
+        <CountPrediction key="bank-size" game="bank-size" />
       )}
     </>
   );

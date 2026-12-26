@@ -165,10 +165,12 @@ export function SearchTypeahead({
     if (!q) return;
     setOpen(false);
     navigate(`/search?query=${encodeURIComponent(q)}&type=ALL`);
-    void saveSearch(q).then(
-      () => client.invalidateQueries({ queryKey: ["saved-searches"] }),
-      () => undefined,
-    );
+    if (q.length >= 2) {
+      void saveSearch(q).then(
+        () => client.invalidateQueries({ queryKey: ["saved-searches"] }),
+        () => undefined,
+      );
+    }
   }
 
   function selectItem(item: SuggestionItem) {

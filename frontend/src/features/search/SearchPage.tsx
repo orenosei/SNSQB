@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router";
 import { ErrorNotice, Loading } from "../../components/Feedback";
+import { FieldFeedback } from "../../components/FieldFeedback";
 import { SearchForm } from "../../components/SearchForm";
 import {
   EmptyState,
@@ -44,11 +45,17 @@ export function SearchPage() {
   const type =
     searchTypes.find((value) => value === params.get("type")) || "USER";
   const [draft, setDraft] = useState(term);
+  const [validation, setValidation] = useState("");
 
   useEffect(() => {
     setDraft(term);
+    setValidation(
+      term.trim().length === 1 ? "Vui lòng nhập từ 2 ký tự trở lên." : "",
+    );
   }, [term]);
 
+  const trimmedTerm = term.trim();
+  const isTermTooShort = trimmedTerm.length === 1;
   const query = useSearch(term, type);
   const saved = useQuery({
     queryKey: ["saved-searches"],
@@ -75,7 +82,16 @@ export function SearchPage() {
   function submit(event: FormEvent) {
     event.preventDefault();
     const keyword = draft.trim();
-    if (!keyword) return;
+    recordSearch.reset();
+    if (!keyword) {
+      setValidation("");
+      return;
+    }
+    if (keyword.length < 2) {
+      setValidation("Vui lòng nhập từ 2 ký tự trở lên.");
+      return;
+    }
+    setValidation("");
     setParams({ query: keyword, type });
     recordSearch.mutate(keyword);
   }
@@ -92,14 +108,22 @@ export function SearchPage() {
           <SearchForm
             label="Từ khóa tìm kiếm"
             value={draft}
-            onChange={setDraft}
+            onChange={(value) => {
+              setDraft(value);
+              if (validation && (!value.trim() || value.trim().length >= 2)) {
+                setValidation("");
+              }
+            }}
             onSubmit={submit}
-            placeholder="Nhập tên, chủ đề hoặc nội dung…"
+            placeholder="Nhập tên, chủ đề hoặc nội dung (tối thiểu 2 ký tự)…"
             required
           />
+          <FieldFeedback id="global-search-error" message={validation || undefined} />
           {(draft || term) && (
             <button type="button" className="text-button" onClick={() => {
               setDraft("");
+              setValidation("");
+              recordSearch.reset();
               setParams({ type });
             }}>Xóa từ khóa</button>
           )}
@@ -177,7 +201,7 @@ export function SearchPage() {
         <QueryError error={saved.error} retry={() => void saved.refetch()} />
       )}
 
-      {!term.trim() ? null : query.isPending ? (
+      {!trimmedTerm || isTermTooShort ? null : query.isPending ? (
         <Loading label="Đang tìm kiếm…" />
       ) : (
         <>
