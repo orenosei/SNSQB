@@ -69,7 +69,7 @@ export function Modal({
         <h2 id={titleId}>{title}</h2>
         <button
           type="button"
-          className="icon-button"
+          className="x-icon-btn"
           aria-label="Đóng hộp thoại"
           disabled={pending}
           onClick={onClose}

@@ -81,65 +81,79 @@ export function DevicesPage() {
         <EmptyState title="Chưa có thiết bị đăng nhập" />
       ) : (
         <div className="x-post-list">
-          {query.data.devices.map((device, i) => (
-            <article
-              key={device.user_device_id || device.device_id || i}
-              className="x-device-row"
-            >
-              <div className="x-device-identity">
-                <span className="x-notif-icon" aria-hidden="true">
-                  {device.platform === "ANDROID" || device.platform === "IOS" ? (
-                    <Smartphone size={18} />
-                  ) : (
-                    <Monitor size={18} />
-                  )}
-                </span>
-                <div style={{ minWidth: 0 }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                    <strong>{device.device_name || device.platform || "Thiết bị"}</strong>
-                    {current(device) && (
-                      <span className="x-subject-pill">Thiết bị hiện tại</span>
+          {query.data.devices.map((device, i) => {
+            const isCurrent = current(device);
+            const actionDisabled = isCurrent || !device.device_id || save.isPending;
+            const currentHint = isCurrent
+              ? "Không thể thu hồi hoặc xóa phiên của thiết bị đang sử dụng"
+              : undefined;
+            return (
+              <article
+                key={device.user_device_id || device.device_id || i}
+                className="x-device-row"
+              >
+                <div className="x-device-identity">
+                  <span className="x-notif-icon" aria-hidden="true">
+                    {device.platform === "ANDROID" || device.platform === "IOS" ? (
+                      <Smartphone size={18} />
+                    ) : (
+                      <Monitor size={18} />
+                    )}
+                  </span>
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                      <strong>{device.device_name || device.platform || "Thiết bị"}</strong>
+                      {isCurrent && (
+                        <span className="x-subject-pill">Thiết bị hiện tại</span>
+                      )}
+                    </div>
+                    <p className="x-post-meta" style={{ margin: "4px 0 0" }}>
+                      {device.os_version || "Chưa có thông tin hệ điều hành"}
+                    </p>
+                    <p className="x-post-meta" style={{ margin: "2px 0 0" }}>
+                      Hoạt động gần nhất: {formatTime(device.last_active_at)} ·{" "}
+                      {device.is_active === true
+                        ? "Đang hoạt động"
+                        : device.is_active === false
+                          ? "Không hoạt động"
+                          : "Chưa có trạng thái"}
+                    </p>
+                    {isCurrent && (
+                      <p className="x-post-meta" style={{ margin: "4px 0 0" }}>
+                        Đang dùng phiên này nên không thể thu hồi hoặc xóa tại đây.
+                      </p>
                     )}
                   </div>
-                  <p className="x-post-meta" style={{ margin: "4px 0 0" }}>
-                    {device.os_version || "Chưa có thông tin hệ điều hành"}
-                  </p>
-                  <p className="x-post-meta" style={{ margin: "2px 0 0" }}>
-                    Hoạt động gần nhất: {formatTime(device.last_active_at)} ·{" "}
-                    {device.is_active === true
-                      ? "Đang hoạt động"
-                      : device.is_active === false
-                        ? "Không hoạt động"
-                        : "Chưa có trạng thái"}
-                  </p>
                 </div>
-              </div>
-              <div className="inline-actions">
-                <button
-                  type="button"
-                  className="button button-secondary"
-                  disabled={!device.device_id || save.isPending}
-                  onClick={() => {
-                    save.reset();
-                    setTarget({ device, action: "revoke" });
-                  }}
-                >
-                  Thu hồi phiên
-                </button>
-                <button
-                  type="button"
-                  className="text-button danger-text"
-                  disabled={!device.device_id || save.isPending}
-                  onClick={() => {
-                    save.reset();
-                    setTarget({ device, action: "delete" });
-                  }}
-                >
-                  Xóa bản ghi
-                </button>
-              </div>
-            </article>
-          ))}
+                <div className="inline-actions">
+                  <button
+                    type="button"
+                    className="button button-secondary"
+                    disabled={actionDisabled}
+                    title={currentHint}
+                    onClick={() => {
+                      save.reset();
+                      setTarget({ device, action: "revoke" });
+                    }}
+                  >
+                    Thu hồi phiên
+                  </button>
+                  <button
+                    type="button"
+                    className="text-button danger-text"
+                    disabled={actionDisabled}
+                    title={currentHint}
+                    onClick={() => {
+                      save.reset();
+                      setTarget({ device, action: "delete" });
+                    }}
+                  >
+                    Xóa bản ghi
+                  </button>
+                </div>
+              </article>
+            );
+          })}
         </div>
       )}
 

@@ -514,6 +514,291 @@ a.x-question-set-content:focus-visible .x-question-set-action,
   font-size: 14px;
   font-weight: 600;
 }
+.x-academic-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--x-border);
+}
+.x-academic-pagination > span {
+  font-size: 13px;
+  color: var(--x-text-muted);
+}
+.x-academic-pagination-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-inline-start: auto;
+}
+.x-report-queue {
+  border-bottom: 1px solid var(--x-border);
+  background: var(--x-bg);
+}
+.x-report-queue-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 12px 16px;
+  border: 0;
+  background: transparent;
+  color: var(--x-text);
+  font-size: 15px;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--x-motion-fast) var(--x-motion-ease);
+}
+.x-report-queue-toggle:hover {
+  background: var(--x-surface-hover);
+}
+.x-report-queue-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.x-report-queue-title svg {
+  color: var(--x-warning);
+}
+.x-report-panel {
+  border-top: 1px solid var(--x-border);
+  background: var(--x-bg);
+}
+.x-report-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px 10px;
+}
+.x-report-panel-head h2,
+.x-report-panel-head h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--x-text);
+}
+.x-report-list {
+  display: flex;
+  flex-direction: column;
+}
+.x-report-item {
+  padding: 14px 16px;
+  border-top: 1px solid var(--x-border);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.x-report-item:hover {
+  background: var(--x-surface-hover);
+}
+.x-report-item-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.x-report-item h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.45;
+  color: var(--x-text);
+}
+.x-report-item p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--x-text-muted);
+}
+.x-report-item-trigger {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--x-text);
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 1.45;
+  text-align: left;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.x-report-item-trigger:hover {
+  color: var(--x-accent);
+}
+.x-report-item-active {
+  background: var(--x-surface);
+}
+.x-report-detail {
+  padding: 14px 16px;
+  border-top: 1px solid var(--x-border);
+  background: var(--x-surface);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.x-report-decision {
+  padding: 14px;
+  border: 1px solid var(--x-border);
+  border-radius: var(--x-radius-menu);
+  background: var(--x-bg);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.x-report-decision strong {
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--x-text);
+}
+.x-report-decision p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--x-text-muted);
+}
+.x-report-decision textarea {
+  width: 100%;
+  font-size: 14px;
+  padding: 8px 12px;
+  border: 1px solid var(--x-border-strong);
+  border-radius: var(--x-radius-control);
+  background: var(--x-bg);
+  color: var(--x-text);
+  resize: vertical;
+}
+.x-report-decision-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border: 0;
+  margin: 4px 0 0;
+  padding: 0;
+}
+.x-report-decision-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--x-text-muted);
+}
+.x-review-warnings-summary {
+  margin: 12px 16px 0;
+  padding: 12px 14px;
+  border: 1px solid var(--x-warning);
+  border-radius: var(--x-radius-menu);
+  background: var(--x-warning-tint);
+  color: var(--x-text);
+  font-size: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.x-review-warnings-summary-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.x-review-warnings-summary-head svg {
+  color: var(--x-warning);
+  flex: none;
+}
+.x-review-warning-jumps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.x-inline-warnings {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--x-warning);
+  border-radius: var(--x-radius-menu);
+  background: var(--x-warning-tint);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.x-inline-warnings-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--x-text);
+}
+.x-inline-warnings-head span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.x-inline-warnings-head svg {
+  color: var(--x-warning);
+  flex: none;
+}
+.x-inline-warning-item {
+  padding-top: 8px;
+  border-top: 1px solid var(--x-border);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--x-text);
+  overflow-wrap: anywhere;
+}
+.x-inline-warning-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+  font-weight: 600;
+}
+.x-inline-warning-snippet {
+  margin: 0;
+  color: var(--x-text-muted);
+}
+.x-review-toolbar-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--x-border);
+}
+.x-review-question-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+dialog.workspace-modal.lecturer-editor-modal {
+  width: min(760px, calc(100% - 24px));
+}
+.lecturer-editor-modal .lecturer-question-editor {
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.lecturer-editor-modal .lecturer-editor-topic {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 16px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--x-text-muted);
+}
 @media (min-width: 1024px) {
   .x-bank-subjects-mobile {
     display: none;

@@ -1,14 +1,69 @@
-import { useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Check, LoaderCircle } from "lucide-react";
 import { Link, useNavigate } from "react-router";
 import { ErrorNotice, Loading } from "../../components/Feedback";
-import { SelectMenu } from "../../components/ui/SelectMenu";
+import { SelectMenu, type SelectOption } from "../../components/ui/SelectMenu";
 import { SettingsShell } from "../../components/ui/SettingsShell";
 import { errorMessage } from "../../lib/api";
 import { profileKey, updateProfile, useProfile } from "./api";
 import { ProfileImageField } from "./ProfileImageField";
 import type { Profile, UpdateProfileRequest } from "./types";
+
+const FALLBACK_TIMEZONES = [
+  "Asia/Ho_Chi_Minh",
+  "Asia/Bangkok",
+  "Asia/Singapore",
+  "Asia/Tokyo",
+  "Asia/Seoul",
+  "Asia/Shanghai",
+  "Asia/Hong_Kong",
+  "Asia/Taipei",
+  "Asia/Kolkata",
+  "Europe/London",
+  "Europe/Paris",
+  "Europe/Berlin",
+  "Europe/Moscow",
+  "America/New_York",
+  "America/Chicago",
+  "America/Denver",
+  "America/Los_Angeles",
+  "Australia/Sydney",
+  "Pacific/Auckland",
+  "UTC",
+];
+
+function getTimezoneOptions(currentTimezone?: string): SelectOption[] {
+  let supported: string[] = [];
+  try {
+    const fn = (
+      Intl as unknown as { supportedValuesOf?: (key: string) => string[] }
+    ).supportedValuesOf;
+    if (typeof fn === "function") {
+      supported = fn("timeZone");
+    }
+  } catch {
+    supported = [];
+  }
+
+  const ordered = Array.from(
+    new Set([
+      "Asia/Ho_Chi_Minh",
+      ...(currentTimezone ? [currentTimezone] : []),
+      ...(supported.length ? supported : FALLBACK_TIMEZONES),
+    ]),
+  );
+
+  const options: SelectOption[] = ordered.map((tz) => ({
+    value: tz,
+    label: tz === "Asia/Ho_Chi_Minh" ? "Asia/Ho_Chi_Minh (Việt Nam)" : tz,
+  }));
+
+  if (!currentTimezone) {
+    return [{ value: "", label: "Chưa cập nhật" }, ...options];
+  }
+  return options;
+}
 
 export function EditProfilePage() {
   const profile = useProfile();
@@ -52,6 +107,10 @@ function ProfileForm({ profile }: { profile: Profile }) {
   const [uploads, setUploads] = useState(0);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const timezoneOptions = useMemo(
+    () => getTimezoneOptions(profile.timezone),
+    [profile.timezone],
+  );
 
   const mutation = useMutation({
     mutationFn: updateProfile,
@@ -171,15 +230,17 @@ function ProfileForm({ profile }: { profile: Profile }) {
 
           <div className="x-form-field">
             <label htmlFor="timezone">Múi giờ</label>
-            <input
+            <SelectMenu
               id="timezone"
+              ariaLabel="Múi giờ"
               value={form.timezone}
-              placeholder="Asia/Ho_Chi_Minh"
+              placeholder="Chọn múi giờ"
               required={!!profile.timezone}
-              onChange={(event) => change("timezone", event.target.value)}
+              onChange={(val) => change("timezone", val)}
+              options={timezoneOptions}
             />
             <span className="x-post-meta">
-              Ví dụ: Asia/Ho_Chi_Minh, Asia/Tokyo, Europe/Paris.
+              Chọn múi giờ theo chuẩn IANA (mặc định Việt Nam: Asia/Ho_Chi_Minh).
             </span>
           </div>
 

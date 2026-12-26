@@ -10,6 +10,7 @@ import { Link, useSearchParams } from "react-router";
 import { SearchForm } from "../../components/SearchForm";
 import { Avatar } from "../../components/Avatar";
 import { Loading, ErrorNotice } from "../../components/Feedback";
+import { FieldFeedback } from "../../components/FieldFeedback";
 import {
   EmptyState,
   LoadMore,
@@ -216,6 +217,7 @@ function Leaderboard() {
   const subjects = useSubjects();
   const [draft, setDraft] = useState("");
   const [keyword, setKeyword] = useState("");
+  const [searchError, setSearchError] = useState("");
   const filters = subjectId ? { period: "SUBJECT", subject_id: subjectId } : { period: "SEMESTER" };
   const query = useInfiniteQuery({
     queryKey: ["rewards", "leaderboard", filters, anchor],
@@ -267,7 +269,7 @@ function Leaderboard() {
       <div className="rewards-filter">
         <span>Phạm vi xếp hạng</span>
         <SelectMenu ariaLabel="Phạm vi xếp hạng" value={String(subjectId ?? "")}
-          onChange={subject => { setDraft(""); setKeyword(""); updateScope(subject); }}
+          onChange={subject => { setDraft(""); setKeyword(""); setSearchError(""); updateScope(subject); }}
           options={[
             { value: "", label: "Toàn học kỳ" },
             ...(subjects.data ?? []).filter(item => validId(item.subject_id)).map(item => ({
@@ -276,8 +278,34 @@ function Leaderboard() {
           ]} />
       </div>
       {subjects.isError && <QueryError error={subjects.error} retry={() => void subjects.refetch()} />}
-      <SearchForm label="Tìm thành viên trong bảng xếp hạng" placeholder="Tìm theo tên hoặc mã người dùng"
-        value={draft} onChange={setDraft} onSubmit={event => { event.preventDefault(); setKeyword(draft.trim()); }} />
+      <SearchForm
+        label="Tìm thành viên trong bảng xếp hạng"
+        placeholder="Tìm theo tên hoặc mã người dùng (tối thiểu 2 ký tự)"
+        value={draft}
+        onChange={(value) => {
+          setDraft(value);
+          if (searchError && (!value.trim() || value.trim().length >= 2)) {
+            setSearchError("");
+          }
+        }}
+        onSubmit={(event) => {
+          event.preventDefault();
+          const trimmed = draft.trim();
+          if (!trimmed) {
+            setSearchError("");
+            setKeyword("");
+            return;
+          }
+          if (trimmed.length < 2) {
+            setKeyword("");
+            setSearchError("Vui lòng nhập ít nhất 2 ký tự để tìm thành viên trong bảng xếp hạng.");
+            return;
+          }
+          setSearchError("");
+          setKeyword(trimmed);
+        }}
+      />
+      <FieldFeedback id="leaderboard-search-error" message={searchError || undefined} />
       {keyword && (
         <section aria-label="Kết quả tìm thành viên" className="surface rewards-panel">
           <RewardResults query={search} empty="Không tìm thấy thành viên trong phạm vi này">

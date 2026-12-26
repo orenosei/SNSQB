@@ -8,7 +8,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 7px;
-  border-bottom: 1px solid #e5e8ef;
+  border-bottom: 1px solid var(--x-border);
   padding-bottom: 18px;
   margin-bottom: 30px;
 }
@@ -16,14 +16,14 @@
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  font-size: 11px;
+  font-size: 13px;
   padding: 9px 13px;
   border-radius: 7px;
-  color: #7a8597;
+  color: var(--x-text-muted);
 }
 .academic-nav a.active {
-  background: #f8e9ee;
-  color: var(--brand-primary);
+  background: var(--x-accent-tint);
+  color: var(--x-accent);
   font-weight: 700;
 }
 .academic-heading {
@@ -41,7 +41,7 @@
   overflow-wrap: anywhere;
 }
 .academic-heading .eyebrow {
-  font-size: 9px;
+  font-size: 12px;
   margin-bottom: 9px;
 }
 .academic-heading .muted {
@@ -51,7 +51,7 @@
 }
 .academic-heading > .button {
   flex-shrink: 0;
-  font-size: 11px;
+  font-size: 13px;
 }
 .bank-banner {
   position: relative;
@@ -59,28 +59,27 @@
   align-items: center;
   gap: 20px;
   padding: 30px;
-  border: 1px solid #eadce4;
-  background:
-    radial-gradient(ellipse at 100% 100%, #e9d7e5, transparent 80%), #f6eff3;
+  border: 1px solid var(--x-border-strong);
+  background: var(--x-surface);
   border-radius: 14px;
   margin-bottom: 26px;
   overflow: hidden;
 }
 .bank-banner > span {
-  color: #a84f6d;
-  background: #fff9;
+  color: var(--x-accent);
+  background: var(--x-accent-tint);
   padding: 18px;
-  border: 1px solid #ffffff90;
+  border: 1px solid var(--x-border);
   border-radius: 16px;
 }
 .bank-banner h2 {
   font-size: 24px;
   font-weight: var(--weight-h2);
-  color: #6d4056;
+  color: var(--x-text);
   letter-spacing: -0.6px;
 }
 .bank-banner p {
-  color: #947f8e;
+  color: var(--x-text-muted);
   font-size: 12px;
   line-height: 1.85;
   margin-top: 9px;
@@ -89,7 +88,8 @@
 .banner-decoration {
   position: absolute;
   right: 25px;
-  color: #b07e9840;
+  color: var(--x-accent);
+  opacity: 0.16;
   transform: rotate(-15deg);
 }
 .bank-grid {
@@ -106,8 +106,8 @@
 }
 .collection-icon {
   display: inline-flex;
-  background: #f6edf2;
-  color: #a4526d;
+  background: var(--x-accent-tint);
+  color: var(--x-accent);
   border-radius: 11px;
   padding: 12px;
   margin-bottom: 19px;
@@ -121,7 +121,7 @@
 }
 .collection-card > p {
   font-size: 12px;
-  color: #8590a0;
+  color: var(--x-text-muted);
   line-height: 1.85;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -142,43 +142,43 @@
   margin-top: auto;
 }
 .collection-footer > span {
-  color: #939ba8;
-  font-size: 10px;
+  color: var(--x-text-muted);
+  font-size: 12px;
 }
 .academic-badge {
   display: inline-flex;
   align-items: center;
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 650;
   padding: 5px 9px;
   border-radius: 5px;
-  color: #7f6a81;
-  background: #f5eff6;
+  color: var(--x-text-muted);
+  background: var(--x-surface-input);
 }
 .status-approved,
 .status-resolved {
-  color: #35735c;
-  background: #edf7f2;
+  color: var(--x-repost);
+  background: var(--x-repost-tint);
 }
 .status-pending {
-  color: #a16b32;
-  background: #fcf4e7;
+  color: var(--x-warning);
+  background: var(--x-warning-tint);
 }
 .status-reviewing {
-  color: #5475a8;
-  background: #edf3fc;
+  color: var(--x-accent);
+  background: var(--x-accent-tint);
 }
 .status-rejected {
-  color: #a74b60;
-  background: #fbedf0;
+  color: var(--x-danger);
+  background: var(--x-danger-tint);
 }
 .question-tags {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
-  font-size: 10px;
-  color: #9199a7;
+  font-size: 12px;
+  color: var(--x-text-muted);
 }
 .subject-catalog {
   margin-top: 45px;
@@ -187,7 +187,7 @@
   justify-content: space-between;
 }
 .subject-catalog .section-title > .muted {
-  font-size: 10px;
+  font-size: 12px;
 }
 .subject-grid {
   display: grid;
@@ -201,7 +201,7 @@
   gap: 14px;
 }
 .subject-card > svg {
-  color: #ac7289;
+  color: var(--x-accent);
 }
 .subject-card > div {
   min-width: 0;
@@ -215,8 +215,8 @@
 }
 .subject-card span {
   display: block;
-  color: #919aaa;
-  font-size: 9px;
+  color: var(--x-text-muted);
+  font-size: 12px;
   margin-top: 7px;
 }
 .question-detail {
@@ -264,7 +264,7 @@
   max-width: 100%;
   max-height: 300px;
   object-fit: contain;
-  border: 1px solid #eef0f4;
+  border: 1px solid var(--x-border);
   border-radius: 9px;
 }
 .question-option {
@@ -272,7 +272,7 @@
   align-items: start;
   gap: 13px;
   padding: 14px 16px;
-  border: 1px solid #e8ecf2;
+  border: 1px solid var(--x-border-strong);
   border-radius: 9px;
   margin-top: 11px;
 }
@@ -283,8 +283,8 @@
   border-radius: 7px;
   justify-content: center;
   align-items: center;
-  background: #f3f5f8;
-  color: #788395;
+  background: var(--x-surface-input);
+  color: var(--x-text-muted);
   flex-shrink: 0;
   font-size: 12px;
   font-weight: 700;
@@ -306,12 +306,12 @@
   margin-top: 10px;
 }
 .question-option.option-correct {
-  background: #f1f8f4;
-  border-color: #cfe6d9;
-  color: #33735b;
+  background: var(--x-repost-tint);
+  border-color: var(--x-repost);
+  color: var(--x-text);
 }
 .question-option > svg {
-  color: #538a70;
+  color: var(--x-repost);
   margin-top: 4px;
 }
 .academic-filters {
@@ -326,8 +326,8 @@
   display: flex;
   flex-direction: column;
   gap: 9px;
-  font-size: 11px;
-  color: #68758a;
+  font-size: 13px;
+  color: var(--x-text-muted);
   min-width: 190px;
   flex: 1;
 }
@@ -336,8 +336,8 @@
   font-size: 12px;
 }
 .academic-help {
-  font-size: 11px;
-  color: #8a95a5;
+  font-size: 13px;
+  color: var(--x-text-muted);
   line-height: 1.9;
   margin-top: 20px;
 }
@@ -357,7 +357,7 @@
   gap: 10px;
 }
 .submission-summary > .muted {
-  font-size: 11px;
+  font-size: 13px;
 }
 .academic-form {
   max-width: 900px;
@@ -375,7 +375,7 @@
 .review-actions > label,
 .export-controls > label {
   font-size: 12px;
-  color: #657186;
+  color: var(--x-text-muted);
 }
 .academic-form input,
 .academic-form select,
@@ -391,7 +391,7 @@
 }
 .question-editor legend {
   font-size: 17px;
-  color: #354158;
+  color: var(--x-text);
   margin-bottom: 24px;
 }
 .question-editor .field {
@@ -403,8 +403,8 @@
   gap: 12px;
 }
 .option-editor {
-  border: 1px solid #e9edf3;
-  background: #fafbfc;
+  border: 1px solid var(--x-border-strong);
+  background: var(--x-surface);
   border-radius: 10px;
   padding: 13px;
 }
@@ -439,12 +439,12 @@
   margin-top: 12px;
 }
 .option-image-label > span {
-  font-size: 9px;
-  color: #9099a8;
+  font-size: 12px;
+  color: var(--x-text-muted);
 }
 .option-image-label input {
   padding: 8px 10px;
-  font-size: 11px;
+  font-size: 13px;
 }
 .add-option {
   margin: 17px 0 25px;
@@ -479,15 +479,15 @@
 }
 .upload-question {
   align-self: start;
-  font-size: 11px;
+  font-size: 13px;
   margin-top: 4px;
 }
 .remove-question {
-  color: #a87989;
-  font-size: 10px;
+  color: var(--x-danger);
+  font-size: 12px;
 }
 .remove-question:disabled {
-  color: #969daa;
+  color: var(--x-text-muted);
   cursor: not-allowed;
 }
 .add-question {
@@ -729,8 +729,8 @@
   margin: 22px 0;
 }
 .academic-metrics > div {
-  background: #f7f8fb;
-  border: 1px solid #eaeef4;
+  background: var(--x-surface);
+  border: 1px solid var(--x-border);
   border-radius: 9px;
   text-align: center;
   padding: 18px 8px;
@@ -742,8 +742,8 @@
 }
 .academic-metrics span {
   display: block;
-  color: #919baa;
-  font-size: 9px;
+  color: var(--x-text-muted);
+  font-size: 12px;
   margin-top: 7px;
 }
 .question-insights {
@@ -901,7 +901,7 @@
 .review-start {
   text-align: center;
   padding: 50px 30px;
-  color: #9e687f;
+  color: var(--x-accent);
 }
 .review-start > svg {
   margin: 0 auto 25px;
@@ -909,13 +909,13 @@
 .review-start h2 {
   font-size: 23px;
   font-weight: var(--weight-h2);
-  color: #354158;
+  color: var(--x-text);
 }
 .review-start p {
   max-width: 480px;
   margin: 18px auto 27px;
   font-size: 13px;
-  color: #8a95a5;
+  color: var(--x-text-muted);
   line-height: 1.9;
 }
 .review-start .notice {
@@ -933,7 +933,7 @@
 }
 .review-warnings p {
   margin-top: 15px;
-  font-size: 11px;
+  font-size: 13px;
   line-height: 1.9;
 }
 .review-actions {
@@ -954,12 +954,12 @@
   flex-wrap: wrap;
 }
 .review-actions .button {
-  font-size: 11px;
+  font-size: 13px;
 }
 .lecturer-question-editor {
   padding: 27px;
   margin-top: 26px;
-  border-color: #d7b5c2;
+  border-color: var(--x-accent);
 }
 .lecturer-question-editor > h2 {
   font-size: 20px;
@@ -997,10 +997,10 @@
   align-self: center;
 }
 .export-controls .button {
-  font-size: 11px;
+  font-size: 13px;
 }
 .export-panel .notice p {
-  font-size: 10px;
+  font-size: 12px;
   margin-top: 7px;
 }
 .exam-statistics {
@@ -1023,9 +1023,9 @@
   margin-top: 20px;
 }
 .class-selection {
-  background: #f8f9fb;
+  background: var(--x-surface);
   padding: 20px;
-  border: 1px solid #e9edf3;
+  border: 1px solid var(--x-border-strong);
   border-radius: 10px;
   margin: 26px 0;
 }
@@ -1041,7 +1041,7 @@
 }
 .class-selection > p {
   font-size: 12px;
-  color: #8b96a7;
+  color: var(--x-text-muted);
 }
 .difficulty-grid {
   display: grid;
@@ -1083,7 +1083,7 @@
   }
   .academic-heading > .button {
     padding-inline: 12px;
-    font-size: 10px;
+    font-size: 12px;
   }
   .bank-banner {
     padding: 26px;
@@ -1116,7 +1116,7 @@
     gap: 4px;
   }
   .academic-nav a {
-    font-size: 10px;
+    font-size: 12px;
     padding: 8px 10px;
   }
 }
@@ -1130,7 +1130,7 @@
     gap: 3px;
   }
   .academic-nav a {
-    font-size: 10px;
+    font-size: 12px;
     padding: 8px 11px;
   }
   .academic-heading h1 {
@@ -1153,7 +1153,7 @@
     font-size: 21px;
   }
   .bank-banner p {
-    font-size: 11px;
+    font-size: 13px;
   }
   .banner-decoration {
     display: none;
@@ -1201,7 +1201,7 @@
     font-size: 24px;
   }
   .academic-heading .muted {
-    font-size: 11px;
+    font-size: 13px;
   }
   .bank-grid,
   .subject-grid {
@@ -1270,10 +1270,10 @@
     grid-row: 1;
   }
   .option-image-label input {
-    font-size: 10px;
+    font-size: 12px;
   }
   .option-correct-toggle {
-    font-size: 10px;
+    font-size: 12px;
   }
   .academic-metrics {
     gap: 7px;
@@ -1285,7 +1285,7 @@
     font-size: 20px;
   }
   .academic-metrics span {
-    font-size: 8px;
+    font-size: 12px;
     line-height: 1.7;
   }
   .results-heading {
@@ -1297,7 +1297,7 @@
   }
   .answer-feedback {
     padding: 15px;
-    font-size: 11px;
+    font-size: 13px;
   }
   .review-actions {
     padding: 21px 16px;
@@ -1346,7 +1346,7 @@
     align-items: stretch;
   }
   .submission-summary .button {
-    font-size: 10px;
+    font-size: 12px;
     padding-inline: 11px;
   }
 }

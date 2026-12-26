@@ -48,7 +48,7 @@ export function ConfirmDialog({
         </span>
         <button
           type="button"
-          className="icon-button"
+          className="x-icon-btn"
           aria-label="Đóng xác nhận"
           disabled={pending}
           onClick={onClose}
