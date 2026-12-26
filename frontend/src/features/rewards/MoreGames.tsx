@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { isAxiosError } from "axios";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Bot, Bug, CheckCircle2, Database, Target } from "lucide-react";
 import { Link } from "react-router";
 import { ErrorNotice, Loading } from "../../components/Feedback";
 import { Modal } from "../../components/Modal";
@@ -372,11 +373,36 @@ function IdentifyAI() {
 }
 
 const gameTabs = [
-  { id: "approved-questions", label: "2 · Duyệt câu hỏi" },
-  { id: "confidence", label: "3 · Độ tự tin" },
-  { id: "bank-size", label: "4 · Quy mô cuối kỳ" },
-  { id: "error-hunter", label: "5 · Thợ săn lỗi" },
-  { id: "ai", label: "6 · Phán đoán AI" },
+  {
+    id: "approved-questions",
+    label: "2 · Duyệt câu hỏi",
+    reward: "+0,5đ công khai",
+    icon: CheckCircle2,
+  },
+  {
+    id: "confidence",
+    label: "3 · Độ tự tin",
+    reward: "+0,25đ công khai",
+    icon: Target,
+  },
+  {
+    id: "bank-size",
+    label: "4 · Quy mô cuối kỳ",
+    reward: "Cuối học kỳ",
+    icon: Database,
+  },
+  {
+    id: "error-hunter",
+    label: "5 · Thợ săn lỗi",
+    reward: "+0,5đ bí mật",
+    icon: Bug,
+  },
+  {
+    id: "ai",
+    label: "6 · Phán đoán AI",
+    reward: "Thử thách thứ Bảy",
+    icon: Bot,
+  },
 ] as const;
 
 export function MoreGames() {
@@ -385,18 +411,27 @@ export function MoreGames() {
   );
   return (
     <>
-      <div className="game-pill-bar" role="group" aria-label="Chọn minigame">
-        {gameTabs.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            className="game-pill"
-            aria-pressed={game === item.id}
-            onClick={() => setGame(item.id)}
-          >
-            {item.label}
-          </button>
-        ))}
+      <div className="game-hub-grid" role="group" aria-label="Chọn minigame">
+        {gameTabs.map((item) => {
+          const Icon = item.icon;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              className="game-hub-card"
+              aria-pressed={game === item.id}
+              onClick={() => setGame(item.id)}
+            >
+              <div className="game-hub-card-top">
+                <span className="game-hub-icon" aria-hidden="true">
+                  <Icon size={18} />
+                </span>
+              </div>
+              <span className="game-hub-title">{item.label}</span>
+              <span className="game-hub-reward">{item.reward}</span>
+            </button>
+          );
+        })}
       </div>
       {game === "ai" ? (
         <IdentifyAI />

@@ -2,6 +2,7 @@ import { useState } from "react";
 import axios from "axios";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, ChevronDown, ChevronUp } from "lucide-react";
+import { Link } from "react-router";
 import { Loading, ErrorNotice } from "../../components/Feedback";
 import { EmptyState, QueryError } from "../../components/SocialFeedback";
 import { SearchForm } from "../../components/SearchForm";
@@ -136,6 +137,11 @@ function ReportPagination({ page, hasMore, change }: {
 
 export function ErrorReportQueue() {
   const [open, setOpen] = useState(false);
+  const counts = useQuery({
+    queryKey: [...errorReportsKey, "counts"],
+    queryFn: ({ signal }) => getErrorReportCounts(signal),
+  });
+  const pendingCount = counts.data?.pending;
   return (
     <section className="x-report-queue">
       <button
@@ -147,6 +153,9 @@ export function ErrorReportQueue() {
         <span className="x-report-queue-title">
           <AlertTriangle size={18} aria-hidden="true" />
           <span>Báo lỗi chờ duyệt</span>
+          {pendingCount != null && pendingCount > 0 && (
+            <span className="academic-badge status-pending">{pendingCount}</span>
+          )}
         </span>
         {open ? <ChevronUp size={18} aria-hidden="true" /> : <ChevronDown size={18} aria-hidden="true" />}
       </button>
@@ -188,7 +197,7 @@ function ErrorReportGroups() {
         <SearchForm
           compact
           label="Tìm câu hỏi bị báo lỗi"
-          placeholder="Tìm theo nội dung câu hỏi…"
+          placeholder="Tìm nội dung câu hỏi…"
           value={search}
           maxLength={150}
           onChange={setSearch}
@@ -272,7 +281,17 @@ export function MyErrorReports() {
       <div className="x-report-panel-head">
         <h2>Báo lỗi của tôi</h2>
       </div>
-      {!reports.data.items?.length && <EmptyState title="Chưa có báo lỗi trên trang này" />}
+      {!reports.data.items?.length && (
+        <EmptyState
+          title="Bạn chưa gửi báo lỗi câu hỏi nào"
+          description="Khi phát hiện sai sót trong lúc luyện tập, hãy báo lỗi để giảng viên kiểm tra và nhận thưởng."
+          action={
+            <Link className="button button-primary" to="/practice-catalog">
+              Mở kho luyện tập
+            </Link>
+          }
+        />
+      )}
       <div className="x-report-list">
         {reports.data.items?.map((item, index) => (
           <article key={item.question_id ?? index} className="x-report-item">
