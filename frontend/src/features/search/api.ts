@@ -42,14 +42,15 @@ export function searchItems(pages: GlobalSearchResponseDto[] = []) {
 }
 
 export function useSearch(query: string, type: SearchType) {
+  const normalized = query.trim();
   return useInfiniteQuery({
-    queryKey: ["search", query, type],
-    enabled: !!query.trim(),
+    queryKey: ["search", normalized, type],
+    enabled: normalized.length >= 2,
     initialPageParam: undefined as number | undefined,
     queryFn: async ({ pageParam, signal }) =>
       unwrap(
         await api.get<ApiEnvelope<GlobalSearchResponseDto>>("/search", {
-          params: { query: query.trim(), type, after: pageParam, limit: 10 },
+          params: { query: normalized, type, after: pageParam, limit: 10 },
           signal,
         }),
       ),
