@@ -58,9 +58,9 @@ small {
   border-color: var(--brand-hover);
 }
 .button-secondary {
-  background: white;
-  border: 1px solid var(--border);
-  color: var(--text);
+  background: var(--x-bg);
+  border: 1px solid var(--x-border-strong);
+  color: var(--x-text);
 }
 .button-secondary:hover:not(:disabled) {
   background: var(--surface-quiet);
@@ -607,7 +607,7 @@ input[type="radio"] {
   border: 1px solid var(--border);
   border-radius: var(--radius-dialog);
   box-shadow: var(--shadow-float);
-  background: white;
+  background: var(--x-surface-elevated);
   color: var(--text);
   padding: 24px;
   margin: auto;
@@ -644,7 +644,7 @@ input[type="radio"] {
 }
 .workspace-modal .report-dialog,
 .report-dialog {
-  background: white;
+  background: var(--x-surface-elevated);
 }
 .navigation-modal {
   position: fixed;
