@@ -7,6 +7,7 @@ import {
   type UseInfiniteQueryResult,
 } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router";
+import { Award, Check, Coins, Flame, Gift, Medal, Trophy } from "lucide-react";
 import { SearchForm } from "../../components/SearchForm";
 import { Avatar } from "../../components/Avatar";
 import { Loading, ErrorNotice } from "../../components/Feedback";
@@ -151,6 +152,90 @@ export function RewardResults({
   );
 }
 
+function formatDateOnly(value?: string) {
+  if (!value) return "Chưa rõ";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return new Intl.DateTimeFormat("vi-VN", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    timeZone: "Asia/Ho_Chi_Minh",
+  }).format(date);
+}
+
+function RewardsSummaryStrip() {
+  const checkIn = useQuery({
+    queryKey: ["rewards", "/games/check-in"],
+    queryFn: ({ signal }) => readRewards<CheckIn>("/games/check-in", signal),
+  });
+  const shop = useQuery({
+    queryKey: ["rewards", "/cosmetics/shop", {}],
+    queryFn: ({ signal }) =>
+      readRewards<{ user_points?: number }>("/cosmetics/shop", signal, { limit: 1 }),
+  });
+  const myBadges = useQuery({
+    queryKey: ["rewards", "/badges/me"],
+    queryFn: ({ signal }) => readRewards<unknown[]>("/badges/me", signal),
+  });
+  const lb = useQuery({
+    queryKey: ["rewards", "leaderboard-summary"],
+    queryFn: ({ signal }) =>
+      readRewards<LeaderboardResponse>("/games/leaderboard", signal, {
+        period: "SEMESTER",
+        limit: 1,
+      }),
+  });
+  const myRank = lb.data?.my_rank?.rank;
+  const streak = checkIn.data?.current_streak ?? 0;
+  const coins = shop.data?.user_points;
+  const badgeCount = myBadges.data?.length;
+  return (
+    <div className="rewards-summary-grid" aria-label="Tổng quan thành tích">
+      <Link className="rewards-stat-tile" to="/cosmetics">
+        <span className="rewards-stat-label">
+          <Coins size={14} aria-hidden="true" />
+          Xu SQB
+        </span>
+        <strong className="rewards-stat-value">{coins ?? "—"}</strong>
+      </Link>
+      <Link className="rewards-stat-tile" to="/rewards?tab=check-in">
+        <span className="rewards-stat-label">
+          <Flame size={14} aria-hidden="true" />
+          Chuỗi
+        </span>
+        <strong className="rewards-stat-value">{streak} ngày</strong>
+      </Link>
+      <Link className="rewards-stat-tile" to="/rewards?tab=leaderboard">
+        <span className="rewards-stat-label">
+          <Trophy size={14} aria-hidden="true" />
+          Hạng kỳ
+        </span>
+        <strong className="rewards-stat-value">
+          {myRank && myRank > 0 ? `#${myRank}` : "Chưa có"}
+        </strong>
+      </Link>
+      <Link className="rewards-stat-tile" to="/badges?tab=mine">
+        <span className="rewards-stat-label">
+          <Award size={14} aria-hidden="true" />
+          Huy hiệu
+        </span>
+        <strong className="rewards-stat-value">{badgeCount ?? "—"}</strong>
+      </Link>
+    </div>
+  );
+}
+
+const checkInDays = [
+  { day: 1, reward: 1 },
+  { day: 2, reward: 1 },
+  { day: 3, reward: 1 },
+  { day: 4, reward: 1 },
+  { day: 5, reward: 1 },
+  { day: 6, reward: 1 },
+  { day: 7, reward: 5, bonus: true },
+];
+
 function CheckInPanel() {
   const client = useQueryClient();
   const path = "/games/check-in";
@@ -185,25 +270,83 @@ function CheckInPanel() {
     return (
       <QueryError error={status.error} retry={() => void status.refetch()} />
     );
+  const streak = Math.max(0, status.data?.current_streak ?? 0);
+  const checkedToday = !!status.data?.has_checked_in_today;
+  const cycleDay = checkedToday
+    ? streak === 0
+      ? 0
+      : ((streak - 1) % 7) + 1
+    : streak % 7;
+  const nextClaimDay = checkedToday ? cycleDay : cycleDay + 1;
+  const progressPercent = Math.min(100, Math.round((cycleDay / 7) * 100));
   return (
-    <section className="surface rewards-panel">
-      <h2>Điểm danh hằng ngày</h2>
-      <p>Chuỗi hiện tại: {status.data?.current_streak ?? 0} ngày</p>
+    <section className="checkin-hero">
+      <div className="checkin-hero-head">
+        <div>
+          <h2>Điểm danh chuyên cần 7 ngày</h2>
+          <p className="x-post-meta">
+            Duy trì chuỗi mỗi ngày để nhận xu SQB và mở thưởng lớn ở ngày thứ 7!
+          </p>
+        </div>
+        <span className="checkin-streak-badge">
+          <Flame size={15} aria-hidden="true" />
+          {streak} ngày liên tiếp
+        </span>
+      </div>
+
+      <div className="checkin-days-grid" role="list" aria-label="Mốc thưởng 7 ngày">
+        {checkInDays.map((item) => {
+          const done = item.day <= cycleDay;
+          const isToday = !checkedToday && item.day === nextClaimDay;
+          return (
+            <div
+              key={item.day}
+              role="listitem"
+              className={`checkin-day ${done ? "checkin-day-done" : ""} ${
+                isToday ? "checkin-day-today" : ""
+              } ${item.bonus ? "checkin-day-bonus" : ""}`}
+            >
+              <span className="checkin-day-label">Ngày {item.day}</span>
+              {done ? (
+                <Check size={18} aria-label="Đã nhận" />
+              ) : item.bonus ? (
+                <Gift size={18} aria-hidden="true" />
+              ) : (
+                <Coins size={18} aria-hidden="true" />
+              )}
+              <span className="checkin-day-reward">+{item.reward} xu</span>
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="checkin-progress-wrap">
+        <div className="game-section-head">
+          <span className="x-post-meta">Tiến độ tới Rương ngày 7</span>
+          <strong className="x-post-meta">{cycleDay}/7 ngày</strong>
+        </div>
+        <div className="checkin-progress-track" aria-hidden="true">
+          <div className="checkin-progress-fill" style={{ width: `${progressPercent}%` }} />
+        </div>
+      </div>
+
       <button
-        className="button button-primary"
-        disabled={status.data?.has_checked_in_today || checkIn.isPending}
+        className="button button-primary checkin-cta"
+        disabled={checkedToday || checkIn.isPending}
         onClick={() => checkIn.mutate()}
       >
-        {status.data?.has_checked_in_today
-          ? "Đã điểm danh hôm nay"
+        {checkedToday
+          ? "Hôm nay bạn đã điểm danh! Hẹn gặp lại ngày mai"
           : checkIn.isPending
             ? "Đang điểm danh…"
-            : "Điểm danh"}
+            : `Điểm danh nhận +${checkInDays[(nextClaimDay - 1) % 7]?.reward ?? 1} xu`}
       </button>
-      {status.data?.has_checked_in_today &&
+      {checkedToday &&
         checkIn.isSuccess &&
         checkIn.data?.coin_earned != null && (
-          <p role="status">Đã nhận {checkIn.data.coin_earned} xu.</p>
+          <p role="status" className="notice notice-success">
+            Đã nhận +{checkIn.data.coin_earned} xu SQB!
+          </p>
         )}
       {checkIn.isError && <ErrorNotice message={errorMessage(checkIn.error)} />}
     </section>
@@ -325,9 +468,19 @@ function Leaderboard() {
           </RewardResults>
         </section>
       )}
-      {rank?.rank != null && <p className="surface rewards-panel">
-        Bạn xếp hạng <strong>{rank.rank}</strong> · {rank.total_points ?? 0} điểm
-      </p>}
+      {rank && (
+        <p className="surface rewards-panel">
+          {rank.rank && rank.rank > 0 ? (
+            <>
+              Bạn xếp hạng <strong>#{rank.rank}</strong> · {rank.total_points ?? 0} điểm
+            </>
+          ) : (
+            <>
+              Bạn <strong>chưa có thứ hạng</strong> · {rank.total_points ?? 0} điểm
+            </>
+          )}
+        </p>
+      )}
       {anchor && <button className="text-button" onClick={() => updateScope(String(subjectId ?? ""))}>Về đầu bảng xếp hạng</button>}
       {query.hasPreviousPage && (
         <button className="button button-secondary" disabled={query.isFetching}
@@ -335,19 +488,39 @@ function Leaderboard() {
       )}
       <RewardResults query={query} empty="Chưa có dữ liệu xếp hạng">
         {!!entries.length && <ul className="surface rewards-list" aria-label="Bảng xếp hạng">
-          {entries.map(entry => (
-            <li key={entry.user_id} className="rewards-row"
-              ref={entry.user_id === anchor ? anchorRow : undefined}
-              tabIndex={entry.user_id === anchor ? -1 : undefined}
-              aria-current={entry.user_id === anchor ? "location" : undefined}>
-              <strong>#{entry.rank ?? "—"}</strong>
-              <Avatar name={entry.full_name} url={entry.avatar_url} frame={entry.frame_url} />
-              <Link to={`/users/${entry.user_id}`}>
-                {entry.full_name || "Người dùng"}{entry.is_current_user ? " (Bạn)" : ""}
-              </Link>
-              <span className="rewards-end">{entry.total_points ?? 0} điểm</span>
-            </li>
-          ))}
+          {entries.map(entry => {
+            const topClass =
+              entry.rank === 1
+                ? "lb-row-top-1"
+                : entry.rank === 2
+                  ? "lb-row-top-2"
+                  : entry.rank === 3
+                    ? "lb-row-top-3"
+                    : "";
+            return (
+              <li
+                key={entry.user_id}
+                className={`rewards-row ${topClass}`}
+                ref={entry.user_id === anchor ? anchorRow : undefined}
+                tabIndex={entry.user_id === anchor ? -1 : undefined}
+                aria-current={entry.user_id === anchor ? "location" : undefined}
+              >
+                <span className={`lb-rank-badge ${entry.rank && entry.rank <= 3 ? `lb-rank-${entry.rank}` : ""}`}>
+                  {entry.rank === 1 ? (
+                    <Trophy size={16} aria-label="Hạng 1" />
+                  ) : entry.rank === 2 || entry.rank === 3 ? (
+                    <Medal size={16} aria-label={`Hạng ${entry.rank}`} />
+                  ) : null}
+                  #{entry.rank ?? "—"}
+                </span>
+                <Avatar name={entry.full_name} url={entry.avatar_url} frame={entry.frame_url} />
+                <Link to={`/users/${entry.user_id}`}>
+                  {entry.full_name || "Người dùng"}{entry.is_current_user ? " (Bạn)" : ""}
+                </Link>
+                <span className="rewards-end"><strong>{entry.total_points ?? 0}</strong> điểm</span>
+              </li>
+            );
+          })}
         </ul>}
       </RewardResults>
       {anchor && query.isSuccess && !hasAnchor && (
@@ -558,7 +731,7 @@ function Predictions() {
                       {item.resolved_at ? ` · Chốt lúc ${formatTime(item.resolved_at)}` : ""}
                     </div>
                     {item.target_date && (
-                      <div className="muted">Dự đoán cho ngày {formatTime(item.target_date)}</div>
+                      <div className="muted">Dự đoán cho ngày {formatDateOnly(item.target_date)}</div>
                     )}
                   </div>
                   <span className={`academic-badge rewards-end ${outcome.tone}`}>
@@ -599,6 +772,7 @@ export function RewardsPage() {
         <RewardsTabs tabs={tabs} active={active} href="/rewards" />
       </StickyHeader>
       <div className="x-rewards-body rewards-page">
+        <RewardsSummaryStrip />
         {active === "check-in" ? (
           <CheckInPanel />
         ) : active === "leaderboard" ? (

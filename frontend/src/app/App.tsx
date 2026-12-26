@@ -7,7 +7,7 @@ import { WelcomeSplash } from "../components/ui/WelcomeSplash";
 import { LoginPage } from "../features/auth/LoginPage";
 import { ProfilePage } from "../features/profile/ProfilePage";
 import { EditProfilePage } from "../features/profile/EditProfilePage";
-import { useSession } from "../features/auth/session";
+import { sessionRestoreSuppressed, useSession } from "../features/auth/session";
 import { FeedPage } from "../features/feed/FeedPage";
 import {
   PostDetailPage,
@@ -132,7 +132,17 @@ function ProtectedRoute() {
       <Link to="/login" state={{ from: location.pathname + location.search }}>Đến trang đăng nhập</Link>
     </main>
   );
-  return <Navigate to="/login" state={{ from: location.pathname + location.search + location.hash }} replace />;
+  return (
+    <Navigate
+      to="/login"
+      state={
+        sessionRestoreSuppressed()
+          ? undefined
+          : { from: location.pathname + location.search + location.hash }
+      }
+      replace
+    />
+  );
 }
 
 export function App() {

@@ -489,6 +489,9 @@ function SubmissionForm({
     setValidation("");
     if (!title.trim()) {
       setValidation("Nhập tiêu đề bộ câu hỏi.");
+      const titleInput = document.getElementById("session-title");
+      titleInput?.scrollIntoView({ behavior: "smooth", block: "center" });
+      titleInput?.focus();
       return false;
     }
     if (
