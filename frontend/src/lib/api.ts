@@ -343,6 +343,24 @@ export function isAccessDenied(error: unknown) {
     (error.response?.status === 401 || error.response?.status === 403);
 }
 
+const genericServerMessages = new Set([
+  "bad request",
+  "conflict",
+  "validation failed",
+  "invalid request",
+  "internal server error",
+]);
+
+function serverErrorMessage(data: unknown): string | undefined {
+  if (!data || typeof data !== "object") return undefined;
+  const message = (data as { message?: unknown }).message;
+  if (typeof message !== "string") return undefined;
+  const trimmed = message.trim();
+  if (!trimmed || trimmed.length > 240 || /<[^>]+>/.test(trimmed)) return undefined;
+  if (genericServerMessages.has(trimmed.toLowerCase())) return undefined;
+  return trimmed;
+}
+
 export function errorMessage(error: unknown): string {
   if (error instanceof ApiError) return error.message;
   if (axios.isAxiosError(error)) {
@@ -351,7 +369,10 @@ export function errorMessage(error: unknown): string {
     if ([502, 503, 504].includes(error.response.status))
       return "Máy chủ tạm thời không khả dụng. Vui lòng thử lại sau.";
     if (error.response.status === 400)
-      return "Thông tin không hợp lệ. Vui lòng kiểm tra lại.";
+      return (
+        serverErrorMessage(error.response.data) ||
+        "Thông tin không hợp lệ. Vui lòng kiểm tra lại."
+      );
     if (error.response.status === 401)
       return "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.";
     if (error.response.status === 403 &&
@@ -365,7 +386,10 @@ export function errorMessage(error: unknown): string {
     if (error.response.status === 404)
       return "Nội dung không còn tồn tại hoặc không thể truy cập.";
     if (error.response.status === 409)
-      return "Trạng thái đã thay đổi hoặc yêu cầu đang chờ xử lý. Hãy tải lại dữ liệu trước khi thử lại.";
+      return (
+        serverErrorMessage(error.response.data) ||
+        "Trạng thái đã thay đổi hoặc yêu cầu đang chờ xử lý. Hãy tải lại dữ liệu trước khi thử lại."
+      );
     if (error.response.status === 413)
       return "Máy chủ từ chối tệp vì kích thước quá lớn. Hãy chọn tệp nhỏ hơn.";
     if (error.response.status === 412)

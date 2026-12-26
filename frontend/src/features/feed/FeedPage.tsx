@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { RefreshCw } from "lucide-react";
 import { Link } from "react-router";
 import { Avatar } from "../../components/Avatar";
@@ -94,6 +94,24 @@ export function FeedPage() {
   const [since, setSince] = useState(Date.now);
   const [filter, setFilter] = useState("ALL");
   const newFeed = useNewFeedCount(since, !!query.data && !isAccessDenied(query.error));
+  const loadMoreRef = useRef<HTMLDivElement>(null);
+  const { hasNextPage, isFetchingNextPage, isError: feedIsError, error: feedError, fetchNextPage } = query;
+  const canAutoLoad = !!hasNextPage && !isFetchingNextPage && !feedIsError && !isAccessDenied(feedError);
+
+  useEffect(() => {
+    const node = loadMoreRef.current;
+    if (!node || !canAutoLoad || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          void fetchNextPage();
+        }
+      },
+      { rootMargin: "320px 0px" },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [canAutoLoad, fetchNextPage]);
 
   async function refresh() {
     const startedAt = Date.now();
@@ -224,6 +242,8 @@ export function FeedPage() {
               }
             />
           )}
+
+          <div ref={loadMoreRef} aria-hidden={!query.hasNextPage} />
 
           <LoadMore
             hasNext={!!query.hasNextPage && !isAccessDenied(query.error)}

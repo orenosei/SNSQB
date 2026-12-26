@@ -115,7 +115,7 @@ svg {
   color: var(--text-secondary);
 }
 .eyebrow {
-  font-size: 10px;
+  font-size: 12px;
   letter-spacing: 0.14em;
   font-weight: 750;
 }
@@ -205,11 +205,12 @@ svg {
   padding: 0;
   border: 0;
   background: transparent;
-  color: var(--text-secondary);
-  border-radius: 9px;
+  color: var(--x-text-muted);
+  border-radius: 9999px;
 }
-.icon-button:hover {
-  background: #f2f3f5;
+.icon-button:hover:not(:disabled) {
+  background: var(--x-nav-hover);
+  color: var(--x-text);
 }
 .status-dot {
   width: 6px;
@@ -323,7 +324,7 @@ svg {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 9px;
+  font-size: 12px;
   letter-spacing: 0.12em;
   color: #f3c4cf;
   margin-bottom: 24px;
@@ -406,7 +407,7 @@ svg {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 8px;
+  font-size: 12px;
   font-weight: 750;
   letter-spacing: 0.1em;
 }
@@ -422,7 +423,7 @@ svg {
   align-items: center;
   gap: 7px;
   margin-top: 16px;
-  font-size: 9px;
+  font-size: 12px;
   color: #3e6655;
 }
 .study-answer span {
@@ -476,20 +477,20 @@ svg {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 11px;
+  font-size: 13px;
 }
 .story-footer {
   position: relative;
   display: flex;
   justify-content: space-between;
   gap: 10px;
-  font-size: 9px;
+  font-size: 12px;
   color: #e5b5c2;
   padding-top: 32px;
 }
 .story-footer span:last-child {
   letter-spacing: 0.12em;
-  font-size: 8px;
+  font-size: 12px;
   white-space: nowrap;
 }
 .login-main {
@@ -563,7 +564,7 @@ svg {
   align-items: center;
   gap: 12px;
   color: #8a919e;
-  font-size: 10px;
+  font-size: 12px;
   margin-top: 32px;
 }
 .small-divider {
@@ -574,7 +575,7 @@ svg {
 .login-footer {
   text-align: center;
   color: #89919d;
-  font-size: 10px;
+  font-size: 12px;
 }
 .login-footer > span {
   margin-inline: 9px;
@@ -680,7 +681,7 @@ svg {
 .sidebar-label {
   color: #8a93a0;
   margin: 0 14px 17px;
-  font-size: 9px;
+  font-size: 12px;
 }
 .nav-item {
   display: flex;
@@ -717,7 +718,7 @@ svg {
   color: #778292;
 }
 .soon-label {
-  font-size: 8px;
+  font-size: 12px;
   line-height: 1.4;
   padding: 3px 5px;
   background: #f1f3f6;
@@ -730,7 +731,7 @@ svg {
   width: 19px;
 }
 .nav-note {
-  font-size: 9px;
+  font-size: 12px;
   color: #858e9a;
   padding: 9px 14px;
 }
@@ -757,7 +758,7 @@ svg {
   font-weight: 650;
 }
 .sidebar-promo p {
-  font-size: 9px;
+  font-size: 12px;
   color: #8a919e;
   margin-top: 8px;
 }
@@ -769,7 +770,7 @@ svg {
   color: var(--brand-primary);
 }
 .sidebar-version {
-  font-size: 9px;
+  font-size: 12px;
   color: #8a919e;
   padding: 12px 14px 0;
 }
@@ -795,7 +796,7 @@ svg {
   margin-bottom: 25px;
 }
 .page-heading .eyebrow {
-  font-size: 9px;
+  font-size: 12px;
   margin-bottom: 7px;
 }
 .page-heading h1 {
@@ -808,7 +809,7 @@ svg {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  font-size: 10px;
+  font-size: 12px;
   color: #6e7988;
   padding: 6px 10px;
   background: #fff;
@@ -918,7 +919,7 @@ svg {
 }
 .edit-profile {
   margin-top: 22px;
-  font-size: 11px;
+  font-size: 13px;
   padding-inline: 13px;
   min-height: 38px;
 }
@@ -938,7 +939,7 @@ svg {
 }
 .private-label {
   color: #8a92a0;
-  font-size: 10px;
+  font-size: 12px;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -1024,7 +1025,7 @@ svg {
   margin: 0;
 }
 .academic-details dt {
-  font-size: 10px;
+  font-size: 12px;
   color: #7d8796;
   margin-bottom: 7px;
 }
@@ -1043,7 +1044,7 @@ svg {
   margin-top: 24px;
   padding-top: 16px;
   border-top: 1px solid #eef0f3;
-  font-size: 9px;
+  font-size: 12px;
   color: #929aa6;
 }
 .stat-grid {
@@ -1071,7 +1072,7 @@ svg {
   margin-top: 2px;
 }
 .stat-grid span {
-  font-size: 9px;
+  font-size: 12px;
   color: #7e8795;
 }
 .points-row {
@@ -1079,7 +1080,7 @@ svg {
   justify-content: space-between;
   align-items: center;
   margin-top: 16px;
-  font-size: 11px;
+  font-size: 13px;
   color: #7c8695;
 }
 .points-row strong {
@@ -1106,11 +1107,11 @@ svg {
   font-weight: 700;
 }
 .connection-stats span {
-  font-size: 9px;
+  font-size: 12px;
   color: #818b9a;
 }
 .connections-card > p {
-  font-size: 10px;
+  font-size: 12px;
   text-align: center;
 }
 .next-card {
@@ -1121,7 +1122,7 @@ svg {
     radial-gradient(ellipse at 100% 100%, #eadbe7, transparent 65%), #f5eff3;
 }
 .next-card .eyebrow {
-  font-size: 8px;
+  font-size: 12px;
   color: #9a6d82;
 }
 .next-card h2 {
@@ -1133,7 +1134,7 @@ svg {
   margin-top: 14px;
 }
 .next-card p {
-  font-size: 11px;
+  font-size: 13px;
   line-height: 1.8;
   color: #8f7886;
   margin-top: 12px;
@@ -1142,14 +1143,14 @@ svg {
   display: flex;
   align-items: center;
   gap: 5px;
-  font-size: 10px;
+  font-size: 12px;
   color: #885d73;
   margin-top: 18px;
   font-weight: 600;
 }
 .app-footer {
   color: #969daa;
-  font-size: 9px;
+  font-size: 12px;
   text-align: center;
   padding-top: 30px;
 }
@@ -1314,7 +1315,7 @@ svg {
     padding-inline: 9%;
   }
   .story-eyebrow {
-    font-size: 8px;
+    font-size: 12px;
   }
   .study-card {
     width: 220px;
@@ -1332,7 +1333,7 @@ svg {
     left: 20px;
   }
   .story-footer {
-    font-size: 8px;
+    font-size: 12px;
   }
   .story-footer span:last-child {
     display: none;
@@ -1427,7 +1428,7 @@ svg {
     margin-top: 22px;
   }
   .login-footer {
-    font-size: 9px;
+    font-size: 12px;
   }
   .app-header {
     padding: 0 17px 0 10px;
@@ -1525,7 +1526,7 @@ svg {
     padding-top: 12px;
   }
   .identity-info p {
-    font-size: 11px;
+    font-size: 13px;
   }
   .edit-profile {
     margin-left: 102px;
@@ -1534,7 +1535,7 @@ svg {
     margin-inline: 20px;
   }
   .private-label {
-    font-size: 9px;
+    font-size: 12px;
   }
   .profile-columns {
     margin-top: 18px;
@@ -1592,7 +1593,7 @@ svg {
   }
   .cover-copy {
     left: 20px;
-    font-size: 10px;
+    font-size: 12px;
     top: 35px;
     gap: 9px;
   }
@@ -1600,7 +1601,7 @@ svg {
     width: 22px;
   }
   .cover-copy strong {
-    font-size: 11px;
+    font-size: 13px;
   }
   .cover-wordmark {
     right: 17px;
@@ -1630,14 +1631,14 @@ svg {
     padding-top: 9px;
   }
   .identity-info p {
-    font-size: 10px;
+    font-size: 12px;
   }
   .identity-dot {
     margin-inline: 5px;
   }
   .edit-profile {
     margin-left: 90px;
-    font-size: 10px;
+    font-size: 12px;
     min-height: 35px;
     padding: 7px 10px;
   }
@@ -1645,14 +1646,14 @@ svg {
     margin-inline: 17px;
   }
   .private-label {
-    font-size: 8px;
+    font-size: 12px;
     gap: 4px;
   }
   .private-label svg {
     width: 12px;
   }
   .profile-tabs > span:first-child {
-    font-size: 11px;
+    font-size: 13px;
     padding-inline: 3px;
   }
   .profile-secondary {
@@ -1682,10 +1683,10 @@ svg {
   }
   .stat-grid span,
   .connection-stats span {
-    font-size: 10px;
+    font-size: 12px;
   }
   .academic-note {
-    font-size: 8px;
+    font-size: 12px;
   }
   .form-grid {
     grid-template-columns: 1fr;

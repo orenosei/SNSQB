@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useMutation } from "@tanstack/react-query";
+import { Eye, EyeOff } from "lucide-react";
 import { ErrorNotice } from "../../components/Feedback";
 import { FieldFeedback } from "../../components/FieldFeedback";
 import { SettingsShell } from "../../components/ui/SettingsShell";
@@ -18,6 +19,9 @@ export function ChangePasswordPage() {
   const [oldPassword, setOldPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirm, setConfirm] = useState("");
+  const [showOld, setShowOld] = useState(false);
+  const [showNew, setShowNew] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
   const [validation, setValidation] = useState("");
 
   const change = useMutation({
@@ -58,38 +62,75 @@ export function ChangePasswordPage() {
         >
           <div className="x-form-field">
             <label htmlFor="old-password">Mật khẩu hiện tại</label>
-            <input
-              id="old-password"
-              type="password"
-              required
-              autoComplete="current-password"
-              value={oldPassword}
-              onChange={(e) => setOldPassword(e.target.value)}
-            />
+            <div className="x-password-wrap">
+              <input
+                id="old-password"
+                type={showOld ? "text" : "password"}
+                required
+                autoComplete="current-password"
+                value={oldPassword}
+                onChange={(e) => setOldPassword(e.target.value)}
+              />
+              <button
+                type="button"
+                className="x-icon-btn"
+                onClick={() => setShowOld((v) => !v)}
+                aria-label={showOld ? "Ẩn mật khẩu hiện tại" : "Hiện mật khẩu hiện tại"}
+                aria-pressed={showOld}
+              >
+                {showOld ? <EyeOff size={18} /> : <Eye size={18} />}
+              </button>
+            </div>
           </div>
           <div className="x-form-field">
             <label htmlFor="new-password">Mật khẩu mới</label>
-            <input
-              id="new-password"
-              type="password"
-              required
-              autoComplete="new-password"
-              value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
-            />
+            <div className="x-password-wrap">
+              <input
+                id="new-password"
+                type={showNew ? "text" : "password"}
+                required
+                autoComplete="new-password"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+              />
+              <button
+                type="button"
+                className="x-icon-btn"
+                onClick={() => setShowNew((v) => !v)}
+                aria-label={showNew ? "Ẩn mật khẩu mới" : "Hiện mật khẩu mới"}
+                aria-pressed={showNew}
+              >
+                {showNew ? <EyeOff size={18} /> : <Eye size={18} />}
+              </button>
+            </div>
           </div>
           <div className="x-form-field">
             <label htmlFor="confirm-password">Xác nhận mật khẩu mới</label>
-            <input
-              id="confirm-password"
-              type="password"
-              required
-              aria-invalid={!!confirm && confirm !== newPassword}
-              aria-describedby="password-confirm-feedback"
-              autoComplete="new-password"
-              value={confirm}
-              onChange={(e) => setConfirm(e.target.value)}
-            />
+            <div className="x-password-wrap">
+              <input
+                id="confirm-password"
+                type={showConfirm ? "text" : "password"}
+                required
+                aria-invalid={!!confirm && confirm !== newPassword}
+                aria-describedby="password-confirm-feedback"
+                autoComplete="new-password"
+                value={confirm}
+                onChange={(e) => setConfirm(e.target.value)}
+              />
+              <button
+                type="button"
+                className="x-icon-btn"
+                onClick={() => setShowConfirm((v) => !v)}
+                aria-label={
+                  showConfirm
+                    ? "Ẩn mật khẩu xác nhận"
+                    : "Hiện mật khẩu xác nhận"
+                }
+                aria-pressed={showConfirm}
+              >
+                {showConfirm ? <EyeOff size={18} /> : <Eye size={18} />}
+              </button>
+            </div>
           </div>
           <FieldFeedback
             id="password-confirm-feedback"
