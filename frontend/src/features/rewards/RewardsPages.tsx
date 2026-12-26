@@ -170,7 +170,7 @@ function RewardsSummaryStrip() {
     queryFn: ({ signal }) => readRewards<CheckIn>("/games/check-in", signal),
   });
   const shop = useQuery({
-    queryKey: ["rewards", "/cosmetics/shop", {}],
+    queryKey: ["rewards", "/cosmetics/shop", "summary"],
     queryFn: ({ signal }) =>
       readRewards<{ user_points?: number }>("/cosmetics/shop", signal, { limit: 1 }),
   });
@@ -260,6 +260,7 @@ function CheckInPanel() {
         client.invalidateQueries({ queryKey: ["profile", "me"] }),
         client.invalidateQueries({ queryKey: ["rewards", "/badges/me"] }),
         client.invalidateQueries({ queryKey: ["rewards", "leaderboard"] }),
+        client.invalidateQueries({ queryKey: ["rewards", "leaderboard-summary"] }),
       ]);
     },
     onError: () => void client.invalidateQueries({ queryKey }),
