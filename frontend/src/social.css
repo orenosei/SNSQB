@@ -486,11 +486,11 @@
 .confirm-dialog {
   width: min(440px, calc(100vw - 32px));
   padding: 25px;
-  border: 1px solid #e1e6ed;
+  border: 1px solid var(--x-border);
   border-radius: 15px;
-  box-shadow: 0 25px 100px #17203340;
-  color: var(--text);
-  background: white;
+  box-shadow: var(--x-shadow-float);
+  color: var(--x-text);
+  background: var(--x-surface-elevated);
   margin: auto;
 }
 .confirm-dialog::backdrop {
@@ -660,8 +660,8 @@
   flex-wrap: wrap;
   gap: 6px;
   padding: 7px;
-  border: 1px solid #e3e7ee;
-  background: #fff;
+  border: 1px solid var(--x-border);
+  background: var(--x-bg);
   border-radius: 11px;
   margin-bottom: 24px;
 }
