@@ -70,7 +70,7 @@ export async function getDuplicateMatches(sessionId: number, questionId: number,
   if (!Array.isArray(matches) || !matches.every(
     (match): match is DuplicateMatchResponse & { question_id: number } => validId(match?.question_id),
   )) {
-    throw new ApiError("Máy chủ trả về danh sách đối sánh thiếu dữ liệu. Vui lòng tải lại.");
+    throw new ApiError("Một số kết quả đối sánh chưa đầy đủ. Vui lòng tải lại.");
   }
   return matches;
 }
@@ -302,7 +302,7 @@ export async function refreshAcademic(client: QueryClient) {
 export function requireResult<T>(result: T | undefined): T {
   if (!result)
     throw new ApiError(
-      "Máy chủ chưa trả về dữ liệu cần thiết. Vui lòng tải lại.",
+      "Thông tin cho thao tác này chưa đầy đủ. Vui lòng tải lại.",
     );
   return result;
 }

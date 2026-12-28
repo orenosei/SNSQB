@@ -66,7 +66,7 @@ function TopicForm({ topic, pending, error, onSave, onCancel }: {
       {error && <ErrorNotice message={error} />}
       {changed && (
         <div className="management-conflict" role="status">
-          <p>Máy chủ hiện lưu “{topic.name}” ({topic.active ? "đang hoạt động" : "ngừng hoạt động"}). Bản soạn của bạn vẫn được giữ.</p>
+          <p>Tên chủ đề hiện tại là “{topic.name}” ({topic.active ? "đang hoạt động" : "ngừng hoạt động"}). Bản soạn của bạn vẫn được giữ.</p>
           <Button type="button" onClick={() => setVersion(topic.version)}>Xác nhận dùng phiên bản mới</Button>
         </div>
       )}

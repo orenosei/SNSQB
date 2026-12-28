@@ -85,7 +85,7 @@ export function RelationshipActions({
   if (!relation || relation.blocked === undefined)
     return (
       <p className="notice">
-        Chưa xác định được trạng thái quan hệ từ máy chủ.
+        Chưa thể kiểm tra trạng thái kết nối. Hãy tải lại trang.
       </p>
     );
   const sameRole =

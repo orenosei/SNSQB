@@ -524,8 +524,7 @@ function ReviewSession({ id }: { id: number }) {
           )}
           {completed && (
             <div className="notice notice-success" role="status">
-              Đã chốt hoàn tất duyệt phiên. Các câu còn chờ đã được từ chối theo
-              quy tắc của máy chủ.
+              Đã chốt phiên duyệt. Các câu còn chờ đã được từ chối.
             </div>
           )}
           <div className="moderation-session" ref={sessionRef}>
@@ -631,8 +630,8 @@ function ReviewSession({ id }: { id: number }) {
                   <p className="academic-help">
                     Chỉnh sửa gần nhất:{" "}
                     {question.edit_log.actor_name ||
-                      question.edit_log.actor_type}{" "}
-                    · {question.edit_log.status}
+                      (question.edit_log.actor_type === "SYSTEM" ? "Hệ thống" : question.edit_log.actor_type === "LECTURER" ? "Giảng viên" : "Chưa rõ người chỉnh sửa")}
+                    {question.edit_log.status === "PROPOSED" && " · Đã đề xuất"}
                   </p>
                 )}
                 <div className="x-review-question-actions moderation-question-footer">
@@ -716,7 +715,7 @@ function ReviewSession({ id }: { id: number }) {
           {!review.items?.length && (
             <EmptyState
               title="Phiên chưa có câu hỏi để duyệt"
-              description="Máy chủ chưa trả về danh sách câu hỏi. Hãy trở lại danh sách phiên."
+              description="Phiên này chưa có câu hỏi. Hãy quay lại danh sách phiên."
             />
           )}
           {!completed && review.items?.length && pending === 0 ? (

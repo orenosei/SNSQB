@@ -46,12 +46,19 @@
   --x-rail-width: 260px;
   --x-rail-compact-width: 80px;
   --x-header-height: 3.5rem;
+  --x-mobile-dock-clearance: 4rem;
+  --x-button-height: 2.25rem;
+  --x-button-font-size: .9375rem;
+  --x-button-disabled-opacity: .5;
 
   /* Radii & Motion */
   --x-radius-pill: 9999px;
   --x-radius-card: 16px;
   --x-radius-menu: 12px;
   --x-radius-control: 8px;
+  --x-primary-control-shadow: 0 4px 8px #b91c3514;
+  --x-avatar-border: #fff;
+  --x-avatar-large-shadow: 0 3px 8px #1720330a;
   --x-motion-fast: 150ms;
   --x-motion-dialog: 200ms;
   --x-motion-ease: cubic-bezier(0.2, 0, 0, 1);

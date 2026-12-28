@@ -9,6 +9,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { Check, ChevronDown } from "lucide-react";
+import { activeOverlay, closestOverlay, observeAnchor, overlayPortalHost, overlayViewport } from "../../lib/overlay";
 
 export interface SelectOption {
   value: string;
@@ -58,8 +59,7 @@ export function SelectMenu({
   const updatePosition = useCallback(() => {
     const rect = triggerRef.current?.getBoundingClientRect();
     if (!rect) return;
-    const viewportWidth = document.documentElement.clientWidth;
-    const viewportHeight = document.documentElement.clientHeight;
+    const viewport = overlayViewport();
     if (compact) {
       const menu = menuRef.current;
       if (!menu) return;
@@ -67,30 +67,30 @@ export function SelectMenu({
       // Read the spacing tokens in CSS pixels so positioning matches the theme.
       const gutter = parseFloat(style.scrollMarginInlineStart);
       const gap = parseFloat(style.scrollMarginBlockStart);
-      const maxWidth = Math.max(0, viewportWidth - gutter * 2);
+      const maxWidth = Math.max(0, viewport.width - gutter * 2);
       menu.style.minWidth = `${Math.min(rect.width, maxWidth)}px`;
       menu.style.maxWidth = `${maxWidth}px`;
 
       const naturalHeight = menu.scrollHeight + parseFloat(style.borderTopWidth) + parseFloat(style.borderBottomWidth);
-      const preferredHeight = Math.min(naturalHeight, viewportHeight / 2);
-      const spaceBelow = viewportHeight - rect.bottom - gap - gutter;
-      const spaceAbove = rect.top - gap - gutter;
+      const preferredHeight = Math.min(naturalHeight, viewport.height / 2);
+      const spaceBelow = viewport.bottom - rect.bottom - gap - gutter;
+      const spaceAbove = rect.top - viewport.top - gap - gutter;
       const above = spaceBelow < preferredHeight && spaceAbove > spaceBelow;
       menu.style.maxHeight = `${Math.max(0, Math.min(preferredHeight, above ? spaceAbove : spaceBelow))}px`;
       const bounds = menu.getBoundingClientRect();
-      menu.style.left = `${Math.max(gutter, Math.min(rect.left, viewportWidth - bounds.width - gutter))}px`;
+      menu.style.left = `${Math.max(viewport.left + gutter, Math.min(rect.left, viewport.right - bounds.width - gutter))}px`;
       menu.style.top = `${above ? rect.top - gap - bounds.height : rect.bottom + gap}px`;
       return;
     }
-    const targetHeight = Math.min(280, viewportHeight / 2, options.length * 42 + 10);
-    const spaceBelow = viewportHeight - rect.bottom - 18;
-    const spaceAbove = rect.top - 18;
+    const targetHeight = Math.min(280, viewport.height / 2, options.length * 42 + 10);
+    const spaceBelow = viewport.bottom - rect.bottom - 18;
+    const spaceAbove = rect.top - viewport.top - 18;
     const above = spaceBelow < targetHeight && spaceAbove > spaceBelow;
-    const maxHeight = Math.max(0, Math.min(280, viewportHeight / 2, above ? spaceAbove : spaceBelow));
-    const width = Math.min(Math.max(rect.width, 168), viewportWidth - 24);
+    const maxHeight = Math.max(0, Math.min(280, viewport.height / 2, above ? spaceAbove : spaceBelow));
+    const width = Math.min(Math.max(rect.width, 168), viewport.width - 24);
     const left = Math.max(
-      12,
-      Math.min(rect.left, viewportWidth - width - 12),
+      viewport.left + 12,
+      Math.min(rect.left, viewport.right - width - 12),
     );
     const top = above ? rect.top - 6 : rect.bottom + 6;
     setCoords({ top, left, width, maxHeight, above });
@@ -106,13 +106,9 @@ export function SelectMenu({
   }
 
   useLayoutEffect(() => {
-    if (!open || !compact || !menuRef.current || !triggerRef.current) return;
-    updatePosition();
-    const observer = new ResizeObserver(updatePosition);
-    observer.observe(triggerRef.current);
-    observer.observe(menuRef.current);
-    return () => observer.disconnect();
-  }, [open, compact, updatePosition]);
+    if (!open || !menuRef.current || !triggerRef.current) return;
+    return observeAnchor(triggerRef.current, menuRef.current, updatePosition, () => setOpen(false));
+  }, [open, updatePosition]);
 
   useEffect(() => {
     if (!open) return;
@@ -126,7 +122,8 @@ export function SelectMenu({
       }
     };
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
-      if (event.key === "Escape") {
+      if (event.key === "Escape" && activeOverlay() === closestOverlay(triggerRef.current) &&
+          (triggerRef.current === document.activeElement || menuRef.current?.contains(document.activeElement))) {
         event.preventDefault();
         event.stopPropagation();
         setOpen(false);
@@ -136,18 +133,11 @@ export function SelectMenu({
     updatePosition();
     document.addEventListener("pointerdown", onPointerDown);
     document.addEventListener("keydown", onKeyDown, true);
-    const onScroll = (event: Event) => {
-      if (!compact || event.target !== menuRef.current) updatePosition();
-    };
-    window.addEventListener("scroll", onScroll, { passive: true, capture: true });
-    window.addEventListener("resize", updatePosition);
     return () => {
       document.removeEventListener("pointerdown", onPointerDown);
       document.removeEventListener("keydown", onKeyDown, true);
-      window.removeEventListener("scroll", onScroll, true);
-      window.removeEventListener("resize", updatePosition);
     };
-  }, [open, compact, updatePosition]);
+  }, [open, updatePosition]);
 
   useEffect(() => {
     if (!open || activeIndex < 0) return;
@@ -193,10 +183,7 @@ export function SelectMenu({
     }
   }
 
-  const portalTarget =
-    (typeof document !== "undefined"
-      ? triggerRef.current?.closest("dialog, .teaching-dialog-content") ?? document.body
-      : null);
+  const portalTarget = open ? overlayPortalHost(triggerRef.current) : null;
 
   return (
     <>

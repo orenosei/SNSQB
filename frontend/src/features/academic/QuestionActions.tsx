@@ -316,7 +316,7 @@ export function DuplicateMatches({
               <p role="status">{warningsWithoutId.length ? "Cảnh báo đối sánh thiếu mã câu hỏi." : "Chưa có câu đối sánh."}</p>
             )}
             {matches.isSuccess && selectedId !== undefined && !hasPreview && (
-              <p role="status">Máy chủ chưa trả chi tiết câu đối sánh này.</p>
+              <p role="status">Chưa có chi tiết cho câu đối sánh này.</p>
             )}
             {item && hasPreview && <ComparisonQuestion question={item} />}
             {itemWarnings.map((warning, idx) => renderWarningEvidence(warning, item, idx))}
@@ -413,7 +413,7 @@ export function RefineQuestion({
       if (result?.status !== (body.approve ? "APPLIED" : "DISCARDED") ||
           (result.question_id != null && result.question_id !== questionId)) {
         setUnavailable(true);
-        throw new ApiError("Máy chủ chưa xác nhận kết quả phù hợp. Hãy kiểm tra lại phiên duyệt.");
+        throw new ApiError("Chưa thể xác nhận kết quả. Hãy kiểm tra lại phiên duyệt.");
       }
       return result;
     },
@@ -510,7 +510,7 @@ export function RefineQuestion({
               {suggestion?.refusal_reason && <p role="status">{suggestion.refusal_reason}</p>}
               {(suggestion?.content || suggestion?.options?.length) ? <ReviewQuestionPreview question={suggestion} /> : suggestion?.explanation && <p>{suggestion.explanation}</p>}
               {!!changed?.length && <p>Trường thay đổi: {changed.join(", ")}</p>}
-              {!validId(editLogId) && <ErrorNotice message="Máy chủ chưa trả mã đề xuất đã lưu." />}
+              {!validId(editLogId) && <ErrorNotice message="Chưa thể mở đề xuất đã lưu." />}
             </section>
           )}
         </div>
@@ -521,7 +521,7 @@ export function RefineQuestion({
             {audit?.belief_tree_depth != null && <p>Độ sâu cây kiểm định: {audit.belief_tree_depth}</p>}
             {audit?.is_hallucinated === true && <p role="alert">Kiểm định phát hiện nội dung có thể sai.</p>}
             {audit?.is_hallucinated === false && <p>BTProp không đánh dấu ảo giác.</p>}
-            {audit?.is_hallucinated == null && <p>Máy chủ chưa xác nhận kết quả kiểm định ảo giác.</p>}
+            {audit?.is_hallucinated == null && <p>Chưa có kết quả kiểm định đề xuất.</p>}
             {audit?.violations?.map((item, index) => (
               <p key={index}>{[item.severity, item.type, item.node_statement, item.detail].filter(Boolean).join(" · ")}</p>
             ))}

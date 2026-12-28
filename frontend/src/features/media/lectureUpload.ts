@@ -40,12 +40,12 @@ export async function uploadLecture(
       { signal },
     ),
   );
-  if (!status) throw new ApiError("Máy chủ chưa trả trạng thái phiên tải video.");
+  if (!status) throw new ApiError("Chưa thể kiểm tra tiến độ tải video. Vui lòng thử lại.");
   onStarted();
   if (status.media?.url && status.media.type === "VIDEO") return { ...status.media, name: status.media.name || file.name };
   const partSize = status.part_size;
   if (partSize == null || !Number.isSafeInteger(partSize) || partSize <= 0) {
-    throw new ApiError("Máy chủ chưa trả về kích thước phần tải hợp lệ.");
+    throw new ApiError("Chưa thể tiếp tục tải video. Vui lòng thử lại.");
   }
   const uploaded = new Set(status.uploaded_parts);
   const partCount = Math.ceil(file.size / partSize);
@@ -59,7 +59,7 @@ export async function uploadLecture(
         ),
       );
       if (!upload_url || new URL(upload_url).protocol !== "https:")
-        throw new ApiError("Máy chủ chưa cấp URL tải video hợp lệ.");
+        throw new ApiError("Chưa thể tiếp tục tải video. Vui lòng thử lại.");
       const response = await fetch(upload_url, {
         method: "PUT",
         body: file.slice((part - 1) * partSize, part * partSize),
@@ -80,7 +80,7 @@ export async function uploadLecture(
     }),
   );
   if (!media?.url || media.type !== "VIDEO")
-    throw new ApiError("Máy chủ chưa xác minh được video.");
+    throw new ApiError("Video chưa sẵn sàng để đăng. Hãy thử lại.");
   return { ...media, name: media.name || file.name };
 }
 

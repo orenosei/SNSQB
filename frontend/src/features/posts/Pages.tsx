@@ -50,7 +50,7 @@ export function PostDetailPage() {
       ) : (
         <>
           <PostCard post={query.data} detail />
-          <CommentSection postId={id} />
+          <CommentSection postId={id} count={query.data.comment_count} />
         </>
       )}
     </div>
@@ -114,6 +114,7 @@ export function PostEditorPage() {
         backTo={backPath}
       />
       <PostForm
+        key={id ?? "new"}
         defaultType={
           params.get("type") === "video" ? "LEARNING_VIDEO" : "SOCIAL_POST"
         }

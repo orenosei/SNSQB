@@ -469,3 +469,33 @@
 .x-rank-me {
   background-color: var(--x-accent-tint);
 }
+
+/* Notification inbox */
+.x-notifications-page { background: var(--x-surface); }
+.x-notifications-page .x-sticky-header { background: var(--x-bg); }
+.x-notifications-page .x-sticky-header-row,
+.x-notifications-body {
+  width: 100%;
+  max-width: 48rem;
+  margin-inline: auto;
+  padding-inline: var(--x-page-gutter, var(--space-4));
+}
+.x-notifications-body { padding-block: var(--space-4); }
+.x-notifications-summary {
+  color: var(--x-text-muted);
+  font-size: .875rem;
+  margin: 0 0 var(--space-3);
+}
+.x-notifications-list {
+  overflow: hidden;
+  border: 1px solid var(--x-border);
+  border-radius: var(--x-radius-card);
+  background: var(--x-bg);
+}
+.x-notifications-list .x-notif-row:last-child { border-bottom: 0; }
+.x-notifications-list .x-notif-main { padding-block: var(--space-3); }
+.x-notifications-list .x-notif-icon { border-radius: var(--x-radius-control); }
+.x-notifications-list .x-notif-body p { color: var(--x-text-muted); font-size: .875rem; }
+.x-notifications-list .x-notif-open { flex: none; color: var(--x-text-muted); margin-top: 3px; }
+.x-notifications-list .x-notif-mark { flex: 0 0 36px; height: 36px; }
+.x-notifications-error { margin-bottom: var(--space-3); }

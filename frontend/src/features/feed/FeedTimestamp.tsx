@@ -14,7 +14,8 @@ export function FeedTimestamp({ value }: { value?: string }) {
   const minutes = Math.floor((now.getTime() - date.getTime()) / 60_000);
   const short = minutes < 0 || minutes >= 1440
     ? (date.getFullYear() === now.getFullYear() ? calendar : olderCalendar).format(date)
-    : minutes < 60 ? relative.format(-minutes, "minute") : relative.format(-Math.floor(minutes / 60), "hour");
+    : minutes === 0 ? "Vừa xong"
+      : minutes < 60 ? relative.format(-minutes, "minute") : relative.format(-Math.floor(minutes / 60), "hour");
 
   return <time dateTime={value} title={full} aria-label={full}>{short}</time>;
 }

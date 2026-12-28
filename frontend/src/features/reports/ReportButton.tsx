@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { Flag, ImagePlus, X } from "lucide-react";
 import { ErrorNotice } from "../../components/Feedback";
@@ -47,7 +47,7 @@ async function uploadEvidence(file: File, signal: AbortSignal, setProgress: (val
     }),
   );
   if (!evidence?.key?.trim() || evidence.key.length > 160)
-    throw new ApiError("Máy chủ chưa trả về mã ảnh bằng chứng.");
+    throw new ApiError("Chưa thể đính kèm ảnh bằng chứng. Hãy thử tải ảnh lại.");
   return evidence.key;
 }
 
@@ -62,10 +62,12 @@ export function ReportButton({
   targetType,
   targetId,
   iconOnly = false,
+  renderTrigger,
 }: {
   targetType: Target;
   targetId: number;
   iconOnly?: boolean;
+  renderTrigger?: (open: () => void) => ReactNode;
 }) {
   const toast = useToast();
   const [open, setOpen] = useState(false);
@@ -163,25 +165,24 @@ export function ReportButton({
     });
   }
 
+  function openReport() {
+    report.reset();
+    setEvidence(undefined);
+    ++validationId.current;
+    setCheckingEvidence(false);
+    setEvidenceError("");
+    staged.current = null;
+    setOpen(true);
+  }
+
   return (
     <>
-      <button
-        type="button"
-        className="x-action-btn"
-        aria-label={iconOnly ? "Báo cáo" : undefined}
-        onClick={() => {
-          report.reset();
-          setEvidence(undefined);
-          ++validationId.current;
-          setCheckingEvidence(false);
-          setEvidenceError("");
-          staged.current = null;
-          setOpen(true);
-        }}
-      >
-        <Flag size={17} aria-hidden="true" />
-        {!iconOnly && <span>Báo cáo</span>}
-      </button>
+      {renderTrigger ? renderTrigger(openReport) : (
+        <button type="button" className="x-action-btn" aria-label={iconOnly ? "Báo cáo" : undefined} onClick={openReport}>
+          <Flag size={17} aria-hidden="true" />
+          {!iconOnly && <span>Báo cáo</span>}
+        </button>
+      )}
 
       {open && (
         <Modal

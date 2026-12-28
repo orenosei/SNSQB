@@ -21,7 +21,7 @@ export function ProfileImageField({
     async (file, options) => {
       const media = await uploadMedia(file, field === "avatar_url" ? "AVATAR" : "COVER", options);
       if (media.type !== "IMAGE" || !imageUrl(media.url))
-        throw new ApiError("Máy chủ chưa trả về ảnh hợp lệ.");
+        throw new ApiError("Chưa thể lưu ảnh. Hãy chọn hoặc tải lại ảnh.");
       return media.url!;
     },
     onChange,

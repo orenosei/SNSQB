@@ -20,17 +20,19 @@ import {
 import { Link, useLocation, useNavigate } from "react-router";
 import { Avatar, imageUrl } from "../../components/Avatar";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
+import { Modal } from "../../components/Modal";
 import { useToast } from "../../components/ui/Toast";
 import { UserHoverCard } from "../../components/ui/UserHoverCard";
 import { errorMessage } from "../../lib/api";
-import { formatTime, validId } from "../../lib/cursor";
+import { validId } from "../../lib/cursor";
 import { useProfile } from "../profile/api";
 import type { PostResponseDto } from "../social/types";
 import { FeedTimestamp } from "../feed/FeedTimestamp";
 import { deletePost, refreshPosts } from "./api";
-import { ReactionPicker } from "./ReactionPicker";
+import { LikeButton } from "./LikeButton";
 import { visibilityLabels } from "./PostForm";
 import { ReportButton } from "../reports/ReportButton";
+import { postOverlayUrl } from "./postOverlayUrl";
 import { LecturerNoteEditor } from "./LecturerNoteEditor";
 
 function PostText({ content, detail }: { content: string; detail: boolean }) {
@@ -54,29 +56,37 @@ function PostText({ content, detail }: { content: string; detail: boolean }) {
 export function PostCard({
   post,
   detail = false,
+  inOverlay = false,
   homeFeed = false,
   feedTitle,
 }: {
   post: PostResponseDto;
   detail?: boolean;
+  inOverlay?: boolean;
   homeFeed?: boolean;
   feedTitle?: string;
 }) {
   const me = useProfile();
   const client = useQueryClient();
   const navigate = useNavigate();
-  const { pathname, search, state } = useLocation();
+  const location = useLocation();
+  const { state } = location;
   const toast = useToast();
   const [confirm, setConfirm] = useState(false);
   const [noting, setNoting] = useState(false);
+  const [imagePreview, setImagePreview] = useState<{ url: string; title: string }>();
   const owner =
     validId(post.author?.user_id) && post.author.user_id === me.data?.user_id;
   const id = post.post_id;
+  const overlay = validId(id) ? postOverlayUrl(location, id) : undefined;
+  const editTo = validId(id) && (!detail || inOverlay) ? postOverlayUrl(location, id, true) : `/posts/${id}/edit`;
+  const overlayState = { postOverlay: true };
   const remove = useMutation({
     mutationFn: () => deletePost(id!),
     onSuccess: async () => {
       setConfirm(false);
-      if (detail) navigate("/my-posts", { replace: true });
+      if (inOverlay) navigate(postOverlayUrl(location), { replace: true });
+      else if (detail) navigate("/my-posts", { replace: true });
       await refreshPosts(client);
     },
   });
@@ -96,7 +106,7 @@ export function PostCard({
   const approved = post.post_type === "QUESTION_APPROVED_NOTIFICATION";
   const honor = post.post_type === "LEADERBOARD_HONOR";
   const lectureVideo = post.post_type === "LEARNING_VIDEO";
-  const systemStyle = homeFeed && (post.author?.role === "SYSTEM" || approved || honor);
+  const systemStyle = (homeFeed || inOverlay) && (post.author?.role === "SYSTEM" || approved || honor);
   const SystemIcon = approved ? BadgeCheck : honor ? Trophy : Info;
   const status = approved ? "Đã duyệt vào ngân hàng" : honor ? "Vinh danh bảng xếp hạng" : undefined;
   const videoTitle = homeFeed && lectureVideo && feedTitle && feedTitle.trim() !== post.content?.trim() ? feedTitle : undefined;
@@ -109,6 +119,13 @@ export function PostCard({
     <article
       className={`x-post${detail ? " x-post-detail" : ""}${systemStyle ? " home-system-post" : ""}`}
       aria-label={`Bài viết của ${authorName}`}
+      onClick={!detail && overlay ? event => {
+        const target = event.target;
+        if (event.defaultPrevented || !(target instanceof Element) || !event.currentTarget.contains(target) ||
+          target.closest("a, button, input, video, dialog, [role=menuitem]") ||
+          window.getSelection()?.toString()) return;
+        navigate(overlay, { state: overlayState });
+      } : undefined}
     >
       <div className="x-post-avatar-col">
         {systemStyle ? (
@@ -142,12 +159,7 @@ export function PostCard({
             {roleLabel && roleLabel !== authorName && <span className="x-post-meta">{roleLabel}</span>}
             <span className="x-post-meta">
               {(!homeFeed || post.created_at) && <span aria-hidden="true">·</span>}
-              {homeFeed ? <FeedTimestamp value={post.created_at} /> : <time
-                dateTime={post.created_at}
-                title={formatTime(post.created_at)}
-              >
-                {formatTime(post.created_at)}
-              </time>}
+              <FeedTimestamp value={post.created_at} />
               {post.visibility && (
                 <>
                   <span>·</span>
@@ -165,7 +177,7 @@ export function PostCard({
               <DropdownMenu.Portal>
                 <DropdownMenu.Content className="home-feed-menu" align="end" sideOffset={6} collisionPadding={12}>
                   <DropdownMenu.Item asChild className="home-feed-menu-item">
-                    <Link to={`/posts/${id}/edit`}><Pencil size={16} aria-hidden="true" /> Sửa bài viết</Link>
+                    <Link to={editTo} replace={inOverlay} state={inOverlay || !detail ? overlayState : undefined}><Pencil size={16} aria-hidden="true" /> Sửa bài viết</Link>
                   </DropdownMenu.Item>
                   <DropdownMenu.Item className="home-feed-menu-item home-post-delete" onSelect={confirmRemoval}>
                     <Trash2 size={16} aria-hidden="true" /> Xóa bài viết
@@ -176,7 +188,7 @@ export function PostCard({
           ) : <div className="x-post-owner-actions">
               <Link
                 className="x-icon-btn"
-                to={`/posts/${id}/edit`}
+                to={editTo} replace={inOverlay} state={inOverlay || !detail ? overlayState : undefined}
                 aria-label="Sửa bài viết"
               >
                 <Pencil size={16} />
@@ -193,7 +205,7 @@ export function PostCard({
           )}
         </div>
 
-        {homeFeed ? ((status || post.subject_name || post.subject_code) && (
+        {homeFeed || inOverlay ? ((status || post.subject_name || post.subject_code) && (
           <div className="home-post-context">
             {status && <span className="home-event-status" data-tone={honor ? "honor" : "approved"}>{status}</span>}
             {(post.subject_code || post.subject_name) && <span className="x-subject-pill"
@@ -219,21 +231,23 @@ export function PostCard({
                 );
               }
               if (media.type === "IMAGE") {
+                const title = media.name || `Ảnh đính kèm ${index + 1}`;
                 return (
-                  <a
+                  <button
+                    type="button"
                     key={media.key || index}
-                    href={url}
-                    target="_blank"
-                    rel="noopener noreferrer"
+                    className="x-post-image-trigger"
+                    aria-haspopup="dialog"
                     aria-label={`Mở ảnh ${index + 1}`}
+                    onClick={() => setImagePreview({ url, title })}
                   >
                     <img
                       src={url}
-                      alt={media.name || `Ảnh đính kèm ${index + 1}`}
+                      alt={title}
                       loading="lazy"
                       referrerPolicy="no-referrer"
                     />
-                  </a>
+                  </button>
                 );
               }
               if (media.type === "VIDEO") {
@@ -277,6 +291,16 @@ export function PostCard({
           </div>
         )}
 
+        {imagePreview && (
+          <Modal
+            className="x-post-image-dialog"
+            title={imagePreview.title}
+            onClose={() => setImagePreview(undefined)}
+          >
+            <img className="x-post-image-full" src={imagePreview.url} alt={imagePreview.title} referrerPolicy="no-referrer" />
+          </Modal>
+        )}
+
         {homeFeed && approved && validId(post.session_id) && (
           <Link className="home-study-action" to={`/practice/${post.session_id}`}>
             <BookOpen size={17} aria-hidden="true" /> Luyện tập ngay
@@ -296,22 +320,27 @@ export function PostCard({
         {validId(id) && (
           <>
             <div className="x-action-bar">
-              <Link
-                className="x-action-btn"
-                to={`/posts/${id}`}
-                state={detail ? state : { backTo: pathname + search }}
-                aria-label="Bình luận"
-              >
-                <MessageCircle size={17} />
-                <span>{post.comment_count ?? 0}</span>
-              </Link>
-
-              <ReactionPicker
+              <LikeButton
                 postId={id}
                 count={post.react_count}
                 reacted={post.reacted_by_me}
                 currentReaction={post.my_reaction}
               />
+
+              <Link
+                className="x-action-btn"
+                to={detail && !inOverlay ? `/posts/${id}` : overlay!}
+                replace={inOverlay}
+                state={detail && !inOverlay ? state : overlayState}
+                onClick={inOverlay ? event => {
+                  event.preventDefault();
+                  document.getElementById("post-overlay-comments")?.scrollIntoView({ block: "start" });
+                } : undefined}
+                aria-label="Bình luận"
+              >
+                <MessageCircle size={17} />
+                <span>{post.comment_count ?? 0}</span>
+              </Link>
 
               <button
                 type="button"

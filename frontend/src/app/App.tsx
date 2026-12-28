@@ -1,9 +1,10 @@
 import { restoreWebSession } from "../lib/api";
 import { lazy, useEffect, useState } from "react";
-import { Navigate, Outlet, Route, Routes, Link, useLocation } from "react-router";
+import { Navigate, Outlet, Route, Link, useLocation } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { AppShell } from "./AppShell";
 import { WelcomeSplash } from "../components/ui/WelcomeSplash";
+import { ErrorFallback } from "../components/ErrorBoundary";
 import { LoginPage } from "../features/auth/LoginPage";
 import { ProfilePage } from "../features/profile/ProfilePage";
 import { EditProfilePage } from "../features/profile/EditProfilePage";
@@ -142,7 +143,7 @@ function ProtectedRoute() {
   );
 }
 
-export function App() {
+function App() {
   const { tokens } = useSession();
   const queryClient = useQueryClient();
   useEffect(() => {
@@ -151,50 +152,57 @@ export function App() {
   return (
     <>
       <WelcomeSplash />
-      <Routes>
+      <Outlet />
+    </>
+  );
+}
+
+export const appRoutes = (
+  <Route element={<App />} errorElement={<ErrorFallback />}>
       <Route path="/login" element={<LoginPage />} />
       <Route element={<ProtectedRoute />}>
         <Route element={<AppShell />}>
           <Route index element={<FeedPage />} />
           <Route path="/posts/new" element={<PostEditorPage />} />
           <Route path="/posts/:postId" element={<PostDetailPage />} />
+          <Route path="/post/:postId" element={<PostDetailPage />} />
           <Route path="/posts/:postId/edit" element={<PostEditorPage />} />
           <Route path="/my-posts" element={<MyPostsPage />} />
           <Route path="/friends" element={<PeoplePage />} />
           <Route path="/users/:userId" element={<UserPage />} />
-          <Route path="/search" element={<SearchPage />} />
-          <Route path="/chat" element={<ChatPage />} />
+          <Route path="/search" handle={{ layout: "workspace" }} element={<SearchPage />} />
+          <Route path="/chat" handle={{ layout: "messaging" }} element={<ChatPage />} />
           <Route path="/comments/:commentId" element={<CommentContextPage />} />
-          <Route path="/notifications/:notificationId" element={<NotificationDetailPage />} />
-          <Route path="/notifications" element={<NotificationsPage />} />
-          <Route path="/settings/notifications" element={<NotificationSettingsPage />} />
-          <Route path="/settings/password" element={<ChangePasswordPage />} />
-          <Route path="/settings/devices" element={<DevicesPage />} />
-          <Route path="/lecturer/course-classes" element={<LecturerOnly><ClassesPage/></LecturerOnly>} />
-          <Route path="/lecturer/course-classes/:courseClassId" element={<LecturerOnly><ClassDetailPage/></LecturerOnly>} />
-          <Route path="/videos" element={<VideoPage />} />
-          <Route path="/lecturer/topics" element={<LecturerOnly><TopicsPage /></LecturerOnly>} />
-          <Route path="/question-bank" element={<BankPage />} />
-          <Route path="/practice-catalog" element={<PracticeCatalogPage />} />
-          <Route path="/rewards" element={<RewardsPage />} />
-          <Route path="/badges" element={<LegacyRewardsPage section="badges" />} />
-          <Route path="/badges/:badgeId" element={<BadgeDetailPage />} />
+          <Route path="/notifications/:notificationId" handle={{ layout: "workspace" }} element={<NotificationDetailPage />} />
+          <Route path="/notifications" handle={{ layout: "workspace" }} element={<NotificationsPage />} />
+          <Route path="/settings/notifications" handle={{ layout: "workspace" }} element={<NotificationSettingsPage />} />
+          <Route path="/settings/password" handle={{ layout: "workspace" }} element={<ChangePasswordPage />} />
+          <Route path="/settings/devices" handle={{ layout: "workspace" }} element={<DevicesPage />} />
+          <Route path="/lecturer/course-classes" handle={{ layout: "workspace" }} element={<LecturerOnly><ClassesPage/></LecturerOnly>} />
+          <Route path="/lecturer/course-classes/:courseClassId" handle={{ layout: "workspace" }} element={<LecturerOnly><ClassDetailPage/></LecturerOnly>} />
+          <Route path="/videos" handle={{ layout: "workspace" }} element={<VideoPage />} />
+          <Route path="/lecturer/topics" handle={{ layout: "workspace" }} element={<LecturerOnly><TopicsPage /></LecturerOnly>} />
+          <Route path="/question-bank" handle={{ layout: "workspace" }} element={<BankPage />} />
+          <Route path="/practice-catalog" handle={{ layout: "workspace" }} element={<PracticeCatalogPage />} />
+          <Route path="/rewards" handle={{ layout: "workspace" }} element={<RewardsPage />} />
+          <Route path="/badges" handle={{ layout: "workspace" }} element={<LegacyRewardsPage section="badges" />} />
+          <Route path="/badges/:badgeId" handle={{ layout: "workspace" }} element={<BadgeDetailPage />} />
           <Route path="/users/:userId/badges" element={<UserBadgesPage />} />
-          <Route path="/cosmetics" element={<LegacyRewardsPage section="shop" />} />
-          <Route path="/settings/account-deletion" element={<AccountDeletionPage />} />
-          <Route path="/submissions" element={<SubmissionsPage />} />
-          <Route path="/submissions/new" element={<SubmissionEditorPage />} />
+          <Route path="/cosmetics" handle={{ layout: "workspace" }} element={<LegacyRewardsPage section="shop" />} />
+          <Route path="/settings/account-deletion" handle={{ layout: "workspace" }} element={<AccountDeletionPage />} />
+          <Route path="/submissions" handle={{ layout: "workspace" }} element={<SubmissionsPage />} />
+          <Route path="/submissions/new" handle={{ layout: "workspace" }} element={<SubmissionEditorPage />} />
           <Route
-            path="/submissions/:sessionId"
+            path="/submissions/:sessionId" handle={{ layout: "workspace" }}
             element={<SubmissionDetailPage />}
           />
           <Route
-            path="/submissions/:sessionId/edit"
+            path="/submissions/:sessionId/edit" handle={{ layout: "workspace" }}
             element={<SubmissionEditorPage />}
           />
-          <Route path="/practice/:sessionId" element={<PracticePage />} />
+          <Route path="/practice/:sessionId" handle={{ layout: "workspace" }} element={<PracticePage />} />
           <Route
-            path="/lecturer/reviews"
+            path="/lecturer/reviews" handle={{ layout: "workspace" }}
             element={
               <LecturerOnly>
                 <ReviewListPage />
@@ -202,7 +210,7 @@ export function App() {
             }
           />
           <Route
-            path="/lecturer/reviews/:sessionId"
+            path="/lecturer/reviews/:sessionId" handle={{ layout: "workspace" }}
             element={
               <LecturerOnly>
                 <ReviewDetailPage />
@@ -210,7 +218,7 @@ export function App() {
             }
           />
           <Route
-            path="/lecturer/exams"
+            path="/lecturer/exams" handle={{ layout: "workspace" }}
             element={
               <LecturerOnly>
                 <ExamsPage />
@@ -218,7 +226,7 @@ export function App() {
             }
           />
           <Route
-            path="/lecturer/exams/new"
+            path="/lecturer/exams/new" handle={{ layout: "workspace" }}
             element={
               <LecturerOnly>
                 <ExamCreatePage />
@@ -226,7 +234,7 @@ export function App() {
             }
           />
           <Route
-            path="/lecturer/exams/:examId"
+            path="/lecturer/exams/:examId" handle={{ layout: "workspace" }}
             element={
               <LecturerOnly>
                 <ExamDetailPage />
@@ -234,7 +242,7 @@ export function App() {
             }
           />
           <Route path="/me" element={<ProfilePage />} />
-          <Route path="/settings/profile" element={<EditProfilePage />} />
+          <Route path="/settings/profile" handle={{ layout: "workspace" }} element={<EditProfilePage />} />
           <Route
             path="*"
             element={
@@ -249,7 +257,5 @@ export function App() {
           />
         </Route>
       </Route>
-    </Routes>
-    </>
-  );
-}
+  </Route>
+);

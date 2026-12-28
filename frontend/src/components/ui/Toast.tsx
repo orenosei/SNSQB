@@ -1,10 +1,15 @@
+import { createPortal } from "react-dom";
+import { activeOverlay, subscribeOverlay } from "../../lib/overlay";
 import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type ReactNode,
 } from "react";
 import { AlertCircle, CheckCircle2, Info, X } from "lucide-react";
@@ -47,14 +52,16 @@ function ToastPill({
     timerRef.current = setTimeout(() => onDismiss(item.id), 3500);
   }, [item.id, onDismiss]);
 
+  useEffect(() => {
+    startTimer();
+    return () => clearTimeout(timerRef.current);
+  }, [startTimer]);
+
   return (
     <div
       className={`x-toast x-toast-${item.kind}`}
       role="status"
       aria-live="polite"
-      ref={(node) => {
-        if (node && !timerRef.current) startTimer();
-      }}
       onMouseEnter={() => clearTimeout(timerRef.current)}
       onMouseLeave={startTimer}
     >
@@ -84,6 +91,18 @@ function ToastPill({
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<ToastItem[]>([]);
   const nextId = useRef(1);
+  const overlay = useSyncExternalStore(subscribeOverlay, activeOverlay, () => null);
+  const [host, setHost] = useState<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    const node = document.createElement("div");
+    // Radix must not hide this host while it moves from the previous overlay.
+    node.setAttribute("data-radix-aria-hidden-exclude", "");
+    setHost(node);
+    return () => node.remove();
+  }, []);
+  useLayoutEffect(() => {
+    if (host) (overlay ?? document.body).appendChild(host);
+  }, [host, overlay]);
 
   const dismiss = useCallback((id: number) => {
     setItems((prev) => prev.filter((item) => item.id !== id));
@@ -106,12 +125,13 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={value}>
       {children}
-      {items.length > 0 && (
+      {host && items.length > 0 && createPortal(
         <div className="x-toast-viewport" aria-label="Thông báo nhanh">
           {items.map((item) => (
             <ToastPill key={item.id} item={item} onDismiss={dismiss} />
           ))}
-        </div>
+        </div>,
+        host,
       )}
     </ToastContext.Provider>
   );

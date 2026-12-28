@@ -240,7 +240,7 @@ export function BankPage() {
                   questionCount={item.session.question_count}
                   metadata={[
                     item.session.status && item.session.status !== "RESOLVED"
-                      ? bankSessionStatus[item.session.status] || item.session.status
+                      ? bankSessionStatus[item.session.status] || "Chưa rõ trạng thái"
                       : undefined,
                   ]}
                   action={validId(item.session.session_id) ? {
@@ -262,7 +262,7 @@ export function BankPage() {
                     item.question.confirmed_error ? "Đã thu hồi do sai sót" : undefined,
                     item.question.topic_name,
                     item.question.question_code,
-                    item.question.status ? bankQuestionStatus[item.question.status] || item.question.status : undefined,
+                    item.question.status ? bankQuestionStatus[item.question.status] || "Chưa rõ trạng thái" : undefined,
                   ]}
                   action={{
                     label: "Xem chi tiết câu hỏi",

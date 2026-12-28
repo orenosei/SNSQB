@@ -54,35 +54,6 @@ h2,
 p {
   margin: 0;
 }
-input,
-textarea,
-select {
-  width: 100%;
-  min-width: 0;
-  border: 1px solid var(--x-border-strong);
-  border-radius: 9px;
-  padding: 12px 14px;
-  background: var(--x-bg);
-  color: var(--x-text);
-  transition:
-    border-color 0.15s,
-    box-shadow 0.15s;
-}
-input:hover,
-textarea:hover,
-select:hover {
-  border-color: var(--x-text-muted);
-}
-input::placeholder,
-textarea::placeholder {
-  color: var(--x-text-muted);
-}
-input[aria-invalid="true"] {
-  border-color: var(--brand-primary);
-}
-textarea {
-  resize: vertical;
-}
 fieldset {
   min-width: 0;
   border: 0;
@@ -144,43 +115,6 @@ svg {
 }
 .brand-light .brand-subtitle {
   color: #f5c7d0;
-}
-.button {
-  min-height: 43px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 9px;
-  border-radius: 9px;
-  padding: 10px 18px;
-  border: 1px solid transparent;
-  font-weight: 650;
-  font-size: 13px;
-  transition:
-    background 0.15s,
-    box-shadow 0.15s;
-}
-.button-primary {
-  background: var(--brand-primary);
-  color: white;
-  box-shadow: 0 4px 8px #b91c3514;
-}
-.button-primary:hover {
-  background: #9f1830;
-}
-.button-primary:disabled {
-  background: #b65b6b;
-}
-.button-secondary {
-  color: var(--x-text);
-  background: var(--x-bg);
-  border-color: var(--x-border-strong);
-}
-.button-secondary:hover {
-  background: var(--x-surface-hover);
-}
-.button:disabled {
-  opacity: 0.7;
 }
 .icon-button {
   display: inline-flex;
@@ -624,33 +558,6 @@ svg {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.avatar {
-  display: inline-flex;
-  width: 38px;
-  height: 38px;
-  align-items: center;
-  justify-content: center;
-  color: #a1324c;
-  background: var(--brand-wash);
-  border: 2px solid #fff;
-  border-radius: 50%;
-  font-weight: 750;
-  font-size: 12px;
-  flex-shrink: 0;
-  overflow: hidden;
-}
-.avatar img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-.avatar-large {
-  width: 112px;
-  height: 112px;
-  border: 5px solid white;
-  font-size: 32px;
-  box-shadow: 0 3px 8px #1720330a;
 }
 .sidebar {
   position: fixed;

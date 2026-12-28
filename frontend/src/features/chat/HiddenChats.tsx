@@ -60,7 +60,7 @@ export function HiddenChats({
         );
         const expiration = Date.parse(data?.expires_at || "");
         if (!(expiration > Date.now()))
-          throw new Error("Máy chủ chưa trả về thời hạn mở khóa hợp lệ.");
+          throw new Error("Chưa thể xác định thời hạn mở khóa.");
         onUnlock(expiration);
       } else {
         unwrap(

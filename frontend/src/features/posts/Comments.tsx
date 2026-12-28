@@ -1,25 +1,31 @@
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
   type FormEvent,
+  type ReactNode,
 } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ChevronDown, ImagePlus, Send, X } from "lucide-react";
+import { createPortal } from "react-dom";
+import { useMutation, useQuery, useQueryClient, type InfiniteData } from "@tanstack/react-query";
+import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
+import { ChevronDown, Flag, ImagePlus, MoreHorizontal, Pencil, Send, Trash2, X } from "lucide-react";
 import { Link, useParams } from "react-router";
 import { Avatar, imageUrl } from "../../components/Avatar";
-import { ConfirmDialog, useConfirmAction, useDiscardConfirmation } from "../../components/ConfirmDialog";
-import { SelectMenu } from "../../components/ui/SelectMenu";
+import { ConfirmDialog, discardConfirmation, useConfirmAction, useDiscardConfirmation } from "../../components/ConfirmDialog";
 import { StickyHeader } from "../../components/ui/StickyHeader";
+import { FeedTimestamp } from "../feed/FeedTimestamp";
 import { UserHoverCard } from "../../components/ui/UserHoverCard";
 import { ErrorNotice, Loading } from "../../components/Feedback";
 import { LoadMore, QueryError } from "../../components/SocialFeedback";
 import { ApiError, errorMessage } from "../../lib/api";
+import { closestOverlay, overlayPortalHost } from "../../lib/overlay";
 import { useBackTarget } from "../../lib/useBackTarget";
-import { formatTime, routeId, validId } from "../../lib/cursor";
+import { nextCursor, routeId, validId, type CursorPage } from "../../lib/cursor";
 import { AttachmentUpload, useAttachmentUpload } from "../media/AttachmentUpload";
 import { countWords, socialWordLimit } from "./textLimits";
 import { uploadMedia } from "../media/api";
@@ -30,6 +36,8 @@ import {
   addComment,
   commentKey,
   commentContextKey,
+  commentThreadKey,
+  fetchComments,
   useCommentContext,
   deleteComment,
   editComment,
@@ -39,6 +47,9 @@ import {
 
 type DiscussionTarget = CreateCommentRequest["target_type"];
 const TargetContext = createContext<DiscussionTarget>("POST");
+type ReplyTarget = { id: number; name: string; onSent: () => void };
+export const CommentDraftContext = createContext<((id: string, dirty: boolean) => void) | null>(null);
+const ModalReply = createContext<((target: ReplyTarget) => void) | null>(null);
 
 function CommentEditor({
   postId,
@@ -47,6 +58,9 @@ function CommentEditor({
   onDone,
   onCancel,
   compact = false,
+  docked = false,
+  recipient,
+  onDraftChange,
 }: {
   postId: number;
   parentId?: number;
@@ -54,8 +68,12 @@ function CommentEditor({
   onDone?: () => void;
   onCancel?: () => void;
   compact?: boolean;
+  docked?: boolean;
+  recipient?: string;
+  onDraftChange?: (draft: { dirty: boolean; pending: boolean }) => void;
 }) {
   const targetType = useContext(TargetContext);
+  const reportDraft = useContext(CommentDraftContext);
   const [content, setContent] = useState(initial?.content || "");
   const [media, setMedia] = useState(initial?.media_url || "");
   const [validation, setValidation] = useState("");
@@ -66,7 +84,7 @@ function CommentEditor({
     async (file, options) => {
       const uploaded = await uploadMedia(file, "COMMENT", options);
       if (uploaded.type !== "IMAGE")
-        throw new ApiError("Tệp tải lên không được máy chủ nhận dạng là ảnh.");
+        throw new ApiError("Không nhận diện được ảnh. Hãy chọn tệp ảnh khác.");
       return uploaded.url || "";
     },
     setMedia,
@@ -78,7 +96,7 @@ function CommentEditor({
       validId(initial?.comment_id)
         ? editComment(initial.comment_id, {
             ...(content !== initial.content ? { content } : {}),
-            media_url: media,
+            ...(media !== (initial.media_url || "") ? { media_url: media } : {}),
           })
         : addComment({
             target_type: targetType,
@@ -87,34 +105,59 @@ function CommentEditor({
             content,
             ...(media ? { media_url: media } : {}),
           }),
-    onSuccess: async () => {
-      setContent("");
-      setMedia("");
+    onSuccess: async (updated) => {
+      reportDraft?.(id, false);
+      if (validId(initial?.comment_id)) {
+        function updateThread(items: CommentResponseDto[]): CommentResponseDto[] {
+          return items.map(item => item.comment_id === initial?.comment_id
+            ? { ...item, content: updated?.content ?? content, media_url: updated?.media_url ?? media }
+            : item.replies?.length ? { ...item, replies: updateThread(item.replies) } : item);
+        }
+        client.setQueriesData<InfiniteData<CursorPage<CommentResponseDto>>>(
+          { queryKey: commentKey(postId, targetType) },
+          cached => cached && ({ ...cached, pages: cached.pages.map(page => ({ ...page, items: updateThread(page.items ?? []) })) }),
+        );
+        client.setQueriesData<CommentResponseDto[]>({ queryKey: commentThreadKey(postId, targetType) }, cached => cached && updateThread(cached));
+        client.setQueriesData<CommentResponseDto[]>({ queryKey: commentContextKey }, cached => cached && updateThread(cached));
+        onDone?.();
+      } else {
+        setContent("");
+        setMedia("");
+      }
       await Promise.all([
         client.invalidateQueries({ queryKey: commentKey(postId, targetType) }),
         client.invalidateQueries({ queryKey: commentContextKey }),
         refreshPosts(client),
       ]);
-      onDone?.();
+      await client.invalidateQueries({ queryKey: commentThreadKey(postId, targetType) });
+      if (!initial) onDone?.();
     },
   });
   const pending = upload.pending || mutation.isPending;
   const removeImage = useConfirmAction();
-  const discard = useDiscardConfirmation(content !== (initial?.content || "") || media !== (initial?.media_url || "") ||
-    !!upload.remaining.length, () => onCancel?.());
+  const dirty = content !== (initial?.content || "") || media !== (initial?.media_url || "") ||
+    upload.pending || !!upload.remaining.length;
+  useLayoutEffect(() => {
+    reportDraft?.(id, dirty);
+    return () => reportDraft?.(id, false);
+  }, [reportDraft, id, dirty]);
+  useLayoutEffect(() => {
+    onDraftChange?.({ dirty, pending });
+  }, [onDraftChange, dirty, pending]);
+  const discard = useDiscardConfirmation(dirty, () => onCancel?.());
 
   function submit(event: FormEvent) {
     event.preventDefault();
     if (pending || overLimit || upload.remaining.length) return;
     setValidation("");
     if (!content.trim() && !media) {
-      setValidation("Bình luận cần có nội dung hoặc ảnh đính kèm.");
+      setValidation("Nhập bình luận hoặc đính kèm ảnh.");
       return;
     }
     mutation.mutate();
   }
 
-  const counter = (
+  const counter = (docked ? words >= socialWordLimit * 0.9 : !!content.trim()) && (
     <p className="x-post-meta" id={`${id}-words`}>
       {words}/{socialWordLimit} từ{overLimit && " · Bình luận vượt quá 500 từ."}
     </p>
@@ -122,7 +165,7 @@ function CommentEditor({
 
   return (
     <form
-      className={compact ? "x-comment-editor x-comment-editor-compact" : "x-comment-editor"}
+      className={docked ? "x-comment-editor x-comment-editor-docked" : compact || (!initial && !parentId) ? "x-comment-editor x-comment-editor-compact" : "x-comment-editor"}
       onSubmit={submit}
       aria-label={
         initial
@@ -139,13 +182,21 @@ function CommentEditor({
             ? "Nội dung phản hồi"
             : "Nội dung bình luận"}
       </label>
+      {docked && recipient && (
+        <div className="x-comment-compose-recipient">
+          <span>Trả lời <strong>@{recipient}</strong></span>
+          <button type="button" className="x-icon-btn" aria-label="Hủy trả lời" title="Hủy trả lời"
+            disabled={pending} onClick={onCancel}><X size={16} /></button>
+        </div>
+      )}
       <textarea
         id={id}
-        aria-describedby={`${id}-words`}
+        aria-describedby={counter ? `${id}-words` : undefined}
         aria-invalid={overLimit || undefined}
-        rows={compact ? 1 : 2}
+        rows={compact || (!initial && !parentId) ? 1 : 2}
+        autoFocus={!docked && (!!initial || !!parentId)}
         placeholder={
-          parentId ? "Viết phản hồi của bạn…" : compact ? "Viết bình luận…" : "Đăng câu trả lời của bạn…"
+          docked ? "Viết bình luận..." : parentId ? "Viết phản hồi của bạn…" : compact ? "Viết bình luận…" : "Đăng câu trả lời của bạn…"
         }
         value={content}
         disabled={pending}
@@ -196,8 +247,8 @@ function CommentEditor({
           <ImagePlus size={18} />
         </button>
         <div className="inline-actions">
-          {compact && counter}
-          {onCancel && (
+          {compact && !docked && counter}
+          {onCancel && !docked && (
             <button
               className="button button-secondary"
               type="button"
@@ -209,20 +260,23 @@ function CommentEditor({
           )}
           <button
             type="submit"
-            className="button button-primary"
-            disabled={pending || overLimit || !!upload.remaining.length}
+            className={docked ? "x-icon-btn x-comment-send" : "button button-primary"}
+            aria-label={docked ? pending ? "Đang gửi bình luận" : "Gửi bình luận" : undefined}
+            title={docked ? "Gửi bình luận" : undefined}
+            disabled={pending || (!content.trim() && !media) || overLimit || !!upload.remaining.length || (!!initial && content === (initial.content || "") && media === (initial.media_url || ""))}
           >
             <Send size={15} />
-            {pending
+            {!docked && (pending
               ? "Đang xử lý…"
               : initial
                 ? "Lưu bình luận"
                 : parentId
                   ? "Phản hồi"
-                  : compact ? "Gửi" : "Trả lời"}
+                  : compact ? "Gửi" : "Trả lời")}
           </button>
         </div>
       </div>
+      {docked && counter}
       <AttachmentUpload label="Tiến độ tải ảnh bình luận" upload={upload} />
       {(validation || mutation.isError) && (
         <ErrorNotice
@@ -237,20 +291,155 @@ function CommentEditor({
 
 const FocusComment = createContext<number | undefined>(undefined);
 
-function containsComment(comment: CommentResponseDto, focus?: number): boolean {
-  return focus !== undefined && (comment.comment_id === focus ||
-    !!comment.replies?.some(reply => containsComment(reply, focus)));
+function authorLabel(comment: CommentResponseDto) {
+  return comment.author?.full_name || (comment.author?.role === "SYSTEM" ? "Hệ thống" : "Thành viên");
 }
 
-function CommentThread({
+function hasUnloadedReplies(comment: CommentResponseDto) {
+  return comment.has_more_replies ??
+    (comment.reply_count === undefined || comment.reply_count > (comment.replies?.length ?? 0));
+}
+
+function previewThread(root: CommentResponseDto) {
+  const queue = [root];
+  const seen = new Set([root.comment_id]);
+  let complete = true;
+  for (const parent of queue) {
+    complete &&= !hasUnloadedReplies(parent);
+    for (const child of parent.replies ?? []) {
+      if (validId(child.comment_id) && seen.has(child.comment_id)) continue;
+      if (validId(child.comment_id)) seen.add(child.comment_id);
+      queue.push({ ...child, parent_comment_id: child.parent_comment_id ?? parent.comment_id });
+    }
+  }
+  return { replies: queue.slice(1), complete };
+}
+
+async function loadThread(root: CommentResponseDto, postId: number, targetType: DiscussionTarget, signal: AbortSignal) {
+  const queue = [root];
+  const seen = new Set([root.comment_id]);
+  for (const parent of queue) {
+    const parentId = parent.comment_id;
+    let children = parent.replies ?? [];
+    if (validId(parentId) && hasUnloadedReplies(parent)) {
+      const fetched: CommentResponseDto[] = [];
+      let cursor: number | undefined;
+      const cursors = new Set<number>();
+      do {
+        const page = await fetchComments(postId, parentId, "oldest", targetType, signal, cursor);
+        fetched.push(...(page.items ?? []));
+        cursor = nextCursor(page, cursor);
+        if (cursor === undefined || cursors.has(cursor)) break;
+        cursors.add(cursor);
+      } while (true);
+      children = fetched;
+    }
+    for (const child of children) {
+      if (validId(child.comment_id) && seen.has(child.comment_id)) continue;
+      if (validId(child.comment_id)) seen.add(child.comment_id);
+      queue.push({ ...child, parent_comment_id: child.parent_comment_id ?? parentId });
+    }
+  }
+  return queue.slice(1);
+}
+
+function CommentThread({ comment, postId }: { comment: CommentResponseDto; postId: number }) {
+  const targetType = useContext(TargetContext);
+  const focus = useContext(FocusComment);
+  const preview = previewThread(comment);
+  const [expanded, setExpanded] = useState(() => preview.replies.some(reply => reply.comment_id === focus && focus !== undefined));
+  const [opened, setOpened] = useState(expanded);
+  const region = useId();
+  const thread = useQuery({
+    queryKey: [...commentThreadKey(postId, targetType), comment.comment_id],
+    enabled: expanded && !preview.complete && validId(comment.comment_id),
+    queryFn: ({ signal }) => loadThread(comment, postId, targetType, signal),
+  });
+  const allReplies = preview.complete ? preview.replies : thread.data ?? preview.replies;
+  const complete = preview.complete || !!thread.data;
+  const rows = [...allReplies];
+  const byId = new Map(rows.filter(reply => validId(reply.comment_id)).map(reply => [reply.comment_id, reply]));
+  // Keep the linked comment and its ancestors available in the context view.
+  if (focus !== undefined && focus !== comment.comment_id && !byId.has(focus)) {
+    for (const reply of preview.replies) {
+      if (!validId(reply.comment_id) || byId.has(reply.comment_id)) continue;
+      byId.set(reply.comment_id, reply);
+      rows.push(reply);
+    }
+  }
+  rows.sort((a, b) => (Date.parse(a.created_at ?? "") || 0) - (Date.parse(b.created_at ?? "") || 0) ||
+    (a.comment_id ?? 0) - (b.comment_id ?? 0));
+  const count = rows.filter(reply => !reply.deleted).length;
+  const canExpand = rows.length > 0 || !complete;
+  const toggle = validId(comment.comment_id) && (expanded || canExpand) && (
+    <button type="button" className="x-reply-toggle" aria-expanded={expanded} aria-controls={region}
+      onClick={() => { setOpened(true); setExpanded(value => !value); }}>
+      {expanded ? "Ẩn phản hồi" : complete && count > 0 ? `Xem ${count} phản hồi` : "Xem phản hồi"}
+    </button>
+  );
+  const openReplies = () => { setOpened(true); setExpanded(true); };
+  return (
+    <div className="x-comment-thread">
+      <CommentRow comment={comment} postId={postId} replyToggle={toggle} onReplyAdded={openReplies} />
+      <div id={region} className="x-reply-list" hidden={!expanded}>
+        {opened && <>
+          {rows.map((reply, index) => {
+            const parent = reply.parent_comment_id === comment.comment_id ? undefined : byId.get(reply.parent_comment_id);
+            return <CommentRow key={reply.comment_id ?? `reply-${index}`} comment={reply} postId={postId}
+              isReply parent={parent} lastReply={index === rows.length - 1} onReplyAdded={openReplies} />;
+          })}
+          {expanded && !preview.complete && (thread.isPending ? <Loading label="Đang tải phản hồi…" /> :
+            thread.isError ? <QueryError error={thread.error} retry={() => void thread.refetch()} /> : null)}
+        </>}
+      </div>
+    </div>
+  );
+}
+
+function CommentMenu({ children }: { children: ReactNode }) {
+  const trigger = useRef<HTMLButtonElement>(null);
+  const [placement, setPlacement] = useState<{ container?: HTMLElement; boundary?: HTMLElement }>();
+  return (
+    <DropdownMenu.Root modal={false} onOpenChange={open => {
+      if (!open) return;
+      const container = overlayPortalHost(trigger.current);
+      const boundary = trigger.current?.closest<HTMLElement>(".x-post-overlay-scroll") ?? closestOverlay(trigger.current) ?? undefined;
+      setPlacement({ container, boundary });
+    }}>
+      <DropdownMenu.Trigger asChild>
+        <button ref={trigger} type="button" className="x-icon-btn x-comment-menu-trigger" aria-label="Tùy chọn bình luận">
+          <MoreHorizontal size={18} aria-hidden="true" />
+        </button>
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Portal container={placement?.container}>
+        <DropdownMenu.Content className="home-feed-menu x-comment-menu" side="right" align="start"
+          collisionBoundary={placement?.boundary} sideOffset={4} collisionPadding={4}
+          sticky="always" hideWhenDetached>
+          {children}
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
+  );
+}
+
+function CommentRow({
   comment,
   postId,
-  depth = 0,
+  isReply = false,
+  parent,
+  lastReply,
+  replyToggle,
+  onReplyAdded,
 }: {
   comment: CommentResponseDto;
   postId: number;
-  depth?: number;
+  isReply?: boolean;
+  parent?: CommentResponseDto;
+  lastReply?: boolean;
+  replyToggle?: ReactNode;
+  onReplyAdded: () => void;
 }) {
+  const replyInModal = useContext(ModalReply);
   const targetType = useContext(TargetContext);
   const me = useProfile();
   const client = useQueryClient();
@@ -259,24 +448,11 @@ function CommentThread({
   const focus = useContext(FocusComment);
   const focused = focus !== undefined && focus === comment.comment_id;
   const itemRef = useRef<HTMLDivElement>(null);
-  const preview = comment.replies ?? [];
-  const [showReplies, setShowReplies] = useState(
-    () => preview.some(reply => containsComment(reply, focus)),
-  );
-  const [loadReplies, setLoadReplies] = useState(false);
-  const hasMoreReplies = comment.has_more_replies ??
-    (comment.reply_count === undefined || comment.reply_count > preview.length);
+  const returnFocus = useCallback(() => itemRef.current?.querySelector<HTMLElement>(".x-comment-menu-trigger"), []);
   useEffect(() => {
     if (focused) itemRef.current?.focus();
   }, [focused]);
   const [confirm, setConfirm] = useState(false);
-  const replies = useComments(
-    postId,
-    comment.comment_id,
-    "oldest",
-    showReplies && loadReplies && validId(comment.comment_id),
-    targetType,
-  );
   const owner =
     validId(comment.author?.user_id) &&
     comment.author.user_id === me.data?.user_id;
@@ -289,32 +465,20 @@ function CommentThread({
         client.invalidateQueries({ queryKey: commentContextKey }),
         refreshPosts(client),
       ]);
+      await client.invalidateQueries({ queryKey: commentThreadKey(postId, targetType) });
     },
   });
 
   const authorId = comment.author?.role === "SYSTEM" ? undefined : comment.author?.user_id;
-  const authorName = comment.author?.full_name || (comment.author?.role === "SYSTEM" ? "Hệ thống" : "Thành viên");
-  const visibleReplies = new Map<number | string, CommentResponseDto>();
-  const fetched = replies.data?.pages.flatMap(page => page.items ?? []);
-  const usePreview = !fetched || (replies.hasNextPage && !!focus);
-  [...(usePreview ? preview : []), ...(fetched ?? [])].forEach((reply, index) => {
-    if (reply.comment_id !== comment.comment_id) {
-      const key = reply.comment_id ?? `row-${index}`;
-      const previous = visibleReplies.get(key);
-      visibleReplies.set(key, previous?.replies?.length && !reply.replies?.length
-        ? { ...reply, replies: previous.replies }
-        : reply);
-    }
-  });
+  const authorName = authorLabel(comment);
   return (
-    <div ref={itemRef} tabIndex={focused ? -1 : undefined} aria-current={focused ? "location" : undefined} className={`x-comment-item ${depth > 0 ? "x-comment-reply" : ""}`}>
+    <div ref={itemRef} tabIndex={focused ? -1 : undefined} aria-current={focused ? "location" : undefined} data-last-reply={lastReply || undefined} className={`x-comment-item ${isReply ? "x-comment-reply" : ""}`}>
       <div className="x-comment-avatar-col">
         <Avatar
           name={authorName}
           url={comment.author?.avatar_url}
           frame={comment.author?.frame_url}
         />
-        {showReplies && <span className="x-thread-line" aria-hidden="true" />}
       </div>
       <div className="x-comment-body">
         <div className="x-comment-meta">
@@ -328,59 +492,10 @@ function CommentThread({
             <Link to={`/comments/${comment.comment_id}`}
               state={{ backTo: targetType === "POST" ? `/posts/${postId}` : undefined }}
               aria-label="Mở bình luận">
-              <time dateTime={comment.created_at}>{formatTime(comment.created_at)}</time>
+              <FeedTimestamp value={comment.created_at} />
             </Link>
-          ) : <time dateTime={comment.created_at}>{formatTime(comment.created_at)}</time>}
+          ) : <FeedTimestamp value={comment.created_at} />}
         </div>
-
-        <p className="x-comment-text">
-          {comment.deleted ? "Bình luận đã được xóa." : comment.content}
-        </p>
-
-        {!comment.deleted && imageUrl(comment.media_url) && (
-          <a
-            href={imageUrl(comment.media_url)}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <img
-              className="x-comment-image"
-              src={imageUrl(comment.media_url)}
-              alt="Ảnh đính kèm bình luận"
-              loading="lazy"
-            />
-          </a>
-        )}
-
-        {!comment.deleted && validId(comment.comment_id) && (
-          <div className="x-comment-tools">
-            <button type="button" onClick={() => setReplying(!replying)}>
-              Trả lời
-            </button>
-            {!owner && (
-              <ReportButton
-                targetType="COMMENT"
-                targetId={comment.comment_id!}
-              />
-            )}
-            {owner && (
-              <>
-                <button type="button" onClick={() => setEditing(!editing)}>
-                  Sửa bình luận
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    remove.reset();
-                    setConfirm(true);
-                  }}
-                >
-                  Xóa bình luận
-                </button>
-              </>
-            )}
-          </div>
-        )}
 
         {editing && (
           <CommentEditor
@@ -390,62 +505,82 @@ function CommentThread({
             onCancel={() => setEditing(false)}
           />
         )}
+        {!editing && <>
+          <p className="x-comment-text">
+            {!comment.deleted && parent && (
+              <>
+                {validId(parent.author?.user_id) && parent.author.role !== "SYSTEM"
+                  ? <Link className="x-comment-mention" to={`/users/${parent.author.user_id}`}>@{authorLabel(parent)}</Link>
+                  : <span className="x-comment-mention">@{authorLabel(parent)}</span>}
+                {comment.content && " "}
+              </>
+            )}
+            {comment.deleted ? "Bình luận đã được xóa." : comment.content}
+          </p>
+
+          {!comment.deleted && imageUrl(comment.media_url) && (
+            <a
+              href={imageUrl(comment.media_url)}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <img
+                className="x-comment-image"
+                src={imageUrl(comment.media_url)}
+                alt="Ảnh đính kèm bình luận"
+                loading="lazy"
+              />
+            </a>
+          )}
+
+        </>}
+        <div className="x-comment-tools">
+          {!editing && !comment.deleted && validId(comment.comment_id) && (
+            <button type="button" onClick={() => {
+              if (replyInModal) replyInModal({ id: comment.comment_id!, name: authorName, onSent: onReplyAdded });
+              else setReplying(value => !value);
+            }}>Trả lời</button>
+          )}
+          {!comment.deleted && !editing && validId(comment.comment_id) && (owner ? (
+            <CommentMenu>
+              <DropdownMenu.Item className="home-feed-menu-item" onSelect={() => { setReplying(false); setEditing(true); }}>
+                <Pencil size={16} aria-hidden="true" /> Sửa bình luận
+              </DropdownMenu.Item>
+              <DropdownMenu.Item className="home-feed-menu-item home-post-delete" onSelect={() => { remove.reset(); setConfirm(true); }}>
+                <Trash2 size={16} aria-hidden="true" /> Xóa bình luận
+              </DropdownMenu.Item>
+            </CommentMenu>
+          ) : (
+            <ReportButton targetType="COMMENT" targetId={comment.comment_id} renderTrigger={openReport => (
+              <CommentMenu>
+                <DropdownMenu.Item className="home-feed-menu-item" onSelect={openReport}>
+                  <Flag size={16} aria-hidden="true" /> Báo cáo
+                </DropdownMenu.Item>
+              </CommentMenu>
+            )} />
+          ))}
+          {replyToggle}
+        </div>
         {replying && (
           <CommentEditor
             postId={postId}
             parentId={comment.comment_id}
             onDone={() => {
               setReplying(false);
-              setLoadReplies(true);
-              setShowReplies(true);
+              onReplyAdded();
             }}
             onCancel={() => setReplying(false)}
           />
         )}
-        {validId(comment.comment_id) && (showReplies || preview.length > 0 || hasMoreReplies) && (
-          <button
-            type="button"
-            className="x-reply-toggle"
-            aria-expanded={showReplies}
-            onClick={() => {
-              if (!showReplies && !preview.length && hasMoreReplies) setLoadReplies(true);
-              setShowReplies(!showReplies);
-            }}
-          >
-            {showReplies
-              ? "Ẩn phản hồi"
-              : `Xem phản hồi${comment.reply_count !== undefined ? ` (${comment.reply_count})` : ""}`}
-          </button>
-        )}
 
-        {showReplies && (
-          <div className="x-reply-list">
-            {[...visibleReplies.values()].map((reply, index) => (
-              <CommentThread key={reply.comment_id ?? index} comment={reply} postId={postId} depth={depth + 1} />
-            ))}
-            {loadReplies && replies.isPending && <Loading label="Đang tải phản hồi…" />}
-            {loadReplies && replies.isError && (
-              <QueryError error={replies.error} retry={() => void (
-                replies.isFetchNextPageError ? replies.fetchNextPage() : replies.refetch()
-              )} />
-            )}
-            <LoadMore
-              hasNext={loadReplies ? !!replies.hasNextPage : hasMoreReplies}
-              pending={replies.isFetching}
-              load={() => {
-                if (loadReplies) void replies.fetchNextPage();
-                else setLoadReplies(true);
-              }}
-            />
-          </div>
-        )}
       </div>
 
       {confirm && (
         <ConfirmDialog
           title="Xóa bình luận?"
-          description="Bình luận sẽ bị xóa. Các phản hồi được hiển thị theo kết quả từ máy chủ."
-          confirmLabel="Xóa bình luận"
+          description="Nội dung và ảnh của bình luận sẽ bị ẩn. Các phản hồi có thể vẫn hiển thị."
+          confirmLabel="Xóa"
+          returnFocus={returnFocus}
           pending={remove.isPending}
           error={remove.isError ? errorMessage(remove.error) : undefined}
           onClose={() => setConfirm(false)}
@@ -461,40 +596,60 @@ export function CommentSection({
   targetType = "POST",
   collapsible = false,
   embedded = false,
+  count,
+  composerHost,
 }: {
   postId: number;
   targetType?: DiscussionTarget;
   collapsible?: boolean;
   embedded?: boolean;
+  count?: number;
+  composerHost?: HTMLElement | null;
 }) {
   return (
     <TargetContext.Provider value={targetType}>
-      <DiscussionContent key={`${targetType}:${postId}`} postId={postId} collapsible={collapsible} embedded={embedded} />
+      <DiscussionContent key={`${targetType}:${postId}`} postId={postId} collapsible={collapsible} embedded={embedded} count={count} composerHost={composerHost} />
     </TargetContext.Provider>
   );
 }
 
-function DiscussionContent({ postId, collapsible, embedded }: { postId: number; collapsible: boolean; embedded: boolean }) {
+function DiscussionContent({ postId, collapsible, embedded, count, composerHost }: {
+  postId: number; collapsible: boolean; embedded: boolean; count?: number; composerHost?: HTMLElement | null;
+}) {
   const compact = collapsible || embedded;
   const targetType = useContext(TargetContext);
-  const [sort, setSort] = useState("newest");
+  const [reply, setReply] = useState<ReplyTarget>();
+  const [draft, setDraft] = useState({ dirty: false, pending: false });
+  const changeRecipient = useConfirmAction();
+
+  function selectReply(target?: ReplyTarget) {
+    if (draft.pending) return;
+    if (target?.id === reply?.id) {
+      if (target) setReply(target);
+      return;
+    }
+    if (!draft.dirty) {
+      setReply(target);
+      return;
+    }
+    changeRecipient.request({
+      ...discardConfirmation,
+      description: "Nội dung và ảnh chưa gửi trong bản nháp này sẽ bị bỏ.",
+      onConfirm: () => setReply(target),
+    });
+  }
+  const profile = useProfile();
+  useEffect(() => {
+    if (reply) composerHost?.querySelector("textarea")?.focus();
+  }, [reply, composerHost]);
   const [expanded, setExpanded] = useState(!collapsible);
   const [opened, setOpened] = useState(!collapsible);
   const region = useId();
-  const query = useComments(postId, undefined, sort, expanded, targetType);
+  const query = useComments(postId, undefined, undefined, expanded, targetType);
 
-  const sortControl = (
-    <SelectMenu
-      variant={compact ? "compact" : "pill"}
-      ariaLabel="Sắp xếp bình luận"
-      value={sort}
-      onChange={setSort}
-      options={[{ value: "newest", label: "Mới nhất" }, { value: "oldest", label: "Cũ nhất" }]}
-    />
-  );
   const comments = opened && (
     <>
-      <CommentEditor postId={postId} compact={compact} />
+      {composerHost === undefined && <CommentEditor postId={postId} compact={compact} />}
       {query.isPending ? <Loading label="Đang tải bình luận…" /> : (
         <>
           {!query.isError && !query.data?.pages.some((page) => page.items?.length) && (
@@ -514,11 +669,10 @@ function DiscussionContent({ postId, collapsible, embedded }: { postId: number; 
   return (
     <section className="x-comments-section" aria-label={collapsible ? undefined : "Bình luận"}
       aria-labelledby={collapsible ? `${region}-heading` : undefined}>
-      <div className="x-comments-bar">
-        {!embedded && <h2 id={collapsible ? `${region}-heading` : undefined}>Thảo luận</h2>}
+      {(!embedded || collapsible) && <div className="x-comments-bar">
+        {!embedded && <h2 id={collapsible ? `${region}-heading` : undefined}>Thảo luận{count != null && <span className="x-discussion-count"> {count}</span>}</h2>}
         {collapsible ? (
           <div className="x-comments-header-actions">
-            {expanded && sortControl}
             <button type="button" className="x-icon-btn x-discussion-collapse"
               aria-expanded={expanded} aria-controls={region}
               aria-label={expanded ? "Thu gọn thảo luận" : "Mở thảo luận"}
@@ -529,9 +683,21 @@ function DiscussionContent({ postId, collapsible, embedded }: { postId: number; 
               <ChevronDown size={17} aria-hidden="true" />
             </button>
           </div>
-        ) : sortControl}
-      </div>
-      {collapsible ? <div id={region} hidden={!expanded}>{comments}</div> : comments}
+        ) : null}
+      </div>}
+      <ModalReply.Provider value={composerHost ? selectReply : null}>
+        {collapsible ? <div id={region} hidden={!expanded}>{comments}</div> : comments}
+      </ModalReply.Provider>
+      {composerHost && createPortal(
+        <div className="x-comment-composer">
+          <Avatar name={profile.data?.full_name} url={profile.data?.avatar_url} frame={profile.data?.frame_url} />
+          <CommentEditor key={reply?.id ?? "root"} postId={postId} compact docked parentId={reply?.id} recipient={reply?.name}
+            onDraftChange={setDraft} onCancel={reply ? () => selectReply() : undefined}
+            onDone={() => { reply?.onSent(); setReply(undefined); }} />
+        </div>,
+        composerHost,
+      )}
+      {changeRecipient.dialog}
     </section>
   );
 }

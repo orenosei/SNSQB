@@ -87,10 +87,10 @@ export function SubmissionQuestionEditor({ value, disabled, confidenceRequired, 
             event.target.value = "";
           }} />
         <details className="submission-image-links" open={issue?.field === "images" && issue.option === undefined ? true : undefined}>
-          <summary><Link2 size={15} aria-hidden="true" /> URL ảnh</summary>
-          <label className="sr-only" htmlFor={`${id}-images`}>URL ảnh minh họa</label>
+          <summary><Link2 size={15} aria-hidden="true" /> Liên kết ảnh</summary>
+          <label className="sr-only" htmlFor={`${id}-images`}>Liên kết ảnh minh họa</label>
           <textarea id={`${id}-images`} data-editor-field="images" rows={2} value={value.images}
-            placeholder="Mỗi dòng một URL ảnh có sẵn"
+            placeholder="Mỗi dòng một liên kết ảnh"
             aria-invalid={issue?.field === "images" && issue.option === undefined || undefined}
             onChange={event => {
               const images = event.target.value;
@@ -172,7 +172,7 @@ export function SubmissionQuestionEditor({ value, disabled, confidenceRequired, 
                 </div>
                 <div id={mediaId} className="submission-option-image" hidden={!imageOpen}>
                   <Input type="url" placeholder="https://…" value={option.media_url || ""}
-                    aria-label={`URL ảnh phương án ${key}`} data-editor-field={`images-${index}`}
+                    aria-label={`Liên kết ảnh phương án ${key}`} data-editor-field={`images-${index}`}
                     aria-invalid={badImage || undefined}
                     onChange={event => updateOption(index, { media_url: event.target.value })} />
                 </div>
@@ -215,7 +215,7 @@ export function SubmissionQuestionEditor({ value, disabled, confidenceRequired, 
         <div className="field">
           <span>Nguồn câu hỏi</span>
           <SelectMenu ariaLabel="Nguồn câu hỏi" variant="compact" disabled={pending} value={value.source}
-            options={[{ value: "HOMO_SAPIENS", label: "Tự biên soạn" }, { value: "LLM", label: "Do AI/LLM tạo" }]}
+            options={[{ value: "HOMO_SAPIENS", label: "Tự biên soạn" }, { value: "LLM", label: "Do AI tạo" }]}
             onChange={source => onChange(draft => ({ ...draft, source: source as QuestionDraft["source"] }))} />
         </div>
         <div className="field">
@@ -240,5 +240,5 @@ function ImagePreview({ url, label }: { url: string; label: string }) {
   const src = imageUrl(url);
   return src
     ? <a href={src} target="_blank" rel="noopener noreferrer" aria-label={`Xem ${label.toLowerCase()}`}><img src={src} alt={label} loading="lazy" /></a>
-    : <span className="submission-editor-error">URL ảnh không hợp lệ</span>;
+    : <span className="submission-editor-error">Liên kết ảnh không hợp lệ</span>;
 }

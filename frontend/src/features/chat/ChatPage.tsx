@@ -535,7 +535,7 @@ export function ChatPage() {
     setSendErrors((current) => ({
       ...current,
       [activeId]:
-        "Đã gửi qua kết nối. Đang kiểm tra tin nhắn trên máy chủ; bản soạn được giữ lại.",
+        "Đang xác nhận tin nhắn đã gửi. Bản soạn vẫn được giữ.",
     }));
     atBottom.current = true;
     clearTimeout(typingIdle.current);

@@ -336,7 +336,7 @@ export function SubmissionDetailPage() {
                   <h2>Câu {index + 1}</h2>
                   <span className="muted text-sm">
                     {question.source === "LLM"
-                      ? "Do AI/LLM tạo"
+                      ? "Do AI tạo"
                       : question.source === "HOMO_SAPIENS"
                         ? "Tự biên soạn"
                         : "Chưa có nguồn"}

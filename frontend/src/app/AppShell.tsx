@@ -1,3 +1,4 @@
+import { routeId } from "../lib/cursor";
 import * as AccountMenu from "@radix-ui/react-dropdown-menu";
 import { Suspense, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { onlineManager, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -24,9 +25,10 @@ import {
   Users,
   Video,
 } from "lucide-react";
-import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router";
+import { Link, NavLink, Outlet, useLocation, useMatches, useNavigate } from "react-router";
 import { Avatar } from "../components/Avatar";
 import { Loading } from "../components/Feedback";
+import { PostOverlay } from "../features/posts/PostOverlay";
 import { Modal } from "../components/Modal";
 import { RightRail } from "../components/ui/RightRail";
 import { ChatConnectionProvider } from "../features/chat/ChatConnection";
@@ -38,7 +40,7 @@ import { logout } from "../features/auth/api";
 import { setSession } from "../features/auth/session";
 import { useTheme } from "../lib/theme";
 import { useGlobalShortcuts } from "../lib/useShortcuts";
-import { useSurfaceEntrance } from "./useSurfaceEntrance";
+import { StudentFeedRail } from "../features/feed/StudentFeedRail";
 import { isLearningRoute } from "./learningRoutes";
 
 const drawerCommunity = [
@@ -77,18 +79,11 @@ const drawerAccount = [
   { label: "Cài đặt thông báo", icon: Settings, to: "/settings/notifications" },
 ];
 
-function routeLayout(pathname: string) {
-  if (pathname === "/chat") return "messaging";
-  if (isLearningRoute(pathname) || /^\/(lecturer|settings|rewards|badges|cosmetics)(\/|$)/.test(pathname)) return "workspace";
-  return "social";
-}
-
 export function AppShell() {
   useGlobalShortcuts();
   const online = useSyncExternalStore(onlineManager.subscribe, () => onlineManager.isOnline());
   const [menuOpen, setMenuOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
-  const moreRef = useRef<HTMLDivElement>(null);
   const profile = useProfile();
   const { isDark, toggleTheme } = useTheme();
   const themeLabel = isDark ? "Chuyển sang chế độ sáng" : "Chuyển sang chế độ tối";
@@ -118,9 +113,9 @@ export function AppShell() {
   }, [client, pushUserId]);
 
   const path = location.pathname;
+  const overlayParams = new URLSearchParams(location.search);
+  const overlayPost = routeId(overlayParams.get("viewPost") ?? undefined);
   const exploring = path.replace(/\/$/, "") === "/search";
-  const surfaceRef = useRef<HTMLElement>(null);
-  useSurfaceEntrance(surfaceRef, path);
   const isLecturer = profile.data?.role === "LECTURER";
   const isStudent = profile.data?.role === "STUDENT";
   const learningHome = isStudent ? "/practice-catalog" : "/question-bank";
@@ -128,7 +123,7 @@ export function AppShell() {
   const unreadCount = isAccessDenied(notifications.error) ? 0 : notifications.data?.unread_count ?? 0;
   const teaching = path.startsWith("/lecturer/");
   const learningRoute = isLearningRoute(path);
-  const layout = routeLayout(path.replace(/\/$/, "") || "/");
+  const layout = (useMatches().at(-1)?.handle as { layout?: "workspace" | "messaging" } | undefined)?.layout ?? "social";
   const confirmedSearch = useRef("");
   useEffect(() => {
     if (exploring) confirmedSearch.current = new URLSearchParams(location.search).get("query") ?? "";
@@ -144,33 +139,17 @@ export function AppShell() {
     const route = path + location.search;
     if (lastPath.current === route) return;
     const samePage = lastPath.current.split("?", 1)[0] === path;
+    const previousSearch = lastPath.current.split("?")[1];
     lastPath.current = route;
     setMenuOpen(false);
     setMoreOpen(false);
+    if (samePage && (overlayPost || new URLSearchParams(previousSearch).has("viewPost"))) return;
     if (samePage && (teaching || exploring) && location.state?.preserveMainFocus) return;
     const frame = requestAnimationFrame(() =>
       document.getElementById("main-content")?.focus({ preventScroll: true }),
     );
     return () => cancelAnimationFrame(frame);
-  }, [path, location.search, location.state, teaching, exploring]);
-
-  useEffect(() => {
-    if (!moreOpen) return;
-    const onPointerDown = (event: MouseEvent) => {
-      if (!moreRef.current?.contains(event.target as Node)) {
-        setMoreOpen(false);
-      }
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setMoreOpen(false);
-    };
-    document.addEventListener("mousedown", onPointerDown);
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("mousedown", onPointerDown);
-      document.removeEventListener("keydown", onKeyDown);
-    };
-  }, [moreOpen]);
+  }, [path, location.search, location.state, teaching, exploring, overlayPost]);
 
   const signOut = useMutation({
     mutationFn: async () => {
@@ -189,7 +168,7 @@ export function AppShell() {
       setSession(
         null,
         error
-          ? "Đã thoát trên trình duyệt này. Chưa thể xác nhận thu hồi phiên trên máy chủ."
+          ? "Đã đăng xuất trên trình duyệt này. Chưa thể xác nhận phiên đã kết thúc."
           : "Bạn đã đăng xuất an toàn.",
       );
       client.clear();
@@ -305,58 +284,33 @@ export function AppShell() {
               )) : primaryNav.map(renderNavItem)}
 
               {!isLecturer && (
-              <div className="x-more-wrap" ref={moreRef}>
-                <button
-                  type="button"
-                  className="x-nav-item"
-                  aria-expanded={moreOpen}
-                  aria-haspopup="menu"
-                  aria-label="Thêm tùy chọn"
-                  onClick={() => setMoreOpen((prev) => !prev)}
-                >
-                  <span className="x-nav-icon-wrap">
-                    <MoreHorizontal size={25} />
-                  </span>
-                  <span className="x-nav-label">Thêm</span>
-                </button>
-
-                {moreOpen && (
-                  <div className="x-popover-menu" role="menu" aria-label="Tùy chọn mở rộng">
-                    <Link
-                      to="/settings/notifications"
-                      role="menuitem"
-                      className="x-popover-item"
-                      onClick={() => setMoreOpen(false)}
-                    >
-                      <Settings size={18} />
-                      <span>Cài đặt &amp; Quyền riêng tư</span>
-                    </Link>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      className="x-popover-item"
-                      onClick={() => {
-                        toggleTheme();
-                        setMoreOpen(false);
-                      }}
-                    >
-                      {isDark ? <Sun size={18} aria-hidden="true" /> : <Moon size={18} aria-hidden="true" />}
-                      <span>{themeLabel}</span>
-                    </button>
-                    <div className="x-popover-divider" />
-                    <button
-                      type="button"
-                      role="menuitem"
-                      className="x-popover-item x-popover-item-danger"
-                      disabled={signOut.isPending}
-                      onClick={() => signOut.mutate()}
-                    >
-                      <LogOut size={18} />
-                      <span>{signOut.isPending ? "Đang đăng xuất…" : "Đăng xuất"}</span>
-                    </button>
-                  </div>
-                )}
-              </div>
+                <AccountMenu.Root modal={false} open={moreOpen} onOpenChange={setMoreOpen}>
+                  <AccountMenu.Trigger type="button" className="x-nav-item" aria-label="Thêm tùy chọn">
+                    <span className="x-nav-icon-wrap"><MoreHorizontal size={25} /></span>
+                    <span className="x-nav-label">Thêm</span>
+                  </AccountMenu.Trigger>
+                  <AccountMenu.Portal>
+                    <AccountMenu.Content className="x-popover-menu" aria-label="Tùy chọn mở rộng"
+                      side="top" align="start" sideOffset={8} collisionPadding={8} hideWhenDetached>
+                      <AccountMenu.Item className="x-popover-item" asChild>
+                        <Link to="/settings/notifications">
+                          <Settings size={18} aria-hidden="true" />
+                          <span>Cài đặt &amp; Quyền riêng tư</span>
+                        </Link>
+                      </AccountMenu.Item>
+                      <AccountMenu.Item className="x-popover-item" onSelect={toggleTheme}>
+                        {isDark ? <Sun size={18} aria-hidden="true" /> : <Moon size={18} aria-hidden="true" />}
+                        <span>{themeLabel}</span>
+                      </AccountMenu.Item>
+                      <AccountMenu.Separator className="x-popover-divider" />
+                      <AccountMenu.Item className="x-popover-item x-popover-item-danger" disabled={signOut.isPending}
+                        onSelect={() => signOut.mutate()}>
+                        <LogOut size={18} aria-hidden="true" />
+                        <span>{signOut.isPending ? "Đang đăng xuất…" : "Đăng xuất"}</span>
+                      </AccountMenu.Item>
+                    </AccountMenu.Content>
+                  </AccountMenu.Portal>
+                </AccountMenu.Root>
               )}
             </nav>
 
@@ -447,7 +401,7 @@ export function AppShell() {
             </button>
           </header>
 
-          <main ref={surfaceRef} className="x-main" id="main-content" tabIndex={-1}>
+          <main className="x-main" id="main-content" tabIndex={-1}>
             <Suspense fallback={<Loading label="Đang tải trang…" />}>
               {!online && <p className="notice" role="status">
                 Bạn đang ngoại tuyến. Kết nối lại trước khi gửi thay đổi.
@@ -457,9 +411,10 @@ export function AppShell() {
           </main>
         </div>
 
+        {overlayPost && <PostOverlay key={overlayPost} id={overlayPost} editing={overlayParams.get("editPost") === "1"} />}
+
         {/* Right Context Rail (Hidden on Wide Workspaces & < 1024px) */}
-        {layout === "social" && <RightRail lecturer={isLecturer} showStudyHighlights={studentHome || (exploring && isStudent)}
-          exploring={exploring} searchQuery={confirmedSearch.current} />}
+        {layout === "social" && <RightRail lecturer={isLecturer} studyHighlights={studentHome ? <StudentFeedRail /> : undefined} searchQuery={confirmedSearch.current} />}
 
         {/* Mobile Bottom Dock & FAB */}
         <nav className="x-mobile-dock" aria-label="Điều hướng nhanh">

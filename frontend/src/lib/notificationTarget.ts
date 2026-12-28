@@ -26,10 +26,13 @@ export function supportedDestination(value?: string): string | undefined {
 
 export function notificationDestination(item: NotificationDto, canReview = false) {
   if (item.metadata?.withdrawn) return;
+  const target = item.target;
+  const explicit = supportedDestination(target?.url);
+  if (explicit && /^\/posts\/[1-9]\d*(?:[?#]|$)/.test(explicit)) return explicit;
+  if (target?.type === "POST" && validId(target.target_id)) return `/posts/${target.target_id}`;
   if ((item.type === "NEW_COMMENT" || item.type === "COMMENT_REPLY") &&
       validId(item.metadata?.source))
     return `/comments/${item.metadata.source}`;
-  const target = item.target;
   if (!target) {
     if (item.type === "FRIEND_REQUEST") return "/friends";
     if (item.type === "FRIEND_ACCEPTED" && validId(item.actor?.user_id))
@@ -37,12 +40,9 @@ export function notificationDestination(item: NotificationDto, canReview = false
     if (item.type === "LEADERBOARD_HONOR") return "/rewards?tab=leaderboard";
     return;
   }
-  const explicit = supportedDestination(target.url);
   if (explicit) return explicit;
   if (!validId(target.target_id)) return;
   switch (target.type) {
-    case "POST":
-      return `/posts/${target.target_id}`;
     case "USER":
       return `/users/${target.target_id}`;
     case "SESSION":

@@ -6,7 +6,7 @@ export const profileKey = ["profile", "me"] as const;
 function readProfile(response: { data: ApiEnvelope<Profile> }) {
   const profile = unwrap(response);
   if (!profile || typeof profile !== "object" || Array.isArray(profile))
-    throw new ApiError("Không nhận được hồ sơ từ máy chủ.");
+    throw new ApiError("Chưa thể tải hồ sơ. Vui lòng thử lại.");
   return profile;
 }
 export const useProfile = () =>

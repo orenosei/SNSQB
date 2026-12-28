@@ -26,9 +26,10 @@ export function TabBar({
 }) {
   function handleTabKey(event: KeyboardEvent<HTMLDivElement>) {
     if (event.altKey || event.ctrlKey || event.metaKey) return;
-    if (!(event.target instanceof HTMLButtonElement) || event.target.getAttribute("role") !== "tab") return;
-    const buttons = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('button[role="tab"]'));
+    if (!(event.target instanceof HTMLButtonElement)) return;
+    const buttons = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('button[role="tab"], button[aria-pressed]'));
     const current = buttons.indexOf(event.target);
+    if (current < 0) return;
     let next: number;
     switch (event.key) {
       case "Home":
@@ -51,65 +52,82 @@ export function TabBar({
     buttons[next]?.click();
   }
 
-  return (
-    <div className={`x-tabs${variant === "segmented" ? " x-tabs-segmented" : ""}`} aria-label={ariaLabel} role="tablist" onKeyDown={handleTabKey}>
-      {tabs.map((tab) => {
-        const isActive = activeId === tab.id;
-        const className = `x-tab ${isActive ? "x-tab-active" : ""}`;
-        const content = (
-          <span className="x-tab-inner">
-            {tab.icon}
-            <span>{tab.label}</span>
-            {tab.badge !== undefined && tab.badge !== 0 && (
-              <span className="x-tab-badge">{tab.badge}</span>
-            )}
-            {variant === "primary" && <span className="x-tab-indicator" aria-hidden="true" />}
-          </span>
-        );
+  const hasLinks = tabs.some(tab => tab.to);
+  const hasPanels = tabs.some(tab => tab.panelId);
+  const className = `x-tabs${variant === "segmented" ? " x-tabs-segmented" : ""}`;
+  function renderItem(tab: TabItem) {
+    const isActive = activeId === tab.id;
+    const className = `x-tab ${isActive ? "x-tab-active" : ""}`;
+    const content = (
+      <span className="x-tab-inner">
+        {tab.icon}
+        <span>{tab.label}</span>
+        {tab.badge !== undefined && tab.badge !== 0 && (
+          <span className="x-tab-badge">{tab.badge}</span>
+        )}
+        {variant === "primary" && <span className="x-tab-indicator" aria-hidden="true" />}
+      </span>
+    );
 
-        if (tab.to) {
-          if (activeId !== undefined) {
-            return (
-              <Link
-                key={tab.id}
-                to={tab.to}
-                aria-current={isActive ? "page" : undefined}
-                className={className}
-              >
-                {content}
-              </Link>
-            );
-          }
-
-          return (
-            <NavLink
-              key={tab.id}
-              to={tab.to}
-              end={tab.end}
-              className={({ isActive }) =>
-                `x-tab ${isActive ? "x-tab-active" : ""}`
-              }
-            >
-              {content}
-            </NavLink>
-          );
-        }
-
+    if (tab.to) {
+      if (activeId !== undefined) {
         return (
-          <button
+          <Link
             key={tab.id}
-            type="button"
-            role="tab"
-            aria-selected={isActive}
-            aria-controls={tab.panelId}
-            tabIndex={isActive || activeId === undefined ? 0 : -1}
+            to={tab.to}
+            aria-current={isActive ? "page" : undefined}
             className={className}
-            onClick={() => onChange?.(tab.id)}
           >
             {content}
-          </button>
+          </Link>
         );
-      })}
-    </div>
-  );
+      }
+
+      return (
+        <NavLink
+          key={tab.id}
+          to={tab.to}
+          end={tab.end}
+          className={({ isActive }) =>
+            `x-tab ${isActive ? "x-tab-active" : ""}`
+          }
+        >
+          {content}
+        </NavLink>
+      );
+    }
+
+    return (
+      <button
+        key={tab.id}
+        type="button"
+        id={tab.panelId ? `${tab.panelId}-label` : undefined}
+        role={tab.panelId ? "tab" : undefined}
+        aria-selected={tab.panelId ? isActive : undefined}
+        aria-pressed={tab.panelId ? undefined : isActive}
+        aria-controls={tab.panelId}
+        tabIndex={isActive || activeId === undefined ? 0 : -1}
+        className={className}
+        onClick={() => onChange?.(tab.id)}
+      >
+        {content}
+      </button>
+    );
+  }
+
+  if (tabs.every(tab => tab.to)) {
+    return <nav className={className} aria-label={ariaLabel}>{tabs.map(renderItem)}</nav>;
+  }
+  if (hasLinks) {
+    return (
+      <div className={className}>
+        <div className="contents" role={hasPanels ? "tablist" : "group"} aria-label={ariaLabel} onKeyDown={handleTabKey}>
+          {tabs.filter(tab => !tab.to).map(renderItem)}
+        </div>
+        {tabs.filter(tab => tab.to).map(renderItem)}
+      </div>
+    );
+  }
+  return <div className={className} aria-label={ariaLabel} role={hasPanels ? "tablist" : "group"}
+    onKeyDown={handleTabKey}>{tabs.map(renderItem)}</div>;
 }

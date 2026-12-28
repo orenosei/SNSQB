@@ -12,11 +12,11 @@
   gap: 16px;
 }
 
-/* Embedded Academic Cards (X Stream Style) */
+/* Academic page owns its outer spacing. */
 .x-shell .academic-page {
-  max-width: 100% !important;
-  padding: 0 !important;
-  margin: 0 !important;
+  max-width: 100%;
+  padding: 0;
+  margin: 0;
 }
 .x-shell .academic-heading {
   margin: 16px 16px 12px;

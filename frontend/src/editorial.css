@@ -103,7 +103,6 @@ h1, h2 {
   box-shadow: none;
 }
 
-.button,
 .icon-button,
 .nav-item,
 .social-tabs button,
@@ -114,18 +113,10 @@ h1, h2 {
     transform var(--motion-fast) var(--motion-ease);
 }
 
-.button:not(:disabled):active,
 .icon-button:not(:disabled):active {
   transform: translateY(1px);
 }
 
-.button:disabled {
-  background: var(--surface-quiet);
-  border-color: var(--border);
-  color: var(--text-muted);
-  cursor: not-allowed;
-  opacity: 1;
-}
 
 .feed-layout {
   max-width: 1192px;

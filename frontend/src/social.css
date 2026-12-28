@@ -412,23 +412,6 @@
   width: 32px;
   height: 32px;
 }
-.empty-state {
-  text-align: center;
-  padding: 45px 28px;
-}
-.empty-state h2 {
-  font-size: 18px;
-  font-weight: var(--weight-h2);
-  margin-top: 20px;
-  letter-spacing: -0.3px;
-}
-.empty-state p {
-  max-width: 440px;
-  margin: 13px auto 0;
-  color: #818b9a;
-  font-size: 12px;
-  line-height: 1.85;
-}
 .query-error {
   margin: 18px 0;
 }
@@ -483,37 +466,11 @@
   margin-top: 20px;
   border-radius: 9px;
 }
-.confirm-dialog {
-  width: min(440px, calc(100vw - 32px));
-  padding: 25px;
-  border: 1px solid var(--x-border);
-  border-radius: 15px;
-  box-shadow: var(--x-shadow-float);
-  color: var(--x-text);
-  background: var(--x-surface-elevated);
-  margin: auto;
-}
-.confirm-dialog::backdrop {
-  background: #17203380;
-}
 .dialog-heading {
   display: flex;
   justify-content: space-between;
   align-items: start;
   margin-bottom: 18px;
-}
-.confirm-dialog h2 {
-  font-size: 21px;
-  font-weight: var(--weight-h2);
-}
-.confirm-dialog > p {
-  margin: 14px 0 23px;
-  color: #7b8596;
-  font-size: 13px;
-  line-height: 1.85;
-}
-.confirm-dialog .notice {
-  margin-top: 18px;
 }
 .comments-section {
   padding: 25px;
@@ -1037,15 +994,6 @@
   .relationship-actions .button {
     font-size: 12px;
     padding-inline: 12px;
-  }
-  .confirm-dialog {
-    padding: 22px;
-  }
-  .confirm-dialog .form-actions {
-    flex-direction: row;
-  }
-  .confirm-dialog .form-actions .button {
-    width: auto;
   }
   .social-page .page-heading > .button {
     font-size: 12px;

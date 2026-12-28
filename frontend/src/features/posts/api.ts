@@ -53,6 +53,30 @@ export const deletePost = async (id: number) =>
 export const reactToPost = async (body: ReactRequest) =>
   unwrap(await api.post<ApiEnvelope<ReactResponseDto>>("/react", body));
 
+export async function fetchComments(
+  postId: number,
+  parentId: number | undefined,
+  sort: string,
+  targetType: CreateCommentRequest["target_type"],
+  signal: AbortSignal,
+  after?: number,
+) {
+  return unwrap(await api.get<ApiEnvelope<CursorPage<CommentResponseDto>>>("/comments", {
+    params: {
+      target_type: targetType,
+      target_id: postId,
+      parent_comment_id: parentId,
+      sort,
+      after,
+      limit: 20,
+    },
+    signal,
+  }));
+}
+
+export const commentThreadKey = (postId: number, targetType: CreateCommentRequest["target_type"]) =>
+  ["comment-thread", targetType, postId] as const;
+
 export function useComments(
   postId: number,
   parentId?: number,
@@ -64,23 +88,8 @@ export function useComments(
     queryKey: [...commentKey(postId, targetType), parentId, sort],
     enabled,
     initialPageParam: undefined as number | undefined,
-    queryFn: async ({ pageParam, signal }) =>
-      unwrap(
-        await api.get<ApiEnvelope<CursorPage<CommentResponseDto>>>(
-          "/comments",
-          {
-            params: {
-              target_type: targetType,
-              target_id: postId,
-              parent_comment_id: parentId,
-              sort,
-              after: pageParam,
-              limit: 20,
-            },
-            signal,
-          },
-        ),
-      ),
+    queryFn: ({ pageParam, signal }) =>
+      fetchComments(postId, parentId, sort, targetType, signal, pageParam),
     getNextPageParam: (last, _pages, cursor) => nextCursor(last, cursor),
   });
 }

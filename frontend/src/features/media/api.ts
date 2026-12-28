@@ -31,7 +31,7 @@ export async function uploadMedia(
   );
   if (!uploaded?.url || !uploaded.media_type)
     throw new ApiError(
-      "Máy chủ chưa trả về đường dẫn hoặc loại tệp đã tải lên.",
+      "Chưa thể đính kèm tệp vừa tải. Hãy thử tải lại.",
     );
   return {
     key: uploaded.object_key,
@@ -56,7 +56,7 @@ export async function uploadPostAttachment(file: File, options: UploadOptions = 
   const signed = unwrap(await api.post<ApiEnvelope<PresignMediaResponse>>("/medias/presign", request, { signal: options.signal }));
   const upload = signed?.presigned_urls?.[0];
   if (!upload?.object_key || !isHttpsMediaUrl(upload.upload_url) || !isHttpsMediaUrl(upload.public_url))
-    throw new ApiError("Máy chủ chưa cấp URL tải video hợp lệ.");
+    throw new ApiError("Chưa thể bắt đầu tải video. Vui lòng thử lại.");
 
   const result = await fetch(upload.upload_url, {
     method: "PUT",
@@ -65,13 +65,13 @@ export async function uploadPostAttachment(file: File, options: UploadOptions = 
     headers: { "Content-Type": file.type },
     credentials: "omit",
     redirect: "error",
-  }).catch(() => { throw new ApiError("Không thể kết nối kho lưu trữ để tải video."); });
-  if (!result.ok) throw new ApiError("Kho lưu trữ chưa nhận được video. Vui lòng thử lại.");
+  }).catch(() => { throw new ApiError("Không thể tải video. Hãy kiểm tra kết nối rồi thử lại."); });
+  if (!result.ok) throw new ApiError("Tải video chưa hoàn tất. Vui lòng thử lại.");
 
   const verification: MediaVerifyRequest = { urls: [upload.public_url] };
   const verified = unwrap(await api.post<ApiEnvelope<MediaVerifyResponse>>("/medias/verify", verification, { signal: options.signal }));
   if (!Array.isArray(verified?.missing_urls) || verified.missing_urls.length)
-    throw new ApiError("Máy chủ chưa xác minh được video đã tải.");
+    throw new ApiError("Video chưa sẵn sàng để đính kèm. Hãy thử tải lại.");
 
   return { key: upload.object_key, url: upload.public_url, type: "VIDEO", size: file.size, name: file.name };
 }

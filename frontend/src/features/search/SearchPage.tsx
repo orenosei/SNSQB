@@ -35,7 +35,11 @@ const typeLabels = {
 };
 const typeIcons = { ALL: Search, USER: Users, POST: FileText, QUESTION: FileQuestion, SESSION: Layers, SUBJECT: BookOpen };
 const roleLabels = { STUDENT: "Sinh viên", LECTURER: "Giảng viên", ADMIN: "Quản trị viên" };
-const tabs = searchTypes.map(id => ({ id, label: typeLabels[id] }));
+const tabs = searchTypes.map(id => {
+  const Icon = typeIcons[id];
+  return { id, label: typeLabels[id], icon: <Icon size={16} aria-hidden="true" /> };
+});
+const resultNumber = new Intl.NumberFormat("vi-VN");
 
 function SearchPerson({ user, backTo }: { user: UserSearchResultDto; backTo: string }) {
   const identity = [user.student_lecturer_code, user.role && roleLabels[user.role]].filter(Boolean).join(" · ");
@@ -142,7 +146,9 @@ export function SearchPage() {
       <StickyHeader title="Khám phá">
         <div className="explore-search-header">
           <form className="x-search-pill explore-search" role="search" aria-label="Tìm kiếm trên SNSQB" onSubmit={submit}>
-            <Search size={18} className="x-search-pill-icon" aria-hidden="true" />
+            <button type="submit" className="x-icon-btn explore-submit" aria-label="Tìm kiếm">
+              <Search size={19} aria-hidden="true" />
+            </button>
             <input ref={searchInput} type="search" name="query" aria-label="Từ khóa tìm kiếm"
               data-global-search-input="true" autoComplete="off" value={draft}
               aria-invalid={!!validation || undefined} aria-describedby={validation ? "global-search-error" : undefined}
@@ -167,73 +173,76 @@ export function SearchPage() {
           ariaLabel="Loại kết quả tìm kiếm" />
       </StickyHeader>
 
-      {recordSearch.isError && <p role="status" className="x-filter-hint">Chưa lưu được lượt tìm kiếm này.</p>}
+      <div className="explore-body">
+        {recordSearch.isError && <p role="status" className="x-filter-hint">Chưa lưu được lượt tìm kiếm này.</p>}
 
-      {!trimmedTerm ? (
-        <>
-          {saved.isPending && <Loading label="Đang tải lịch sử tìm kiếm…" />}
-          {saved.isError && <QueryError error={saved.error} retry={() => void saved.refetch()} />}
-          {!!recent.length && <section className="explore-discovery" aria-labelledby="explore-recent">
-            <h2 id="explore-recent">Tìm kiếm gần đây</h2>
-            <ul>
-              {recent.map((item, index) => (
-                <li className="explore-keyword-row" key={item.saved_search_id ?? index}>
-                  <button type="button" className="explore-keyword" onClick={() => runSearch(item.query_text ?? "")}>
-                    <Clock size={18} aria-hidden="true" /><span>{item.query_text}</span>
+        {!trimmedTerm ? (
+          <>
+            {saved.isPending && <Loading label="Đang tải lịch sử tìm kiếm…" />}
+            {saved.isError && <QueryError error={saved.error} retry={() => void saved.refetch()} />}
+            {!!recent.length && <section className="explore-discovery" aria-labelledby="explore-recent">
+              <h2 id="explore-recent"><Clock size={18} aria-hidden="true" /> Tìm kiếm gần đây</h2>
+              <ul>
+                {recent.map((item, index) => (
+                  <li className="explore-keyword-row" key={item.saved_search_id ?? index}>
+                    <button type="button" className="explore-keyword" onClick={() => runSearch(item.query_text ?? "")}>
+                      <Clock size={18} aria-hidden="true" /><span>{item.query_text}</span>
+                    </button>
+                    {validId(item.saved_search_id) && <button type="button" className="x-icon-btn"
+                      aria-label={`Xóa ${item.query_text} khỏi lịch sử`} disabled={removeSaved.isPending}
+                      onClick={() => {
+                        if (!validId(item.saved_search_id)) return;
+                        removeSaved.reset();
+                        setSavedTarget({ id: item.saved_search_id, keyword: item.query_text || "" });
+                      }}>
+                      <X size={17} aria-hidden="true" />
+                    </button>}
+                  </li>
+                ))}
+              </ul>
+            </section>}
+            {!!trending.length && <section className="explore-discovery" aria-labelledby="explore-trending">
+              <h2 id="explore-trending"><TrendingUp size={18} aria-hidden="true" /> Đang được tìm kiếm</h2>
+              <ul>
+                {trending.map(keyword => <li className="explore-keyword-row" key={keyword}>
+                  <button type="button" className="explore-keyword" onClick={() => runSearch(keyword)}>
+                    <Search size={15} aria-hidden="true" /><span>{keyword}</span>
                   </button>
-                  {validId(item.saved_search_id) && <button type="button" className="x-icon-btn"
-                    aria-label={`Xóa ${item.query_text} khỏi lịch sử`} disabled={removeSaved.isPending}
-                    onClick={() => {
-                      if (!validId(item.saved_search_id)) return;
-                      removeSaved.reset();
-                      setSavedTarget({ id: item.saved_search_id, keyword: item.query_text || "" });
-                    }}>
-                    <X size={17} aria-hidden="true" />
-                  </button>}
-                </li>
-              ))}
-            </ul>
-          </section>}
-          {!!trending.length && <section className="explore-discovery" aria-labelledby="explore-trending">
-            <h2 id="explore-trending">Đang được tìm kiếm</h2>
-            <ul>
-              {trending.map(keyword => <li className="explore-keyword-row" key={keyword}>
-                <button type="button" className="explore-keyword" onClick={() => runSearch(keyword)}>
-                  <TrendingUp size={18} aria-hidden="true" /><span>{keyword}</span>
-                </button>
-              </li>)}
-            </ul>
-          </section>}
-        </>
-      ) : trimmedTerm.length < 2 ? null : query.isPending ? <Loading label="Đang tìm kiếm…" /> : (
-        <>
-          {query.data && <p className="x-search-summary">
-            Kết quả cho “{trimmedTerm}”{typeof total === "number" ? ` · ${total} kết quả` : ""}
-          </p>}
-          {!items.length && !query.isError && <EmptyState title="Chưa tìm thấy kết quả" />}
-          {groups.map(({ kind, items: results }) => {
-            const Icon = typeIcons[kind];
-            return (
-              <section key={kind} aria-label={typeLabels[kind]}>
-                {type === "ALL" && <h2 className="explore-result-kind"><Icon size={16} aria-hidden="true" />{typeLabels[kind]}</h2>}
-                <div className="x-post-list">
-                  {results.map(item => {
-                    const key = `${item.type}-${searchResultId(item)}`;
-                    if (item.type === "USER" && item.user) return <SearchPerson key={key} user={item.user} backTo={backTo} />;
-                    if (item.type === "POST" && item.post) return <SearchPost key={key} result={item.post} />;
-                    return <Suspense key={key} fallback={<Loading label="Đang mở kết quả học tập…" />}>
-                      <AcademicSearchResult item={item} />
-                    </Suspense>;
-                  })}
-                </div>
-              </section>
-            );
-          })}
-          {query.isError && <QueryError error={query.error} retry={() =>
-            void (query.isFetchNextPageError ? query.fetchNextPage() : query.refetch())} />}
-          <LoadMore hasNext={!!query.hasNextPage} pending={query.isFetchingNextPage} load={() => void query.fetchNextPage()} />
-        </>
-      )}
+                </li>)}
+              </ul>
+            </section>}
+          </>
+        ) : trimmedTerm.length < 2 ? null : query.isPending ? <Loading label="Đang tìm kiếm…" /> : (
+          <>
+            {query.data && <div className="explore-summary" aria-live="polite">
+              <h2>Kết quả cho <span>“{trimmedTerm}”</span></h2>
+              {typeof total === "number" && <span>{resultNumber.format(total)} kết quả</span>}
+            </div>}
+            {!items.length && !query.isError && <EmptyState title="Chưa tìm thấy kết quả" />}
+            {groups.map(({ kind, items: results }) => {
+              const Icon = typeIcons[kind];
+              return (
+                <section className="explore-result-group" key={kind} aria-label={typeLabels[kind]} data-kind={kind}>
+                  {type === "ALL" && <h2 className="explore-result-kind"><Icon size={16} aria-hidden="true" />{typeLabels[kind]}</h2>}
+                  <div className="x-post-list explore-result-list">
+                    {results.map(item => {
+                      const key = `${item.type}-${searchResultId(item)}`;
+                      if (item.type === "USER" && item.user) return <SearchPerson key={key} user={item.user} backTo={backTo} />;
+                      if (item.type === "POST" && item.post) return <SearchPost key={key} result={item.post} />;
+                      return <Suspense key={key} fallback={<Loading label="Đang mở kết quả học tập…" />}>
+                        <AcademicSearchResult item={item} />
+                      </Suspense>;
+                    })}
+                  </div>
+                </section>
+              );
+            })}
+            {query.isError && <QueryError error={query.error} retry={() =>
+              void (query.isFetchNextPageError ? query.fetchNextPage() : query.refetch())} />}
+            <LoadMore hasNext={!!query.hasNextPage} pending={query.isFetchingNextPage} load={() => void query.fetchNextPage()} />
+          </>
+        )}
+      </div>
       {savedTarget && <ConfirmDialog title="Xóa khỏi lịch sử tìm kiếm?"
         description={`Từ khóa “${savedTarget.keyword}” sẽ bị xóa khỏi lịch sử của bạn.`}
         confirmLabel="Xóa khỏi lịch sử"

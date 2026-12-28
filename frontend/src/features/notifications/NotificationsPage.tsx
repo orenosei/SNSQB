@@ -6,7 +6,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import axios from "axios";
-import { Bell, CheckCheck, Info, Settings } from "lucide-react";
+import { ArrowUpRight, Award, Bell, CheckCheck, Flag, Info, MessageCircle, Settings, UserPlus } from "lucide-react";
 import { Link, useParams } from "react-router";
 import { ErrorNotice, Loading } from "../../components/Feedback";
 import { EmptyState, LoadMore, QueryError } from "../../components/SocialFeedback";
@@ -79,7 +79,7 @@ export function NotificationsPage() {
   const unread = !denied ? query.data?.pages[0]?.unread_count || 0 : 0;
 
   return (
-    <div className="x-feed-page">
+    <div className="x-feed-page x-notifications-page">
       <StickyHeader
         title="Thông báo"
         rightAction={
@@ -106,106 +106,118 @@ export function NotificationsPage() {
         }
       />
 
-      {(markOne.isError || markAll.isError) && (
-        <div style={{ padding: "8px 16px" }}>
-          <ErrorNotice message={errorMessage(markOne.error || markAll.error)} />
-        </div>
-      )}
+      <div className="x-notifications-body">
+        {query.isSuccess && items.length > 0 && <p className="x-notifications-summary" role="status">
+          {unread ? `${unread} thông báo chưa đọc` : "Bạn đã xem hết thông báo"}
+        </p>}
 
-      {query.isPending ? (
-        <Loading label="Đang tải thông báo…" />
-      ) : !items.length && !query.isError ? (
-        <EmptyState title="Chưa có thông báo" />
-      ) : (
-        <div className="x-post-list">
-          {items.map((item, index) => {
-            const destination = notificationDestination(item, canReview);
-            const detailPath = validId(item.notification_id) ? `/notifications/${item.notification_id}` : undefined;
-            const target = destination ?? detailPath;
-            const title = notificationTitle(item);
-            const content = (
-              <>
-                <span className="x-notif-icon" aria-hidden="true">
-                  <Bell size={18} />
-                </span>
-                <div className="x-notif-body">
-                  <strong>
-                    {!item.read_at && <span className="x-notif-unread-dot" aria-hidden="true" />}
-                    {title}
-                  </strong>
-                  {item.body && <p>{item.body}</p>}
-                  <small className="x-post-meta">{formatTime(item.created_at)}</small>
-                  {item.metadata?.withdrawn && <small className="x-post-meta">Thông báo đã được thu hồi.</small>}
-                  {!target && item.target && (
-                    <small className="x-post-meta">Chi tiết này chưa khả dụng trong ứng dụng.</small>
+        {(markOne.isError || markAll.isError) && (
+          <div className="x-notifications-error">
+            <ErrorNotice message={errorMessage(markOne.error || markAll.error)} />
+          </div>
+        )}
+
+        {query.isPending ? (
+          <Loading label="Đang tải thông báo…" />
+        ) : !items.length && !query.isError ? (
+          <EmptyState title="Chưa có thông báo" />
+        ) : (
+          <div className="x-notifications-list">
+            {items.map((item, index) => {
+              const destination = notificationDestination(item, canReview);
+              const detailPath = validId(item.notification_id) ? `/notifications/${item.notification_id}` : undefined;
+              const target = destination ?? detailPath;
+              const title = notificationTitle(item);
+              const opensPost = !!destination && destination.startsWith("/posts/");
+              const Icon = item.type === "NEW_COMMENT" || item.type === "COMMENT_REPLY" ? MessageCircle
+                : item.type === "FRIEND_REQUEST" || item.type === "FRIEND_ACCEPTED" ? UserPlus
+                : item.type === "EARNED_BADGE" || item.type === "LEADERBOARD_HONOR" ? Award
+                : item.type === "QUESTION_ERROR_REPORTED" || item.type === "MODERATION_NOTICE" ? Flag : Bell;
+              const content = (
+                <>
+                  <span className="x-notif-icon" aria-hidden="true">
+                    <Icon size={19} />
+                  </span>
+                  <div className="x-notif-body">
+                    <strong>
+                      {!item.read_at && <span className="x-notif-unread-dot" aria-hidden="true" />}
+                      {title}
+                    </strong>
+                    {item.body && <p>{item.body}</p>}
+                    {item.created_at && <time className="x-post-meta" dateTime={item.created_at}>{formatTime(item.created_at)}</time>}
+                    {item.metadata?.withdrawn && <small className="x-post-meta">Thông báo đã được thu hồi.</small>}
+                    {!target && item.target && (
+                      <small className="x-post-meta">Chi tiết này chưa khả dụng trong ứng dụng.</small>
+                    )}
+                  </div>
+                  {opensPost && <ArrowUpRight className="x-notif-open" size={17} aria-hidden="true" />}
+                </>
+              );
+              return (
+                <article
+                  key={item.notification_id || index}
+                  className={`x-notif-row ${!item.read_at ? "x-notif-unread" : ""}`}
+                >
+                  {target ? (
+                    <Link
+                      to={target}
+                      state={{ backTo: "/notifications" }}
+                      className="x-notif-main"
+                      aria-label={title}
+                      onClick={() => {
+                        if (
+                          !item.read_at &&
+                          validId(item.notification_id) &&
+                          !markOne.isPending && !markAll.isPending
+                        )
+                          markOne.mutate(item.notification_id);
+                      }}
+                    >
+                      {content}
+                    </Link>
+                  ) : (
+                    <div className="x-notif-main">{content}</div>
                   )}
-                </div>
-              </>
-            );
-            return (
-              <article
-                key={item.notification_id || index}
-                className={`x-notif-row ${!item.read_at ? "x-notif-unread" : ""}`}
-              >
-                {target ? (
-                  <Link
-                    to={target}
-                    state={{ backTo: "/notifications" }}
-                    className="x-notif-main"
-                    aria-label={title}
-                    onClick={() => {
-                      if (
-                        !item.read_at &&
-                        validId(item.notification_id) &&
-                        !markOne.isPending && !markAll.isPending
-                      )
-                        markOne.mutate(item.notification_id);
-                    }}
-                  >
-                    {content}
-                  </Link>
-                ) : (
-                  <div className="x-notif-main">{content}</div>
-                )}
-                {destination && detailPath && (
-                  <Link to={detailPath} aria-label={`Chi tiết thông báo ${title}`} className="x-icon-btn x-notif-mark">
-                    <Info size={17} aria-hidden="true" />
-                  </Link>
-                )}
-                {!item.read_at && (
-                  <button
-                    type="button"
-                    className="x-icon-btn x-notif-mark"
-                    aria-label="Đã đọc"
-                    title="Đánh dấu đã đọc"
-                    disabled={markOne.isPending || markAll.isPending || !validId(item.notification_id)}
-                    onClick={() => markOne.mutate(item.notification_id!)}
-                  >
-                    <CheckCheck size={17} aria-hidden="true" />
-                  </button>
-                )}
-              </article>
-            );
-          })}
-        </div>
-      )}
+                  {destination && detailPath && !opensPost && (
+                    <Link to={detailPath} aria-label={`Chi tiết thông báo ${title}`} className="x-icon-btn x-notif-mark">
+                      <Info size={17} aria-hidden="true" />
+                    </Link>
+                  )}
+                  {!item.read_at && (
+                    <button
+                      type="button"
+                      className="x-icon-btn x-notif-mark"
+                      aria-label="Đã đọc"
+                      title="Đánh dấu đã đọc"
+                      disabled={markOne.isPending || markAll.isPending || !validId(item.notification_id)}
+                      onClick={() => markOne.mutate(item.notification_id!)}
+                    >
+                      <CheckCheck size={17} aria-hidden="true" />
+                    </button>
+                  )}
+                </article>
+              );
+            })}
+          </div>
+        )}
 
-      {query.isError && (
-        <QueryError
-          error={query.error}
-          pending={query.isFetching}
-          retry={() =>
-            void (query.isFetchNextPageError
-              ? query.fetchNextPage()
-              : query.refetch())
-          }
+        {query.isError && (
+          <QueryError
+            error={query.error}
+            pending={query.isFetching}
+            retry={() =>
+              void (query.isFetchNextPageError
+                ? query.fetchNextPage()
+                : query.refetch())
+            }
+          />
+        )}
+        <LoadMore
+          hasNext={!!query.hasNextPage && !denied}
+          pending={query.isFetchingNextPage}
+          load={() => void query.fetchNextPage()}
         />
-      )}
-      <LoadMore
-        hasNext={!!query.hasNextPage && !denied}
-        pending={query.isFetchingNextPage}
-        load={() => void query.fetchNextPage()}
-      />
+      </div>
     </div>
   );
 }

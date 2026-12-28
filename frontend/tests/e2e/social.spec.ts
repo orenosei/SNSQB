@@ -1,7 +1,93 @@
-import { chooseOption, test, expect, signIn, openNavigation, profile } from "./fixtures";
+import { chooseOption, test, expect, ok, signIn, openNavigation, profile, tokens } from "./fixtures";
 import { installSocialMock, socialState, peer, goTo } from "./social-fixture";
 
 // Entire suite uses isolated in-memory HTTP mocks. No real accounts or backend requests.
+test("post attachments open the selected image in the current page", async ({ page }) => {
+  const state = socialState();
+  const first = "https://assets.example.test/post-first.svg";
+  const second = "https://assets.example.test/post-second.svg";
+  state.posts.get(10)!.media_urls = [
+    { url: first, type: "IMAGE", name: "Ảnh thứ nhất" },
+    { url: second, type: "IMAGE", name: "Ảnh thứ hai" },
+  ];
+  await installSocialMock(page, state);
+  await page.route("**/api/v1/sessions/my-enrolled-course-classes", route => route.fulfill({ json: ok([]) }));
+  await page.route("**/api/v1/games/leaderboard?*", route => route.fulfill({ json: ok({ entries: [] }) }));
+  await page.route("https://assets.example.test/post-*.svg", route => route.fulfill({
+    contentType: "image/svg+xml",
+    body: '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="1100"><rect width="800" height="1100" fill="royalblue"/></svg>',
+  }));
+  await signIn(page);
+
+  for (const path of ["/", "/posts/10"]) {
+    await goTo(page, path);
+    const post = page.getByRole("article", { name: `Bài viết của ${peer.full_name}` })
+      .filter({ hasText: state.posts.get(10)!.content! });
+    const secondImage = post.getByRole("button", { name: "Mở ảnh 2" });
+    await secondImage.click();
+    const dialog = page.getByRole("dialog", { name: "Ảnh thứ hai" });
+    const preview = dialog.getByRole("img", { name: "Ảnh thứ hai" });
+    await expect(preview).toHaveAttribute("src", second);
+    await expect.poll(() => preview.evaluate(image => (image as HTMLImageElement).naturalHeight)).toBe(1100);
+    await expect(page).toHaveURL(path);
+    expect(page.context().pages()).toHaveLength(1);
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await expect(secondImage).toBeFocused();
+
+    await post.getByRole("button", { name: "Mở ảnh 1" }).click();
+    const firstDialog = page.getByRole("dialog", { name: "Ảnh thứ nhất" });
+    await expect(firstDialog.getByRole("img", { name: "Ảnh thứ nhất" })).toHaveAttribute("src", first);
+    await firstDialog.getByRole("button", { name: "Đóng hộp thoại" }).click();
+    await expect(firstDialog).toHaveCount(0);
+    await expect(page).toHaveURL(path);
+  }
+});
+
+test("post editor protects an unsaved draft when canceling or navigating away", async ({ page }) => {
+  const state = socialState();
+  const post = state.posts.get(10)!;
+  post.author = { user_id: profile.user_id, full_name: profile.full_name };
+  await installSocialMock(page, state);
+  await page.route("**/api/v1/auth/refresh", route => route.fulfill({ json: ok(tokens) }));
+  await signIn(page);
+  await page.goto("/posts/10");
+
+  const edit = page.getByRole("link", { name: "Sửa bài viết" });
+  const field = page.getByRole("textbox", { name: "Nội dung bài viết" });
+  const warning = page.getByRole("dialog", { name: "Bỏ thay đổi chưa lưu?" });
+  await edit.click();
+  await page.getByRole("link", { name: "Quay lại" }).click();
+  await expect(page).toHaveURL("/posts/10");
+  await expect(warning).toHaveCount(0);
+
+  await edit.click();
+  await field.fill("Bản sửa chưa lưu");
+  await page.getByRole("link", { name: "Quay lại" }).click();
+  await expect(warning).toBeVisible();
+  await warning.getByRole("button", { name: "Tiếp tục chỉnh sửa" }).click();
+  await expect(field).toHaveValue("Bản sửa chưa lưu");
+  expect(await page.evaluate(() => window.dispatchEvent(new Event("beforeunload", { cancelable: true })))).toBe(false);
+
+  await page.evaluate(() => window.history.back());
+  await expect(warning).toBeVisible();
+  await warning.getByRole("button", { name: "Tiếp tục chỉnh sửa" }).click();
+  await expect(page).toHaveURL("/posts/10/edit");
+  await expect(field).toHaveValue("Bản sửa chưa lưu");
+
+  await page.getByRole("button", { name: "Hủy", exact: true }).click();
+  await warning.getByRole("button", { name: "Bỏ thay đổi" }).click();
+  await expect(page).toHaveURL("/posts/10");
+  await expect(page.getByText("Bản sửa chưa lưu")).toHaveCount(0);
+
+  await edit.click();
+  await field.fill("Bản sửa đã lưu");
+  await page.getByRole("button", { name: "Lưu bài viết" }).click();
+  await expect(page).toHaveURL("/posts/10");
+  await expect(page.getByText("Bản sửa đã lưu", { exact: true })).toBeVisible();
+  await expect(warning).toHaveCount(0);
+});
+
 test("feed resolves post targets and loads the next server cursor", async ({
   page,
 }, info) => {
@@ -100,7 +186,7 @@ test("uploads a multipart attachment and sends only documented media fields", as
   expect((await upload).headers()["content-type"]).toContain(
     "multipart/form-data; boundary=",
   );
-  await expect(page.getByText("lecture.png", { exact: true })).toBeVisible();
+  await expect(page.getByRole("img", { name: "Xem trước lecture.png" })).toBeVisible();
   const create = page.waitForRequest(
     (request) =>
       request.url().endsWith("/posts") && request.method() === "POST",
@@ -123,6 +209,7 @@ test("comment, reply, edit and delete use owner rules", async ({
   page,
 }) => {
   const state = socialState();
+  state.posts.get(10)!.author = { user_id: profile.user_id, full_name: profile.full_name };
   await installSocialMock(page, state);
   await signIn(page);
   await goTo(page, "/posts/10");
@@ -144,10 +231,12 @@ test("comment, reply, edit and delete use owner rules", async ({
   await expect(
     page.getByText("Mình bổ sung ví dụ ở đây.", { exact: true }),
   ).toBeVisible();
+  await page.getByRole("button", { name: "Tùy chọn bình luận" }).first().click();
   await page
     .getByRole("button", { name: "Sửa bình luận", exact: true })
     .first()
     .click();
+  await expect(page.locator(".x-comment-text").getByText("Mình có một cách giải khác.", { exact: true })).toHaveCount(0);
   await page
     .getByLabel("Nội dung bình luận đã sửa")
     .fill("Đã bổ sung lời giải chi tiết.");
@@ -157,6 +246,7 @@ test("comment, reply, edit and delete use owner rules", async ({
   await expect(
     page.getByText("Đã bổ sung lời giải chi tiết.", { exact: true }),
   ).toBeVisible();
+  await page.getByRole("button", { name: "Tùy chọn bình luận" }).first().click();
   await page
     .getByRole("button", { name: "Xóa bình luận", exact: true })
     .first()
@@ -559,7 +649,7 @@ test("comment validation and failed writes preserve drafts without automatic ret
     .getByRole("button", { name: "Trả lời", exact: true })
     .click();
   await expect(page.getByRole("alert")).toContainText(
-    "Bình luận cần có nội dung hoặc ảnh",
+    "Nhập bình luận hoặc đính kèm ảnh",
   );
   expect(
     state.operations.filter((operation) => operation === "POST /comments"),

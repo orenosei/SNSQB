@@ -152,7 +152,7 @@ export function QuestionInsights({
         id={withDiscussion ? ratingsPanel : undefined}
         hidden={tab !== "ratings"}
         role={withDiscussion ? "tabpanel" : undefined}
-        aria-label={withDiscussion ? "Nhận xét" : undefined}
+        aria-labelledby={withDiscussion ? `${ratingsPanel}-label` : undefined}
       >
         {hasRated ? <p className="question-rating-status">Bạn đã đánh giá câu hỏi này.</p> : (
           <form
@@ -250,7 +250,7 @@ export function QuestionInsights({
         </div>
       </div>
       {withDiscussion && (
-        <div id={discussionPanel} hidden={tab !== "discussion"} role="tabpanel" aria-label="Thảo luận">
+        <div id={discussionPanel} hidden={tab !== "discussion"} role="tabpanel" aria-labelledby={`${discussionPanel}-label`}>
           {visitedDiscussion && <CommentSection postId={questionId} targetType="QUESTION" embedded={compact} />}
         </div>
       )}

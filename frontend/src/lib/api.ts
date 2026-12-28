@@ -13,6 +13,7 @@ export class ApiError extends Error {
   constructor(
     message: string,
     public code?: string,
+    public fromServer = false,
   ) {
     super(message);
   }
@@ -24,6 +25,7 @@ export function unwrap<T>(response: { data: ApiEnvelope<T> }): T {
     throw new ApiError(
       response.data.message || "Yêu cầu chưa được thực hiện. Vui lòng thử lại.",
       response.data.code,
+      true,
     );
   }
   return response.data.data as T;
@@ -32,7 +34,7 @@ export function unwrap<T>(response: { data: ApiEnvelope<T> }): T {
 export function requireTokens(data: RefreshTokenResponse | undefined): Tokens {
   if (typeof data?.access_token !== "string" || !data.access_token.trim()) {
     throw new ApiError(
-      "Phản hồi xác thực thiếu token. Vui lòng đăng nhập lại.",
+      "Không thể đăng nhập. Vui lòng thử lại.",
     );
   }
   return {
@@ -205,7 +207,7 @@ api.interceptors.request.use((config) => {
     ) ||
     config.baseURL !== baseURL
   ) {
-    throw new ApiError("API này chưa được hỗ trợ trong phiên bản hiện tại.");
+    throw new ApiError("Thao tác này chưa khả dụng.");
   }
   const request = config as RetryConfig;
   if (
@@ -343,42 +345,17 @@ export function isAccessDenied(error: unknown) {
     (error.response?.status === 401 || error.response?.status === 403);
 }
 
-const genericServerMessages = new Set([
-  "bad request",
-  "conflict",
-  "validation failed",
-  "invalid request",
-  "internal server error",
-]);
-
-function serverErrorMessage(data: unknown): string | undefined {
-  if (!data || typeof data !== "object") return undefined;
-  const message = (data as { message?: unknown }).message;
-  if (typeof message !== "string") return undefined;
-  const trimmed = message.trim();
-  if (!trimmed || trimmed.length > 240 || /<[^>]+>/.test(trimmed)) return undefined;
-  if (genericServerMessages.has(trimmed.toLowerCase())) return undefined;
-  return trimmed;
-}
-
 export function errorMessage(error: unknown): string {
-  if (error instanceof ApiError) return error.message;
+  if (error instanceof ApiError) return error.fromServer ? "Không thể thực hiện thao tác. Vui lòng thử lại." : error.message;
   if (axios.isAxiosError(error)) {
     if (!error.response)
-      return "Không thể kết nối máy chủ. Vui lòng kiểm tra mạng và thử lại.";
+      return "Không thể kết nối. Hãy kiểm tra mạng rồi thử lại.";
     if ([502, 503, 504].includes(error.response.status))
-      return "Máy chủ tạm thời không khả dụng. Vui lòng thử lại sau.";
+      return "Dịch vụ đang gián đoạn. Vui lòng thử lại sau.";
     if (error.response.status === 400)
-      return (
-        serverErrorMessage(error.response.data) ||
-        "Thông tin không hợp lệ. Vui lòng kiểm tra lại."
-      );
+      return "Hãy kiểm tra thông tin bạn đã nhập rồi thử lại.";
     if (error.response.status === 401)
       return "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.";
-    if (error.response.status === 403 &&
-        typeof error.response.data === "string" &&
-        error.response.data.trim() === "Invalid CORS request")
-      return "Máy chủ chưa cho phép địa chỉ trang này. Khi chạy cục bộ, hãy dùng http://localhost:5173.";
     if (error.response.status === 403)
       return "Tài khoản chưa được kích hoạt, bị khóa hoặc không có quyền truy cập. Nội dung cũng có thể bị giới hạn quyền riêng tư hoặc chặn.";
     if (error.response.status === 410)
@@ -386,12 +363,9 @@ export function errorMessage(error: unknown): string {
     if (error.response.status === 404)
       return "Nội dung không còn tồn tại hoặc không thể truy cập.";
     if (error.response.status === 409)
-      return (
-        serverErrorMessage(error.response.data) ||
-        "Trạng thái đã thay đổi hoặc yêu cầu đang chờ xử lý. Hãy tải lại dữ liệu trước khi thử lại."
-      );
+      return "Thao tác chưa hoàn tất vì dữ liệu đã thay đổi hoặc yêu cầu đang được xử lý. Hãy thử lại sau.";
     if (error.response.status === 413)
-      return "Máy chủ từ chối tệp vì kích thước quá lớn. Hãy chọn tệp nhỏ hơn.";
+      return "Tệp quá lớn. Hãy chọn tệp nhỏ hơn.";
     if (error.response.status === 412)
       return "Câu hỏi đã thay đổi từ khi bạn mở trang. Hãy tải lại câu hỏi và chọn đáp án lại trước khi gửi.";
     if (error.response.status === 429)

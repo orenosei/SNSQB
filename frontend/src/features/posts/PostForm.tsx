@@ -1,9 +1,10 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type RefObject } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useBlocker } from "react-router";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { Check, ChevronDown, Globe2, ImagePlus, LoaderCircle, LockKeyhole, Paperclip, Send, Users, Video, X } from "lucide-react";
+import { Check, ChevronDown, FileText, Globe2, ImagePlus, LoaderCircle, LockKeyhole, Paperclip, Send, Users, Video, X } from "lucide-react";
 import { Avatar, imageUrl } from "../../components/Avatar";
-import { ConfirmDialog, useConfirmAction, useDiscardConfirmation } from "../../components/ConfirmDialog";
+import { ConfirmDialog, discardConfirmation, useConfirmAction } from "../../components/ConfirmDialog";
 import { ErrorNotice } from "../../components/Feedback";
 import { QueryError } from "../../components/SocialFeedback";
 import { SelectMenu } from "../../components/ui/SelectMenu";
@@ -65,9 +66,12 @@ export function PostForm({
     NonNullable<CreatePostRequest["visibility"]>
   >(initial?.visibility || "PUBLIC");
   const [media, setMedia] = useState<MediaItem[]>(initial?.media_urls || []);
+  const [original] = useState(() => ({ content, visibility, media, postType }));
+  const navigatingAfterSave = useRef(false);
   const [validation, setValidation] = useState("");
   const fileInput = useRef<HTMLInputElement>(null);
   const composerText = useRef<HTMLTextAreaElement>(null);
+  const [composerExpanded, setComposerExpanded] = useState(false);
   const [lecture, setLecture] = useState<{ id: string; file: File }>();
   const [cancelLecture, setCancelLecture] = useState<string>();
   const removal = useConfirmAction();
@@ -78,8 +82,13 @@ export function PostForm({
   useLayoutEffect(() => {
     const textarea = composerText.current;
     if (!homeFeed || !textarea || CSS.supports("field-sizing", "content")) return;
+    if (!content) return;
+    // Measure intrinsic text height independently of the animated minimum.
+    textarea.style.minHeight = "0";
     textarea.style.height = "auto";
-    textarea.style.height = `${textarea.scrollHeight}px`;
+    const height = textarea.scrollHeight;
+    textarea.style.minHeight = "";
+    textarea.style.height = `${height}px`;
     return () => { textarea.style.height = ""; };
   }, [homeFeed, content]);
 
@@ -143,6 +152,7 @@ export function PostForm({
         setMedia([]);
       }
       await refreshPosts(client);
+      navigatingAfterSave.current = true;
       onSaved?.(post?.post_id ?? initial?.post_id);
     },
   });
@@ -152,10 +162,11 @@ export function PostForm({
     save.isPending ||
     publishVideo.isPending ||
     cancelUpload.isPending;
-  const discard = useDiscardConfirmation(
-    content !== (initial?.content || "") || visibility !== (initial?.visibility || "PUBLIC") ||
-      JSON.stringify(media) !== JSON.stringify(initial?.media_urls || []) || !!subject || !!lecture || !!upload.remaining.length,
-    () => onCancel?.(),
+  const dirty = !!onCancel && (
+    content !== original.content || visibility !== original.visibility ||
+    JSON.stringify(media) !== JSON.stringify(original.media) ||
+    postType !== original.postType || !!subject || !!lecture ||
+    upload.pending || upload.remaining.length > 0
   );
   const attachmentsDisabled = pending || !!lecture || upload.remaining.length > 0;
   const VisibilityIcon = visibilityIcons[visibility];
@@ -191,6 +202,7 @@ export function PostForm({
   return (
     <form
       className="x-composer"
+      data-expanded={homeFeed && (composerExpanded || !!content.trim() || !!media.length || pending || !!lecture || !!upload.remaining.length) || undefined}
       onSubmit={submit}
       aria-label={initial ? "Chỉnh sửa bài viết" : "Tạo bài viết"}
     >
@@ -256,6 +268,7 @@ export function PostForm({
         </label>
         <textarea
           ref={composerText}
+          onFocus={homeFeed ? () => setComposerExpanded(true) : undefined}
           id={id}
           aria-describedby={showWordCount ? `${id}-words` : undefined}
           aria-invalid={overLimit || undefined}
@@ -269,38 +282,44 @@ export function PostForm({
         {!homeFeed && wordCount}
 
         {media.length > 0 && (
-          <ul className="x-attachment-list">
-            {media.map((item, index) => (
-              <li className="x-attachment-item" key={`${item.key || item.url}-${index}`}>
-                {item.type === "IMAGE" && imageUrl(item.url) && (
-                  <img
-                    src={imageUrl(item.url)}
-                    alt={`Xem trước ${item.name || "ảnh đính kèm"}`}
-                  />
-                )}
-                {item.type === "VIDEO" && imageUrl(item.url) && (
-                  <video src={imageUrl(item.url)} muted controls preload="metadata" aria-label="Xem trước video đính kèm" />
-                )}
-                <span className="x-attachment-name">
-                  {item.name || `Tệp đính kèm ${index + 1}`}
-                </span>
-                <span className="x-post-meta">{item.type}</span>
-                <button
-                  type="button"
-                  className="x-icon-btn"
-                  disabled={pending}
-                  aria-label={`Gỡ tệp ${item.name || index + 1}`}
-                  onClick={() => removal.request({
-                    title: "Gỡ tệp đính kèm?",
-                    description: `“${item.name || `Tệp đính kèm ${index + 1}`}” sẽ bị gỡ khỏi bản soạn.`,
-                    confirmLabel: "Gỡ tệp",
-                    onConfirm: () => setMedia(items => items.filter((_, position) => position !== index)),
-                  })}
-                >
-                  <X size={16} />
-                </button>
-              </li>
-            ))}
+          <ul className="x-attachment-list x-post-previews" aria-label="Tệp đính kèm">
+            {media.map((item, index) => {
+              const url = imageUrl(item.url);
+              const name = item.name || `Tệp đính kèm ${index + 1}`;
+              const isImage = item.type === "IMAGE" && !!url;
+              const isVideoPreview = item.type === "VIDEO" && !!url;
+              return (
+                <li className="x-attachment-item x-post-preview" data-preview={isImage ? "image" : isVideoPreview ? "video" : "file"} key={`${item.key || item.url}-${index}`}>
+                  {isImage ? (
+                    <img src={url} alt={`Xem trước ${name}`} referrerPolicy="no-referrer" />
+                  ) : isVideoPreview ? (
+                    <video src={url} poster={imageUrl(item.thumbnail_url)} muted controls playsInline preload="metadata" aria-label={`Xem trước ${name}`} />
+                  ) : (
+                    <>
+                      <FileText size={22} aria-hidden="true" />
+                      <div className="x-post-preview-file">
+                        <strong>{name}</strong>
+                        <small>{url ? "Tệp đính kèm" : "Không có bản xem trước"}</small>
+                      </div>
+                    </>
+                  )}
+                  <button
+                    type="button"
+                    className="x-icon-btn x-post-preview-remove"
+                    disabled={pending}
+                    aria-label={`Gỡ tệp ${name}`}
+                    onClick={() => removal.request({
+                      title: "Gỡ tệp đính kèm?",
+                      description: `“${name}” sẽ bị gỡ khỏi bản soạn.`,
+                      confirmLabel: "Gỡ tệp",
+                      onConfirm: () => setMedia(items => items.filter((_, position) => position !== index)),
+                    })}
+                  >
+                    <X size={16} />
+                  </button>
+                </li>
+              );
+            })}
           </ul>
         )}
 
@@ -439,7 +458,7 @@ export function PostForm({
                 type="button"
                 className="button button-secondary"
                 disabled={pending}
-                onClick={discard.close}
+                onClick={onCancel}
               >
                 Hủy
               </button>
@@ -465,7 +484,7 @@ export function PostForm({
         </div>
       </div>
       {removal.dialog}
-      {discard.dialog}
+      {dirty && <PostNavigationGuard saved={navigatingAfterSave} pending={save.isPending} />}
       {lecture && cancelLecture === lecture.id && <ConfirmDialog
         title="Hủy tải video bài giảng?"
         description="Tiến độ tải lên của video này sẽ mất. Nội dung bài viết vẫn ở trong bản soạn."
@@ -478,4 +497,24 @@ export function PostForm({
       />}
     </form>
   );
+}
+
+export function PostNavigationGuard({ saved, pending = false }: { saved?: RefObject<boolean>; pending?: boolean }) {
+  const blocker = useBlocker(
+    ({ currentLocation, nextLocation }) =>
+      !saved?.current && (currentLocation.pathname !== nextLocation.pathname || currentLocation.search !== nextLocation.search),
+  );
+  useEffect(() => {
+    function warnBeforeLeaving(event: BeforeUnloadEvent) {
+      if (saved?.current) return;
+      event.preventDefault();
+      event.returnValue = true;
+    }
+    window.addEventListener("beforeunload", warnBeforeLeaving);
+    return () => window.removeEventListener("beforeunload", warnBeforeLeaving);
+  }, [saved]);
+
+  return blocker.state === "blocked" ? (
+    <ConfirmDialog {...discardConfirmation} pending={pending} onClose={blocker.reset} onConfirm={blocker.proceed} />
+  ) : null;
 }

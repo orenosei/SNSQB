@@ -6,7 +6,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { Link, Navigate, useLocation, useSearchParams } from "react-router";
-import { ArrowLeft, ArrowRight, ArrowUpRight, Award, BookOpen, CalendarCheck, Check, Clock3, Coins, Crown, Flame, Gift, History, LayoutDashboard, Medal, ShoppingBag, Target, Trophy } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowUpRight, Award, BookOpen, CalendarCheck, Check, Clock3, Coins, Flame, Gift, History, LayoutDashboard, Medal, ShoppingBag, Target, Trophy } from "lucide-react";
 import { SearchForm } from "../../components/SearchForm";
 import { Avatar, imageUrl } from "../../components/Avatar";
 import { Loading, ErrorNotice } from "../../components/Feedback";
@@ -22,6 +22,7 @@ import type { Game1PredictionRequest, LeaderboardEntryDto, LeaderboardResponse, 
 import { api, ApiError, type ApiEnvelope, errorMessage, unwrap } from "../../lib/api";
 import { formatTime, nextCursor, routeId, validId } from "../../lib/cursor";
 import { useSubjects } from "../academic/api";
+import { LeaderboardPodium, podiumPlaces } from "./LeaderboardPodium";
 import { MoreGames, challenges } from "./MoreGames";
 import { BadgeCollection } from "./BadgePages";
 import { CosmeticsCollection } from "./CosmeticsPage";
@@ -285,7 +286,7 @@ function Leaderboard() {
   });
   const entries = rankingEntries(query.data?.pages);
   const matches = rankingEntries(search.data?.pages);
-  const podium = [2, 1, 3].map(place => entries.find(entry => entry.rank === place));
+  const podium = podiumPlaces(entries);
   const rank = query.data?.pages.find(page => page.my_rank)?.my_rank;
   const anchorRow = useRef<HTMLLIElement>(null);
   const hasAnchor = anchor !== undefined && entries.some(entry => entry.user_id === anchor);
@@ -382,19 +383,7 @@ function Leaderboard() {
         )}
         {podium.some(Boolean) && (
           <section className="reward-podium" aria-labelledby="reward-podium-title">
-            <h2 id="reward-podium-title"><Trophy size={19} aria-hidden="true" /> Bục vinh danh</h2>
-            <div className="reward-podium-grid">
-              {podium.map((entry, index) => entry ? (
-                <Link className="reward-podium-place" data-place={entry.rank} key={entry.user_id} to={`/users/${entry.user_id}`}>
-                  <span className="sr-only">Hạng {entry.rank} </span>
-                  {entry.rank === 1 && <Crown className="reward-podium-crown" size={29} aria-hidden="true" />}
-                  <span className="reward-podium-avatar"><Avatar name={entry.full_name} url={entry.avatar_url} frame={entry.frame_url} /></span>
-                  <strong className="reward-podium-name">{entry.full_name || "Người dùng"}</strong>
-                  {entry.total_points != null && <span className="reward-podium-points"><strong>{entry.total_points}</strong> điểm</span>}
-                  <span className="reward-podium-base" aria-hidden="true">{entry.rank}</span>
-                </Link>
-              ) : <div key={index} aria-hidden="true" />)}
-            </div>
+            <LeaderboardPodium places={podium} />
           </section>
         )}
         {anchor && <button className="text-button" onClick={() => updateScope(String(subjectId ?? ""))}>Về đầu bảng xếp hạng</button>}

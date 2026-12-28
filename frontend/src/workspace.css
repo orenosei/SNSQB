@@ -42,55 +42,11 @@ small {
   border-radius: var(--radius-card);
   box-shadow: var(--shadow-card);
 }
-.button {
-  min-height: 44px;
-  border-radius: var(--radius-control);
-  font-size: 0.875rem;
-  padding: 10px 16px;
-}
-.button-primary {
-  background: var(--brand-primary);
-  border-color: var(--brand-primary);
-  color: white;
-}
-.button-primary:hover:not(:disabled) {
-  background: var(--brand-hover);
-  border-color: var(--brand-hover);
-}
-.button-secondary {
-  background: var(--x-bg);
-  border: 1px solid var(--x-border-strong);
-  color: var(--x-text);
-}
-.button-secondary:hover:not(:disabled) {
-  background: var(--surface-quiet);
-  border-color: #9aaa9d;
-}
-.button:disabled {
-  opacity: 0.6;
-}
 .icon-button {
   width: 44px;
   height: 44px;
   min-width: 44px;
   border-radius: var(--radius-control);
-}
-input,
-textarea,
-select {
-  border-radius: var(--radius-control);
-  border-color: var(--border);
-  color: var(--text);
-  font-size: 1rem;
-}
-input::placeholder,
-textarea::placeholder {
-  color: var(--text-muted);
-}
-input[type="checkbox"],
-input[type="radio"] {
-  width: auto;
-  accent-color: var(--brand-primary);
 }
 .field-error,
 .danger-text {
@@ -129,10 +85,6 @@ input[type="radio"] {
 }
 .brand-subtitle {
   color: var(--text-secondary);
-}
-.avatar {
-  color: var(--brand-primary);
-  background: var(--brand-wash);
 }
 .workspace-shell .app-header {
   height: 76px;
@@ -601,8 +553,7 @@ input[type="radio"] {
   overflow-x: hidden;
   overflow-y: auto;
 }
-.workspace-modal::backdrop,
-.confirm-dialog::backdrop {
+.workspace-modal::backdrop {
   background: #132d275e;
   backdrop-filter: blur(3px);
 }
@@ -778,9 +729,6 @@ input[type="radio"] {
   color: var(--brand-primary);
   margin-top: 4px;
 }
-.empty-state-action {
-  margin-top: 20px;
-}
 .discussion-panel {
   margin-top: 24px;
 }
@@ -817,9 +765,6 @@ input[type="radio"] {
 .chat-main {
   height: calc(100dvh - 150px);
   min-height: 450px;
-}
-.chat-main-heading {
-  border-color: var(--border);
 }
 .chat-messages {
   background: #fcfcf8;
@@ -1090,16 +1035,6 @@ input[type="radio"] {
   }
   .chat-has-active .chat-list {
     display: none;
-  }
-  .chat-main-heading {
-    gap: 8px;
-    padding: 12px;
-  }
-  .chat-main-heading strong {
-    font-size: 0.875rem;
-  }
-  .chat-main-heading .muted {
-    font-size: 0.625rem;
   }
   .chat-back {
     display: inline-flex;

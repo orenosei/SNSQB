@@ -7,6 +7,7 @@ import { QueryError } from "../../components/SocialFeedback";
 import type { LeaderboardResponse } from "../../lib/contracts/v2";
 import { validId } from "../../lib/cursor";
 import { useEnrolledCourseClasses } from "../academic/api";
+import { LeaderboardPodium, leaderboardPoints, podiumPlaces } from "../rewards/LeaderboardPodium";
 import { readRewards } from "../rewards/api";
 
 const leaderboardPath = "/rewards?tab=leaderboard";
@@ -51,19 +52,18 @@ function SemesterHonors() {
     queryKey: ["rewards", "leaderboard-summary", 3],
     queryFn: ({ signal }) => readRewards<LeaderboardResponse>("/games/leaderboard", signal, { period: "SEMESTER", limit: 3 }),
   });
-  const leaders = (query.data?.entries ?? [])
-    .filter(entry => validId(entry.rank) && entry.rank <= 3)
-    .sort((first, second) => first.rank! - second.rank!)
-    .slice(0, 3);
+  const places = podiumPlaces(query.data?.entries ?? []);
+  const leaders = [places[1], places[0], places[2]].filter(entry => entry !== undefined);
   const myRank = query.data?.my_rank;
-  const points = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 2 });
 
   return (
-    <section className="home-rail-panel" aria-labelledby="home-honors-title">
+    <section className="home-rail-panel home-honors" aria-labelledby="home-honors-title">
       <h2 id="home-honors-title"><Trophy size={18} aria-hidden="true" /> Bảng vàng học kỳ</h2>
       {query.isPending ? <Loading label="Đang tải bảng xếp hạng…" />
         : query.isError ? <QueryError error={query.error} retry={() => void query.refetch()} />
-        : leaders.length > 0 && <ol className="home-rail-list">
+        : leaders.length > 0 && <>
+          <LeaderboardPodium places={places} compact />
+          <ol className="home-rail-list home-podium-fallback">
             {leaders.map((entry, index) => (
               <li className="home-rank-row" key={entry.user_id ?? index}>
                 <span className="home-rank" data-rank={entry.rank} aria-label={`Hạng ${entry.rank}`}>{entry.rank}</span>
@@ -73,18 +73,19 @@ function SemesterHonors() {
                     ? <Link to={`/users/${entry.user_id}`}>{entry.full_name || entry.user_code || "Sinh viên"}</Link>
                     : entry.full_name || entry.user_code || "Sinh viên"}
                 </span>
-                {entry.total_points != null && <span className="home-points">{points.format(entry.total_points)} điểm</span>}
+                {entry.total_points != null && <span className="home-points">{leaderboardPoints.format(entry.total_points)} điểm</span>}
               </li>
             ))}
-          </ol>}
+          </ol>
+        </>}
       {!query.isError && myRank && (validId(myRank.rank) || myRank.total_points != null) && (
-        <p className="home-own-ranking">
+        <div className="home-own-ranking">
           <strong>Thành tích của bạn</strong>
-          <span>{[
-            validId(myRank.rank) ? `Hạng #${myRank.rank}` : undefined,
-            myRank.total_points != null ? `${points.format(myRank.total_points)} điểm` : undefined,
-          ].filter(Boolean).join(" · ")}</span>
-        </p>
+          <dl>
+            {validId(myRank.rank) && <div><dt>Vị trí</dt><dd>#{leaderboardPoints.format(myRank.rank)}</dd></div>}
+            {myRank.total_points != null && <div><dt>Điểm tích lũy</dt><dd>{leaderboardPoints.format(myRank.total_points)}</dd></div>}
+          </dl>
+        </div>
       )}
       <Link className="home-rail-link" to={leaderboardPath}>
         Xem bảng xếp hạng <ChevronRight size={16} aria-hidden="true" />

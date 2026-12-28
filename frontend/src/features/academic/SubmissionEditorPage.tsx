@@ -378,7 +378,7 @@ function SubmissionForm({
       {classes.isSuccess && !eligibleClasses?.length && (
         <div className="notice" role="status">
           Không có lớp học phần được phép đề xuất trong học kỳ hiện tại.
-          {id ? " Bạn vẫn có thể sửa nội dung và giữ nguyên lớp hiện tại." : " Chỉ có thể gửi đề xuất khi máy chủ xác nhận quyền của lớp."}
+          {id ? " Bạn vẫn có thể sửa nội dung và giữ nguyên lớp hiện tại." : " Bạn chỉ có thể gửi đề xuất cho lớp mình có quyền tham gia."}
         </div>
       )}
       <form id="submission-editor-form" className="submission-editor-form" noValidate
@@ -439,7 +439,7 @@ function SubmissionForm({
                   setSource(event.target.value);
                   if (formIssue === "source") setFormIssue(undefined);
                 }} />
-              {formIssue === "source" && <p className="submission-editor-error" id="submission-source-error" role="alert">Nhập URL nguồn tham khảo hợp lệ.</p>}
+              {formIssue === "source" && <p className="submission-editor-error" id="submission-source-error" role="alert">Nhập liên kết nguồn tham khảo hợp lệ.</p>}
             </div>
           </fieldset>
         </section>

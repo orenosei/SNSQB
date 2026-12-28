@@ -1,5 +1,5 @@
 import { useBackTarget } from "../../lib/useBackTarget";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Navigate, useNavigate, useParams } from "react-router";
 import { Avatar, imageUrl } from "../../components/Avatar";
@@ -169,13 +169,14 @@ export function UserPage() {
 }
 
 function PublicContent({ userId }: { userId: number }) {
+  const panelId = useId();
   const [tab, setTab] = useState<"posts" | "sessions">("posts");
   return (
     <>
       <TabBar
         tabs={[
-          { id: "posts", label: "Bài viết" },
-          { id: "sessions", label: "Bộ câu hỏi" },
+          { id: "posts", panelId: `${panelId}-posts`, label: "Bài viết" },
+          { id: "sessions", panelId: `${panelId}-sessions`, label: "Bộ câu hỏi" },
           { id: "badges", label: "Huy hiệu", to: `/users/${userId}/badges` },
         ]}
         activeId={tab}
@@ -184,16 +185,18 @@ function PublicContent({ userId }: { userId: number }) {
         }}
         ariaLabel="Nội dung thành viên"
       />
-      {tab === "posts" ? (
-        <PublicPosts userId={userId} />
-      ) : (
-        <section className="public-posts" aria-label="Bộ câu hỏi">
-          <EmptyState
-            title="Bộ câu hỏi công khai chưa khả dụng"
-            description="Hiện bạn chỉ có thể xem các bộ câu hỏi do chính mình đóng góp."
-          />
-        </section>
-      )}
+      <div className="contents" id={`${panelId}-${tab}`} role="tabpanel" aria-labelledby={`${panelId}-${tab}-label`}>
+        {tab === "posts" ? (
+          <PublicPosts userId={userId} />
+        ) : (
+          <section className="public-posts" aria-label="Bộ câu hỏi">
+            <EmptyState
+              title="Bộ câu hỏi công khai chưa khả dụng"
+              description="Hiện bạn chỉ có thể xem các bộ câu hỏi do chính mình đóng góp."
+            />
+          </section>
+        )}
+      </div>
     </>
   );
 }

@@ -35,12 +35,6 @@
   min-width: 0;
 }
 .chat-list-heading,
-.chat-main-heading {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  justify-content: space-between;
-}
 .chat-list-heading h1 {
   font-size: 1.5rem;
 }
@@ -95,15 +89,6 @@
   flex-direction: column;
   min-width: 0;
   height: 70vh;
-}
-.chat-main-heading {
-  justify-content: flex-start;
-  padding: 14px 18px;
-  border-bottom: 1px solid #e9e4e7;
-}
-.chat-main-heading .muted {
-  margin-left: auto;
-  font-size: 12px;
 }
 .chat-messages {
   flex: 1;

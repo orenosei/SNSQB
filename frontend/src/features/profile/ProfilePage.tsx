@@ -9,7 +9,7 @@ import {
   ShieldCheck,
   Users,
 } from "lucide-react";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Link, useLocation } from "react-router";
 import { Avatar, imageUrl } from "../../components/Avatar";
 import { ErrorNotice, Loading } from "../../components/Feedback";
@@ -84,6 +84,7 @@ function MyProfilePosts() {
 export function ProfilePage() {
   const { data: profile, isPending, error, refetch, isFetching } = useProfile();
   const location = useLocation();
+  const panelId = useId();
   const [tab, setTab] = useState<"about" | "posts">("about");
 
   if (isPending) return <Loading />;
@@ -196,8 +197,8 @@ export function ProfilePage() {
 
       <TabBar
         tabs={[
-          { id: "about", label: "Giới thiệu" },
-          { id: "posts", label: "Bài viết" },
+          { id: "about", panelId: `${panelId}-about`, label: "Giới thiệu" },
+          { id: "posts", panelId: `${panelId}-posts`, label: "Bài viết" },
           { id: "submissions", label: "Bộ câu hỏi", to: "/submissions" },
         ]}
         activeId={tab}
@@ -207,94 +208,96 @@ export function ProfilePage() {
         ariaLabel="Mục hồ sơ"
       />
 
-      {tab === "posts" ? (
-        <MyProfilePosts />
-      ) : (
-        <>
-          <section className="x-profile-section">
-            <h3>Thông tin cá nhân</h3>
-            <dl className="x-dl-grid">
-              <div>
-                <dt>
-                  <Mail size={15} /> Email
-                </dt>
-                <dd>{profile.email || "Chưa cập nhật"}</dd>
-              </div>
-              <div>
-                <dt>
-                  <CalendarDays size={15} /> Ngày sinh
-                </dt>
-                <dd>{dateLabel(profile.date_of_birth)}</dd>
-              </div>
-              <div>
-                <dt>
-                  <Users size={15} /> Giới tính
-                </dt>
-                <dd>
-                  {profile.gender === "MALE"
-                    ? "Nam"
-                    : profile.gender === "FEMALE"
-                      ? "Nữ"
-                      : "Chưa cập nhật"}
-                </dd>
-              </div>
-              <div>
-                <dt>
-                  <MapPin size={15} /> Múi giờ
-                </dt>
-                <dd>{profile.timezone || "Chưa cập nhật"}</dd>
-              </div>
-            </dl>
-          </section>
+      <div className="contents" id={`${panelId}-${tab}`} role="tabpanel" aria-labelledby={`${panelId}-${tab}-label`}>
+        {tab === "posts" ? (
+          <MyProfilePosts />
+        ) : (
+          <>
+            <section className="x-profile-section">
+              <h3>Thông tin cá nhân</h3>
+              <dl className="x-dl-grid">
+                <div>
+                  <dt>
+                    <Mail size={15} /> Email
+                  </dt>
+                  <dd>{profile.email || "Chưa cập nhật"}</dd>
+                </div>
+                <div>
+                  <dt>
+                    <CalendarDays size={15} /> Ngày sinh
+                  </dt>
+                  <dd>{dateLabel(profile.date_of_birth)}</dd>
+                </div>
+                <div>
+                  <dt>
+                    <Users size={15} /> Giới tính
+                  </dt>
+                  <dd>
+                    {profile.gender === "MALE"
+                      ? "Nam"
+                      : profile.gender === "FEMALE"
+                        ? "Nữ"
+                        : "Chưa cập nhật"}
+                  </dd>
+                </div>
+                <div>
+                  <dt>
+                    <MapPin size={15} /> Múi giờ
+                  </dt>
+                  <dd>{profile.timezone || "Chưa cập nhật"}</dd>
+                </div>
+              </dl>
+            </section>
 
-          <section className="x-profile-section">
-            <h3>Thông tin học tập</h3>
-            <dl className="x-dl-grid">
-              <div>
-                <dt>Trường / Khoa / Viện</dt>
-                <dd>{profile.school_faculty || "Chưa cập nhật"}</dd>
-              </div>
-              <div>
-                <dt>Chuyên ngành</dt>
-                <dd>{profile.major || "Chưa cập nhật"}</dd>
-              </div>
-              <div>
-                <dt>Lớp sinh hoạt</dt>
-                <dd>{profile.class_name || "Chưa cập nhật"}</dd>
-              </div>
-              <div>
-                <dt>Mã sinh viên / giảng viên</dt>
-                <dd>{profile.student_lecturer_code || "Chưa cập nhật"}</dd>
-              </div>
-            </dl>
-          </section>
+            <section className="x-profile-section">
+              <h3>Thông tin học tập</h3>
+              <dl className="x-dl-grid">
+                <div>
+                  <dt>Trường / Khoa / Viện</dt>
+                  <dd>{profile.school_faculty || "Chưa cập nhật"}</dd>
+                </div>
+                <div>
+                  <dt>Chuyên ngành</dt>
+                  <dd>{profile.major || "Chưa cập nhật"}</dd>
+                </div>
+                <div>
+                  <dt>Lớp sinh hoạt</dt>
+                  <dd>{profile.class_name || "Chưa cập nhật"}</dd>
+                </div>
+                <div>
+                  <dt>Mã sinh viên / giảng viên</dt>
+                  <dd>{profile.student_lecturer_code || "Chưa cập nhật"}</dd>
+                </div>
+              </dl>
+            </section>
 
-          <section className="x-profile-section">
-            <h3>Dấu ấn &amp; Cài đặt nhanh</h3>
-            <div className="x-profile-counts" style={{ marginTop: 0, marginBottom: 12 }}>
-              <span>
-                <strong>{valueOrEmpty(profile.total_proposed_questions)}</strong>{" "}
-                câu hỏi đề xuất
-              </span>
-              <span>
-                <strong>{valueOrEmpty(profile.gamification_points)}</strong> điểm
-                tích lũy
-              </span>
-            </div>
-            <div className="inline-actions">
-              <Link to="/my-posts" className="button button-secondary">
-                Tất cả bài viết <ChevronRight size={15} />
-              </Link>
-              <Link
-                to="/settings/account-deletion"
-                className="text-button"
-              >
-                Xóa tài khoản
-              </Link>
-            </div>
-          </section>
-        </>
-      )}
+            <section className="x-profile-section">
+              <h3>Dấu ấn &amp; Cài đặt nhanh</h3>
+              <div className="x-profile-counts" style={{ marginTop: 0, marginBottom: 12 }}>
+                <span>
+                  <strong>{valueOrEmpty(profile.total_proposed_questions)}</strong>{" "}
+                  câu hỏi đề xuất
+                </span>
+                <span>
+                  <strong>{valueOrEmpty(profile.gamification_points)}</strong> điểm
+                  tích lũy
+                </span>
+              </div>
+              <div className="inline-actions">
+                <Link to="/my-posts" className="button button-secondary">
+                  Tất cả bài viết <ChevronRight size={15} />
+                </Link>
+                <Link
+                  to="/settings/account-deletion"
+                  className="text-button"
+                >
+                  Xóa tài khoản
+                </Link>
+              </div>
+            </section>
+          </>
+        )}
+      </div>
     </div>
   );
 }

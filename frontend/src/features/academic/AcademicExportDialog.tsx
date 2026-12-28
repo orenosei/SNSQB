@@ -74,7 +74,7 @@ export function AcademicExportDialog({ fixedSubject, examId, onClose }: ExportTa
                 ].filter(Boolean).join(" · ")}
               </p>
             </div>
-          ) : <ErrorNotice message="Máy chủ chưa trả về liên kết tải tệp hợp lệ." />)}
+          ) : <ErrorNotice message="Chưa thể tải tệp. Vui lòng thử lại." />)}
         </div>
         <div className="exam-form-footer">
           <Button type="button" disabled={mutation.isPending} onClick={onClose}>Đóng</Button>

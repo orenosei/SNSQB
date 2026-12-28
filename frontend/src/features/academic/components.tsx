@@ -47,7 +47,9 @@ export function AcademicPage({
   const me = useProfile();
   const { pathname } = useLocation();
   const teaching = pathname.startsWith("/lecturer/");
-  if (me.data?.role === "STUDENT" && isLearningRoute(pathname)) {
+  const learning = isLearningRoute(pathname);
+  if (learning && me.isPending) return <Loading label="Đang tải không gian học tập…" />;
+  if (me.data?.role === "STUDENT" && learning) {
     const list = isLearningListRoute(pathname) && !onBack;
     return (
       <LearningLayout list={list} className={className} title={title ?? academicHeaderTitle(pathname)}
@@ -122,7 +124,7 @@ export const rejectionLabels: Record<string, string> = {
 };
 
 export function QuestionRejectionReason({ code, reason }: { code?: string; reason?: string }) {
-  const label = code ? rejectionLabels[code] || code : undefined;
+  const label = code ? rejectionLabels[code] || (reason ? undefined : "Lý do chưa được mô tả") : undefined;
   if (!label && !reason) return null;
   return <p className="academic-help">{[label, reason].filter(Boolean).join(" · ")}</p>;
 }
@@ -136,7 +138,7 @@ export function StatusBadge({ value, inline = false }: { value?: string; inline?
     <span
       className={`academic-badge${inline ? " academic-badge-inline" : ""} status-${value?.toLowerCase() || "unknown"}`}
     >
-      {value ? labels[value] || value : "Chưa có trạng thái"}
+      {value ? labels[value] || "Chưa rõ trạng thái" : "Chưa có trạng thái"}
     </span>
   );
 }

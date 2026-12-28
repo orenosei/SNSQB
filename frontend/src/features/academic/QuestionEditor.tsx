@@ -329,7 +329,7 @@ export function QuestionEditor({
                 }
                 options={[
                   { value: "HOMO_SAPIENS", label: "Tự biên soạn" },
-                  { value: "LLM", label: "Do AI/LLM tạo" },
+                  { value: "LLM", label: "Do AI tạo" },
                 ]}
               />
             </label>
@@ -356,7 +356,7 @@ export function QuestionEditor({
               onChange={(event) =>
                 onChange({ ...value, images: event.target.value })
               }
-              placeholder="Mỗi dòng một URL ảnh có sẵn"
+              placeholder="Mỗi dòng một liên kết ảnh"
             />
             <button
               type="button"

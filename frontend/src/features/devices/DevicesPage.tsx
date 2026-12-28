@@ -34,7 +34,7 @@ export function DevicesPage() {
       } else {
         setNotice(
           variables.action === "revoke"
-            ? "Máy chủ đã xác nhận thu hồi phiên của thiết bị."
+            ? "Thiết bị đã được đăng xuất."
             : "Đã xóa bản ghi thiết bị.",
         );
         await client.invalidateQueries({ queryKey: ["devices"] });
@@ -164,7 +164,7 @@ export function DevicesPage() {
               ? "Thu hồi phiên thiết bị?"
               : "Xóa bản ghi thiết bị?"
           }
-          description={`${target.action === "revoke" ? "Máy chủ sẽ thu hồi quyền truy cập của thiết bị được chọn." : "Bản ghi thiết bị sẽ bị xóa vĩnh viễn. Thao tác này khác với thu hồi phiên."}${current(target.device) ? " Bạn cũng sẽ đăng xuất trên trình duyệt này." : ""}`}
+          description={`${target.action === "revoke" ? "Thiết bị này sẽ mất quyền truy cập." : "Thông tin về thiết bị này sẽ bị xóa vĩnh viễn."}${current(target.device) ? " Bạn cũng sẽ đăng xuất trên trình duyệt này." : ""}`}
           confirmLabel={
             target.action === "revoke" ? "Thu hồi phiên" : "Xóa bản ghi"
           }

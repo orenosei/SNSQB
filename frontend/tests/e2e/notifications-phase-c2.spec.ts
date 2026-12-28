@@ -1,5 +1,22 @@
 import { expect, ok, signIn, test } from "./fixtures";
-import { goTo } from "./social-fixture";
+import { goTo, installSocialMock, socialState } from "./social-fixture";
+
+test("post notification opens the post directly and marks it as read", async ({ page }) => {
+  await installSocialMock(page, socialState());
+  await page.route("**/api/v1/notifications?*", route => route.fulfill({ json: ok({
+    unread_count: 1,
+    items: [{ notification_id: 77, title: "Có bình luận mới", type: "NEW_COMMENT",
+      target: { type: "POST", target_id: 10 }, metadata: { source: 55 } }],
+  }) }));
+  await page.route("**/api/v1/notifications/77/read", route => route.fulfill({ json: ok(null) }));
+  await signIn(page);
+  await goTo(page, "/notifications");
+  const read = page.waitForRequest(request => request.method() === "POST" && request.url().endsWith("/notifications/77/read"));
+  await page.getByRole("link", { name: "Có bình luận mới" }).click();
+  await read;
+  await expect(page).toHaveURL("/posts/10");
+  await expect(page.getByText("Cùng thảo luận về cấu trúc dữ liệu nhé!")).toBeVisible();
+});
 
 test("overlapping notification pages are deduplicated and read-all resyncs the unread badge", async ({ page }) => {
   let readAll = false;

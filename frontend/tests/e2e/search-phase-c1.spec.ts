@@ -7,6 +7,11 @@ test("ALL groups typed results, uses server offsets and opens a subject by ID", 
   const history: string[] = [];
   const term = "dữ liệu cơ sở";
   const subject = { type: "SUBJECT", subject: { subject_id: 7, subject_name: "Cơ sở dữ liệu", subject_code: "DB" } };
+  const question = { type: "QUESTION", question: {
+    question_id: 42, question_code: "DB_42", content: "Khóa chính dùng để làm gì?",
+    subject_name: "Cơ sở dữ liệu", difficulty: "UNCLASSIFIED", session_id: 12,
+    options: [{ key: "A", text: "Định danh bản ghi" }, { key: "B", text: "Sắp xếp bản ghi" }],
+  } };
   await page.route("**/api/v1/search/saved", route => {
     if (route.request().method() !== "POST") return route.fallback();
     history.push(route.request().postDataJSON().query);
@@ -17,7 +22,7 @@ test("ALL groups typed results, uses server offsets and opens a subject by ID", 
     queries.push(query);
     return route.fulfill({ json: ok({
       items: query.get("type") === "SUBJECT" || query.has("after")
-        ? [subject] : [{ type: "USER", user: profile }, subject],
+        ? [subject] : [{ type: "USER", user: profile }, question, subject],
       pagination: { has_next: query.get("type") === "ALL", after: 10 },
     }) });
   });
@@ -32,6 +37,12 @@ test("ALL groups typed results, uses server offsets and opens a subject by ID", 
   await field.press("Enter");
   await expect(page.getByRole("heading", { name: "Người dùng", exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Môn học", exact: true })).toBeVisible();
+  const questionResult = page.getByRole("region", { name: "Câu hỏi", exact: true });
+  await expect(questionResult.getByRole("heading", { name: question.question.content })).toBeVisible();
+  await expect(questionResult.getByText("Chưa phân loại")).toHaveCount(0);
+  await questionResult.getByRole("button", { name: "Xem chi tiết câu hỏi" }).click();
+  await expect(questionResult.getByText("Định danh bản ghi")).toBeVisible();
+  await expect(questionResult.getByRole("link", { name: "Luyện tập" })).toHaveAttribute("href", "/practice/12");
   await page.getByRole("button", { name: "Xem thêm", exact: true }).click();
   await expect.poll(() => queries.some(query => query.get("after") === "10" && query.get("query") === term)).toBe(true);
   await expect(page.getByRole("button", { name: "Xem thêm", exact: true })).toHaveCount(0);

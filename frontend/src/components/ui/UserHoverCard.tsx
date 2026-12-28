@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type ReactNode,
@@ -17,6 +18,7 @@ import {
 } from "../../features/people/api";
 import { useProfile } from "../../features/profile/api";
 import { validId } from "../../lib/cursor";
+import { activeOverlay, closestOverlay, observeAnchor, overlayPortalHost, overlayViewport } from "../../lib/overlay";
 
 export function UserHoverCard({
   userId,
@@ -35,11 +37,7 @@ export function UserHoverCard({
   const openTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [open, setOpen] = useState(false);
-  const [coords, setCoords] = useState<{ top: number; left: number; above: boolean }>({
-    top: 0,
-    left: 0,
-    above: false,
-  });
+  const cardRef = useRef<HTMLDivElement>(null);
 
   const canHover = validId(userId);
   const isSelf = validId(userId) && userId === me.data?.user_id;
@@ -60,36 +58,40 @@ export function UserHoverCard({
 
   useEffect(() => () => clearTimers(), []);
 
-  useEffect(() => {
-    if (!open) return;
+  useLayoutEffect(() => {
+    const trigger = triggerRef.current;
+    const card = cardRef.current;
+    if (!open || !trigger || !card) return;
+    const update = () => {
+      const rect = trigger.getBoundingClientRect();
+      const viewport = overlayViewport();
+      const gap = 8;
+      const gutter = 12;
+      const below = viewport.bottom - rect.bottom - gap - gutter;
+      const above = rect.top - viewport.top - gap - gutter;
+      card.style.maxWidth = `${Math.max(0, viewport.width - 2 * gutter)}px`;
+      const naturalHeight = card.scrollHeight + card.offsetHeight - card.clientHeight;
+      const placeAbove = below < naturalHeight && above > below;
+      card.style.maxHeight = `${Math.max(0, placeAbove ? above : below)}px`;
+      card.style.left = `${Math.max(viewport.left + gutter, Math.min(rect.left, viewport.right - card.offsetWidth - gutter))}px`;
+      card.style.top = `${placeAbove ? rect.top - gap - card.offsetHeight : rect.bottom + gap}px`;
+    };
+    const stopObserving = observeAnchor(trigger, card, update, () => setOpen(false));
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
+      if (event.key !== "Escape" || activeOverlay() !== closestOverlay(trigger)) return;
+      if (card.contains(document.activeElement)) {
+        event.preventDefault();
+        event.stopPropagation();
+        trigger.querySelector<HTMLElement>("a, button")?.focus({ preventScroll: true });
+      }
+      setOpen(false);
     };
-    const startY = window.scrollY;
-    const onScroll = () => {
-      if (Math.abs(window.scrollY - startY) > 36) setOpen(false);
-    };
-    document.addEventListener("keydown", onKeyDown);
-    window.addEventListener("scroll", onScroll, { passive: true });
+    document.addEventListener("keydown", onKeyDown, true);
     return () => {
-      document.removeEventListener("keydown", onKeyDown);
-      window.removeEventListener("scroll", onScroll);
+      stopObserving();
+      document.removeEventListener("keydown", onKeyDown, true);
     };
   }, [open]);
-
-  function computePosition() {
-    const rect = triggerRef.current?.getBoundingClientRect();
-    if (!rect) return;
-    const cardWidth = 300;
-    const estimatedHeight = 230;
-    const above = rect.bottom + estimatedHeight + 12 > window.innerHeight && rect.top > estimatedHeight;
-    const top = above ? rect.top - 8 : rect.bottom + 8;
-    const left = Math.max(
-      12,
-      Math.min(rect.left, window.innerWidth - cardWidth - 12),
-    );
-    setCoords({ top, left, above });
-  }
 
   function scheduleOpen() {
     if (!canHover) return;
@@ -98,7 +100,6 @@ export function UserHoverCard({
     }
     clearTimers();
     openTimer.current = setTimeout(() => {
-      computePosition();
       setOpen(true);
     }, 300);
   }
@@ -129,8 +130,8 @@ export function UserHoverCard({
         canHover &&
         createPortal(
           <div
-            className={`x-hover-card ${coords.above ? "x-hover-card-above" : ""}`}
-            style={{ top: coords.top, left: coords.left }}
+            ref={cardRef}
+            className="x-hover-card"
             role="dialog"
             aria-label={`Thông tin ${data?.full_name || name || "thành viên"}`}
             onMouseEnter={clearTimers}
@@ -198,7 +199,7 @@ export function UserHoverCard({
               )}
             </div>
           </div>,
-          document.body,
+          overlayPortalHost(triggerRef.current),
         )}
     </>
   );

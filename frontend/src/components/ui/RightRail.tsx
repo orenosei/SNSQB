@@ -10,14 +10,13 @@ import {
   Video,
 } from "lucide-react";
 import { Link, useLocation } from "react-router";
-import { StudentFeedRail } from "../../features/feed/StudentFeedRail";
+import type { ReactNode } from "react";
 import { useTheme } from "../../lib/theme";
 import { SearchTypeahead } from "./SearchTypeahead";
 
-export function RightRail({ lecturer = false, showStudyHighlights = false, exploring = false, searchQuery = "" }: {
+export function RightRail({ lecturer = false, studyHighlights, searchQuery = "" }: {
   lecturer?: boolean;
-  showStudyHighlights?: boolean;
-  exploring?: boolean;
+  studyHighlights?: ReactNode;
   searchQuery?: string;
 }) {
   const { isDark, toggleTheme } = useTheme();
@@ -27,11 +26,11 @@ export function RightRail({ lecturer = false, showStudyHighlights = false, explo
   return (
     <aside className="x-right-rail" aria-label="Khám phá và tiện ích">
       <div className="x-right-rail-sticky">
-        {!exploring && <SearchTypeahead initialQuery={searchQuery} />}
+        <SearchTypeahead initialQuery={searchQuery} />
 
-        {showStudyHighlights && <StudentFeedRail />}
+        {studyHighlights}
 
-        {!lecturer && !showStudyHighlights && !communityContext && <section className="x-widget-card" aria-label="Không gian học tập">
+        {!lecturer && !studyHighlights && !communityContext && <section className="x-widget-card" aria-label="Không gian học tập">
           <h2 className="x-widget-title">Học tập nổi bật</h2>
           <Link to="/question-bank" className="x-widget-row">
             <span className="x-widget-icon">
@@ -104,14 +103,6 @@ export function RightRail({ lecturer = false, showStudyHighlights = false, explo
           >
             {isDark ? <Sun size={18} aria-hidden="true" /> : <Moon size={18} aria-hidden="true" />}
           </button>
-          {!lecturer && <div className="x-right-links">
-            <Link to="/settings/devices">Thiết bị</Link>
-            <span>·</span>
-            <Link to="/settings/notifications">Thông báo</Link>
-            <span>·</span>
-            <Link to="/badges">Huy hiệu</Link>
-          </div>}
-          <p className="x-right-copy">© 2026 SNSQB Learning Community</p>
         </div>
       </div>
     </aside>

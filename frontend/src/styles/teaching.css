@@ -68,7 +68,7 @@
 .teaching-subtab[data-state="active"] { border-bottom-color:var(--x-accent); color:var(--x-text); }
 .teaching-subtab { --focus-offset:-2px; }
 .teaching-dialog-overlay { position:fixed; inset:0; z-index:100; background:var(--x-backdrop); backdrop-filter:blur(3px); }
-.teaching-dialog-content { position:fixed; top:50%; left:50%; transform:translate(-50%,-50%); z-index:101; width:min(94vw,560px); max-height:88dvh; overflow:auto; padding:0 20px 20px; background:var(--x-surface-elevated); color:var(--x-text); border:1px solid var(--x-border); border-radius:var(--x-radius-card); box-shadow:var(--x-shadow-float); }
+.teaching-dialog-content { position:fixed; inset:0; margin:auto; height:fit-content; z-index:101; width:min(94vw,560px); max-height:88dvh; overflow:auto; padding:0 20px 20px; background:var(--x-surface-elevated); color:var(--x-text); border:1px solid var(--x-border); border-radius:var(--x-radius-card); box-shadow:var(--x-shadow-float); }
 .teaching-dialog-header { display:flex; align-items:center; justify-content:space-between; margin:0 -20px 14px; padding:8px 16px; border-bottom:1px solid var(--x-border); }
 .teaching-dialog-header h2 { margin:0; font-size:18px; }
 

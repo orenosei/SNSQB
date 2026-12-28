@@ -527,7 +527,7 @@ function ExamCreateForm({ initialSubject, initialClass, origin, onClose }: {
             </div>
             <div className="exam-name-row">
               <label className="exam-field">Tiêu đề đề thi (tùy chọn)
-                <Input value={title} onChange={event => setTitle(event.target.value)} placeholder="Để trống để máy chủ tự đặt tên" />
+                <Input value={title} onChange={event => setTitle(event.target.value)} placeholder="Để trống để tự động đặt tên" />
               </label>
               <label className="exam-field">Số câu hỏi (tùy chọn)
                 <Input type="number" min={1} step={1} value={count} onChange={event => setCount(event.target.value)} />
