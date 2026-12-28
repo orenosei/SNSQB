@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router";
-import { Coins, Image } from "lucide-react";
+import { Check, Coins, Expand, Frame, Image, MessageCircle, ShoppingBag, Wallet } from "lucide-react";
 import { Avatar, imageUrl } from "../../components/Avatar";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { ErrorNotice } from "../../components/Feedback";
@@ -12,9 +12,8 @@ import { useProfile } from "../profile/api";
 import { api, type ApiEnvelope, errorMessage, unwrap } from "../../lib/api";
 import { formatTime, validId } from "../../lib/cursor";
 import type { CursorPaginationDto } from "../social/types";
-import { useRewardsPages } from "./api";
+import { useRewardBalance, useRewardsPages } from "./api";
 import { RewardResults } from "./RewardResults";
-import { useRewardBalance } from "./api";
 
 type CosmeticType = "AVATAR_FRAME" | "CHAT_BUBBLE";
 type Item = {
@@ -129,7 +128,10 @@ function CosmeticCatalog({ inventory }: { inventory: boolean }) {
             { value: "", label: "Mới nhất" }, { value: "PRICE_ASC", label: "Giá thấp đến cao" },
             { value: "PRICE_DESC", label: "Giá cao đến thấp" }, { value: "RARITY", label: "Độ hiếm" },
           ]} />}
-        {points != null && <span className="reward-balance"><Coins size={18} aria-hidden="true" /> <strong>{points}</strong> xu SQB</span>}
+        {points != null && <span className="reward-balance">
+          <span className="reward-wallet-icon"><Wallet size={25} aria-hidden="true" /></span>
+          <span><small>Số dư</small><strong>{points} <span>xu SQB</span></strong></span>
+        </span>}
       </div>
       {inventory && first && (
         <div className="surface reward-equipped">
@@ -152,110 +154,128 @@ function CosmeticCatalog({ inventory }: { inventory: boolean }) {
       {change.isError && !buying && !unequipping && (
         <ErrorNotice message={errorMessage(change.error)} />
       )}
-      <RewardResults
-        query={query}
-        empty={
-          inventory
-            ? "Kho chưa có vật phẩm phù hợp"
-            : "Chưa có vật phẩm phù hợp"
-        }
-      >
-        {!!items.length && (
-          <div className="rewards-grid reward-shop-grid">
-            {items.map((item) => {
-              const image = imageUrl(item.asset_url);
-              const equipped =
-                item.type != null &&
-                first?.currently_equipped?.[item.type]?.cosmetic_id ===
-                  item.cosmetic_id;
-              const expires = item.available_until
-                ? Date.parse(item.available_until)
-                : NaN;
-              const expired = expires <= Date.now();
-              const canBuy =
-                validId(item.cosmetic_id) &&
-                item.price != null &&
-                !item.owned &&
-                !expired &&
-                (first?.user_points == null || first.user_points >= item.price);
-              return (
-                <article
-                  className="surface rewards-panel cosmetic-card"
-                  key={item.cosmetic_id}
-                >
-                  <button type="button" className="cosmetic-preview" aria-label={`Xem trước ${item.name || "vật phẩm"}`} onClick={() => setPreview(item)}>
-                    {image ? (
-                      <img
-                        src={image}
-                        alt=""
-                        loading="lazy"
-                        referrerPolicy="no-referrer"
-                      />
-                    ) : (
-                      <Image size={32} aria-hidden="true" />
-                    )}
-                  </button>
-                  <h2>{item.name || "Vật phẩm"}</h2>
-                  <p className="muted">
-                    {[
-                      item.type && typeNames[item.type],
-                      item.rarity && (rarities[item.rarity] || item.rarity),
-                    ]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </p>
-                  {item.description && <p>{item.description}</p>}
-                  {item.available_until && (
-                    <p>
-                      {inventory ? "Hạn sở hữu" : "Mở bán đến"} ·{" "}
-                      {formatTime(item.available_until)}
-                    </p>
-                  )}
-                  {!inventory && item.price != null && <strong className="reward-item-price"><Coins size={16} aria-hidden="true" /> {item.price} xu</strong>}
-                  {inventory ? (
-                    <button
-                      className="button button-secondary"
-                      disabled={
-                        change.isPending ||
-                        !validId(item.cosmetic_id) ||
-                        !item.type ||
-                        (expired && !equipped)
-                      }
-                      onClick={() => {
-                        if (equipped) {
-                          change.reset();
-                          setUnequipping(item);
-                        } else change.mutate({ action: "equip", id: item.cosmetic_id });
-                      }}
-                    >
-                      {equipped ? "Tháo vật phẩm" : "Trang bị"}
+      <div className="reward-shop-results">
+        <RewardResults
+          query={query}
+          empty={
+            inventory
+              ? "Kho chưa có vật phẩm phù hợp"
+              : "Chưa có vật phẩm phù hợp"
+          }
+        >
+          {query.isSuccess && !items.length ? (
+            <div className="reward-shop-empty">
+              <span className="reward-icon"><ShoppingBag size={35} aria-hidden="true" /></span>
+              <h2>{inventory ? "Tủ đồ chưa có vật phẩm phù hợp" : "Chưa có vật phẩm phù hợp"}</h2>
+            </div>
+          ) : !!items.length && (
+            <div className="rewards-grid reward-shop-grid">
+              {items.map((item) => {
+                const image = imageUrl(item.asset_url);
+                const equipped =
+                  item.type != null &&
+                  first?.currently_equipped?.[item.type]?.cosmetic_id ===
+                    item.cosmetic_id;
+                const expires = item.available_until
+                  ? Date.parse(item.available_until)
+                  : NaN;
+                const expired = expires <= Date.now();
+                const insufficientBalance = first?.user_points != null && item.price != null && first.user_points < item.price;
+                const canBuy =
+                  validId(item.cosmetic_id) &&
+                  item.price != null &&
+                  !item.owned &&
+                  !expired &&
+                  !insufficientBalance;
+                return (
+                  <article
+                    className="surface cosmetic-card"
+                    key={item.cosmetic_id}
+                    data-rarity={item.rarity}
+                    data-type={item.type}
+                  >
+                    <button type="button" className="cosmetic-preview" aria-label={`Xem trước ${item.name || "vật phẩm"}`} onClick={() => setPreview(item)}>
+                      {(item.rarity || equipped || item.owned) && <span className="cosmetic-badges">
+                        {item.rarity && <span>{rarities[item.rarity] || item.rarity}</span>}
+                        {(equipped || (!inventory && item.owned)) && <span className="cosmetic-owned">
+                          <Check size={13} aria-hidden="true" /> {equipped ? "Đang trang bị" : "Đã sở hữu"}
+                        </span>}
+                      </span>}
+                      {image && item.type === "AVATAR_FRAME" ? (
+                        <Avatar name={profile?.full_name} url={profile?.avatar_url} frame={image} large />
+                      ) : image ? (
+                        <img
+                          src={image}
+                          alt=""
+                          loading="lazy"
+                          referrerPolicy="no-referrer"
+                        />
+                      ) : (
+                        item.type === "AVATAR_FRAME" ? <Frame size={48} aria-hidden="true" />
+                          : item.type === "CHAT_BUBBLE" ? <MessageCircle size={48} aria-hidden="true" />
+                            : <Image size={42} aria-hidden="true" />
+                      )}
+                      <span className="cosmetic-expand"><Expand size={17} aria-hidden="true" /></span>
                     </button>
-                  ) : (
-                    <button
-                      className="button button-primary"
-                      disabled={!canBuy || change.isPending}
-                      onClick={() => {
-                        change.reset();
-                        setBuying(item);
-                      }}
-                    >
-                      {item.owned
-                        ? "Đã sở hữu"
-                        : expired
-                          ? "Đã hết hạn"
-                          : item.price == null
-                            ? "Chưa có giá"
-                            : "Mua"}
-                    </button>
-                  )}
-                </article>
-              );
-            })}
-          </div>
-        )}
-      </RewardResults>
+                    <div className="cosmetic-content">
+                      <h2>{item.name || "Vật phẩm"}</h2>
+                      {item.type && <p className="muted">{typeNames[item.type]}</p>}
+                      {item.description && <p>{item.description}</p>}
+                      {item.available_until && (
+                        <p>
+                          {inventory ? "Hạn sở hữu" : "Mở bán đến"} ·{" "}
+                          {formatTime(item.available_until)}
+                        </p>
+                      )}
+                      <div className="cosmetic-actions">
+                      {!inventory && item.price != null && <strong className="reward-item-price"><Coins size={16} aria-hidden="true" /> {item.price} xu</strong>}
+                      {inventory ? (
+                        <button
+                          className="button button-secondary"
+                          disabled={
+                            change.isPending ||
+                            !validId(item.cosmetic_id) ||
+                            !item.type ||
+                            (expired && !equipped)
+                          }
+                          onClick={() => {
+                            if (equipped) {
+                              change.reset();
+                              setUnequipping(item);
+                            } else change.mutate({ action: "equip", id: item.cosmetic_id });
+                          }}
+                        >
+                          {equipped ? "Tháo vật phẩm" : "Trang bị"}
+                        </button>
+                      ) : (
+                        <button
+                          className="button button-primary"
+                          disabled={!canBuy || change.isPending}
+                          onClick={() => {
+                            change.reset();
+                            setBuying(item);
+                          }}
+                        >
+                          {item.owned
+                            ? "Đã sở hữu"
+                            : expired
+                              ? "Đã hết hạn"
+                              : item.price == null
+                                ? "Chưa có giá"
+                                : insufficientBalance ? "Không đủ xu" : "Mua"}
+                        </button>
+                      )}
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </RewardResults>
+      </div>
       {preview && (
-        <Modal title={preview.name || "Xem trước vật phẩm"} onClose={() => setPreview(undefined)}>
+        <Modal title={preview.name || "Xem trước vật phẩm"} className="reward-preview-modal" onClose={() => setPreview(undefined)}>
           <div className="reward-preview-dialog">
             {preview.type === "AVATAR_FRAME" ? (
               <Avatar name={profile?.full_name} url={profile?.avatar_url} frame={preview.asset_url} large />

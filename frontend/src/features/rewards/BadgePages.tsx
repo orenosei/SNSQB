@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { isAxiosError } from "axios";
-import { Award } from "lucide-react";
+import { Award, Check, Feather, Flame, LibraryBig, LockKeyhole, PenLine, ShieldCheck, Trophy, UsersRound } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams, useSearchParams } from "react-router";
 import { imageUrl } from "../../components/Avatar";
@@ -70,6 +70,29 @@ const tiers: Record<string, string> = {
   PLATINUM: "Bạch kim",
 };
 
+const badgeSymbols = {
+  APPROVED_QUESTIONS: Feather,
+  PROPOSED_QUESTIONS: PenLine,
+  REVIEWED_SESSIONS: ShieldCheck,
+  ACCEPTED_FRIENDS: UsersRound,
+  PUBLIC_POINTS: LibraryBig,
+  STUDY_STREAK: Flame,
+  LEADERBOARD_RANK: Trophy,
+  MANUAL_GRANT: Award,
+};
+
+function badgeSymbol(badge: Badge) {
+  const name = badge.name?.toLocaleLowerCase("vi-VN") ?? "";
+  if (name.includes("gác cổng")) return ShieldCheck;
+  if (name.includes("kho tàng")) return LibraryBig;
+  if (name.includes("bút")) return Feather;
+  if (name.includes("biên soạn")) return PenLine;
+  if (name.includes("kết nối")) return UsersRound;
+  if (name.includes("ngọn lửa") || name.includes("chuyên cần")) return Flame;
+  if (name.includes("quán quân")) return Trophy;
+  return badge.badge_trigger_event ? badgeSymbols[badge.badge_trigger_event] ?? Award : Award;
+}
+
 function BadgeCard({
   badge,
   detail = false,
@@ -80,12 +103,22 @@ function BadgeCard({
   earned?: boolean;
 }) {
   const icon = imageUrl(badge.icon_url);
+  const Symbol = badgeSymbol(badge);
   const criterion = criterionLabel(badge);
+  const threshold = (badge.criteria as BadgeCriteriaDetails | undefined)?.threshold;
+  const duplicatesDescription = !!criterion && !!badge.description && (
+    badge.description.toLocaleLowerCase("vi-VN").includes(criterion.toLocaleLowerCase("vi-VN")) ||
+    (validId(threshold) && badge.description.match(/\d+/g)?.includes(String(threshold)))
+  );
+  const retired = badge.active === false;
   return (
-    <article className="surface rewards-panel badge-card" data-tier={badge.badge_tier} data-earned={earned}>
-      <span className="reward-badge-icon">
-        {icon ? <img src={icon} alt="" loading="lazy" referrerPolicy="no-referrer" /> : <Award aria-hidden="true" />}
-      </span>
+    <article className="surface badge-card" data-tier={badge.badge_tier} data-earned={earned} data-retired={retired || undefined}>
+      <div className="reward-badge-stage">
+        <span className="reward-badge-icon">
+          {icon ? <img src={icon} alt="" loading="lazy" referrerPolicy="no-referrer" /> : <Symbol aria-hidden="true" />}
+        </span>
+        {badge.badge_tier && <span className="reward-badge-tier">{tiers[badge.badge_tier] || badge.badge_tier}</span>}
+      </div>
       <div>
         <h2>
           {detail || !validId(badge.badge_id) ? (
@@ -96,12 +129,13 @@ function BadgeCard({
             </Link>
           )}
         </h2>
-        {badge.badge_tier && (
-          <p className="reward-badge-tier">{tiers[badge.badge_tier] || badge.badge_tier}</p>
-        )}
         {badge.description && <p>{badge.description}</p>}
-        {earned != null && <span className={`academic-badge ${earned ? "status-approved" : "status-unknown"}`}>{earned ? "Đã đạt" : "Chưa đạt"}</span>}
-        {criterion && <p>{criterion}</p>}
+        {criterion && !duplicatesDescription && <p>{criterion}</p>}
+        {(earned || (!retired && earned === false)) && (
+          <span className={`academic-badge reward-badge-status ${earned ? "status-approved" : "status-unknown"}`}>
+            {earned ? <Check size={13} aria-hidden="true" /> : <LockKeyhole size={13} aria-hidden="true" />} {earned ? "Đã đạt" : "Chưa đạt"}
+          </span>
+        )}
         {detail && badge.badge_trigger_event && badge.badge_trigger_event !== "MANUAL_GRANT" && (
           <p className="muted">{events[badge.badge_trigger_event]}</p>
         )}
@@ -109,13 +143,13 @@ function BadgeCard({
         {detail && badge.total_earned_users != null && (
           <p>{badge.total_earned_users} người đã nhận</p>
         )}
-        {badge.active === false && <p className="muted">Đã ngừng trao</p>}
+        {retired && <span className="academic-badge status-unknown">Đã ngừng trao</span>}
       </div>
     </article>
   );
 }
 
-function BadgeList({ path, tier, onTier }: { path: string; tier?: string; onTier?: (tier: string) => void }) {
+function BadgeList({ path, tier }: { path: string; tier?: string }) {
   const catalog = path === "/badges";
   const query = useBadgeCollection(path);
   const own = useBadgeCollection("/badges/me", catalog);
@@ -131,12 +165,6 @@ function BadgeList({ path, tier, onTier }: { path: string; tier?: string; onTier
   return (
     <>
       {catalog && own.isError && <QueryError error={own.error} retry={() => void own.refetch()} />}
-      {onTier && !!query.data?.length && (
-        <div className="reward-toolbar">
-          <SelectMenu variant="compact" ariaLabel="Cấp huy hiệu" value={tier || ""} onChange={onTier}
-            options={[{ value: "", label: "Mọi cấp huy hiệu" }, ...Object.entries(tiers).map(([value, label]) => ({ value, label }))]} />
-        </div>
-      )}
       {badges.length ? (
         <div className="rewards-grid reward-badge-grid">
           {badges.map(badge => (
@@ -154,11 +182,15 @@ export function BadgeCollection() {
   const [tier, setTier] = useState("");
   return (
     <>
-      <TabBar variant="segmented" activeId={active} ariaLabel="Bộ sưu tập huy hiệu" tabs={[
-        { id: "mine", label: "Của tôi", to: "/rewards?tab=badges" },
-        { id: "catalog", label: "Danh mục", to: "/rewards?tab=badges&view=catalog" },
-      ]} />
-      <BadgeList path={active === "mine" ? "/badges/me" : "/badges"} tier={tier} onTier={setTier} />
+      <div className="reward-toolbar reward-collection-toolbar">
+        <TabBar variant="segmented" activeId={active} ariaLabel="Bộ sưu tập huy hiệu" tabs={[
+          { id: "mine", label: "Của tôi", to: "/rewards?tab=badges" },
+          { id: "catalog", label: "Danh mục", to: "/rewards?tab=badges&view=catalog" },
+        ]} />
+        <SelectMenu variant="compact" ariaLabel="Cấp huy hiệu" value={tier} onChange={setTier}
+          options={[{ value: "", label: "Mọi cấp huy hiệu" }, ...Object.entries(tiers).map(([value, label]) => ({ value, label }))]} />
+      </div>
+      <BadgeList path={active === "mine" ? "/badges/me" : "/badges"} tier={tier} />
     </>
   );
 }
@@ -173,7 +205,7 @@ export function BadgeDetailPage() {
     queryFn: ({ signal }) => readRewards<Badge>(path, signal),
   });
   return (
-    <div className="x-feed-page">
+    <div className="x-feed-page reward-badge-page">
       <StickyHeader title="Chi tiết huy hiệu" backTo="/rewards?tab=badges&view=catalog" />
       <div className="x-rewards-body rewards-page">
         {!id ? (

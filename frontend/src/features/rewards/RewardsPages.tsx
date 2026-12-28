@@ -6,9 +6,9 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { Link, Navigate, useLocation, useSearchParams } from "react-router";
-import { ArrowLeft, Award, Check, Coins, Crown, Flame, Gift, History, LayoutDashboard, Medal, ShoppingBag, Target, Trophy } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowUpRight, Award, BookOpen, CalendarCheck, Check, Clock3, Coins, Crown, Flame, Gift, History, LayoutDashboard, Medal, ShoppingBag, Target, Trophy } from "lucide-react";
 import { SearchForm } from "../../components/SearchForm";
-import { Avatar } from "../../components/Avatar";
+import { Avatar, imageUrl } from "../../components/Avatar";
 import { Loading, ErrorNotice } from "../../components/Feedback";
 import { FieldFeedback } from "../../components/FieldFeedback";
 import {
@@ -20,7 +20,7 @@ import { StickyHeader } from "../../components/ui/StickyHeader";
 import { TabBar } from "../../components/ui/TabBar";
 import type { Game1PredictionRequest, LeaderboardEntryDto, LeaderboardResponse, LeaderboardSearchResponse } from "../../lib/contracts/v2";
 import { api, ApiError, type ApiEnvelope, errorMessage, unwrap } from "../../lib/api";
-import { nextCursor, routeId, validId } from "../../lib/cursor";
+import { formatTime, nextCursor, routeId, validId } from "../../lib/cursor";
 import { useSubjects } from "../academic/api";
 import { MoreGames, challenges } from "./MoreGames";
 import { BadgeCollection } from "./BadgePages";
@@ -53,7 +53,7 @@ type PredictionClass = {
 const maximumParticipants = 1_000_000;
 const validParticipantCount = (n: number) => Number.isInteger(n) && n >= 1 && n <= maximumParticipants;
 
-function RewardsSummaryStrip() {
+function RewardsOverview() {
   const checkIn = useQuery({
     queryKey: ["rewards", "/games/check-in"],
     queryFn: ({ signal }) => readRewards<CheckIn>("/games/check-in", signal),
@@ -75,6 +75,10 @@ function RewardsSummaryStrip() {
   const streak = checkIn.data?.current_streak;
   const coins = shop.data?.user_points;
   const badgeCount = myBadges.data?.length;
+  const recent = (myBadges.data ?? [])
+    .filter(badge => validId(badge.badge_id) && Number.isFinite(Date.parse(badge.earned_at ?? "")))
+    .sort((a, b) => Date.parse(b.earned_at!) - Date.parse(a.earned_at!))
+    .slice(0, 3);
   const stats = [
     { label: "Xu SQB", value: coins, to: "/rewards?tab=shop", icon: Coins, tone: "gold" },
     { label: "Chuỗi điểm danh", value: streak == null ? undefined : `${streak} ngày`, to: "#check-in", icon: Flame, tone: "orange" },
@@ -82,15 +86,38 @@ function RewardsSummaryStrip() {
     { label: "Huy hiệu đã đạt", value: badgeCount, to: "/rewards?tab=badges", icon: Award, tone: "purple" },
   ];
   return (
-    <div className="rewards-summary-grid" aria-label="Tổng quan thành tích">
-      {stats.map(({ label, value, to, icon: Icon, tone }) => (
-        <Link key={label} className="rewards-stat-tile" data-reward-tone={tone} to={to}>
-          <span className="reward-icon"><Icon size={19} aria-hidden="true" /></span>
-          <strong className="rewards-stat-value">{value ?? "—"}</strong>
-          <span className="rewards-stat-label">{label}</span>
-        </Link>
-      ))}
-    </div>
+    <>
+      <CheckInPanel />
+      <div className="rewards-summary-grid" aria-label="Tổng quan thành tích">
+        {stats.map(({ label, value, to, icon: Icon, tone }) => (
+          <Link key={label} className="rewards-stat-tile" data-reward-tone={tone} to={to} reloadDocument={to.startsWith("#")}>
+            <Icon className="reward-stat-watermark" aria-hidden="true" />
+            <span className="reward-stat-top">
+              <span className="reward-icon"><Icon size={30} aria-hidden="true" /></span>
+              <ArrowUpRight size={18} aria-hidden="true" />
+            </span>
+            <strong className="rewards-stat-value">{value ?? "—"}</strong>
+            <span className="rewards-stat-label">{label}</span>
+          </Link>
+        ))}
+      </div>
+      {!!recent.length && <section className="surface rewards-panel reward-recent">
+        <h2>Huy hiệu gần đây</h2>
+        <ul className="rewards-list">
+          {recent.map(badge => {
+            const icon = imageUrl(badge.icon_url);
+            return <li key={badge.badge_id}>
+              <Link to={`/badges/${badge.badge_id}`}>
+                <span className="reward-icon" data-reward-tone="purple">
+                  {icon ? <img src={icon} alt="" loading="lazy" /> : <Award size={18} aria-hidden="true" />}
+                </span>
+                <span><strong>{badge.name || "Huy hiệu"}</strong><small>{formatTime(badge.earned_at)}</small></span>
+              </Link>
+            </li>;
+          })}
+        </ul>
+      </section>}
+    </>
   );
 }
 
@@ -149,9 +176,15 @@ function CheckInPanel() {
   const nextClaimDay = checkedToday ? cycleDay : cycleDay + 1;
   const progressPercent = Math.min(100, Math.round((cycleDay / 7) * 100));
   return (
-    <section id="check-in" className="checkin-hero">
-      <div className="game-section-head">
-        <h2>Điểm danh hằng ngày</h2>
+    <section id="check-in" className="checkin-hero" aria-labelledby="check-in-title">
+      <div className="checkin-header">
+        <div className="checkin-identity">
+          <span className="checkin-emblem"><Flame size={36} aria-hidden="true" /></span>
+          <div>
+            <h2 id="check-in-title">Điểm danh hằng ngày</h2>
+            <p><strong>{streak}</strong> ngày liên tiếp</p>
+          </div>
+        </div>
         {checkedToday ? (
           <span className="checkin-complete"><Check size={17} aria-hidden="true" /> Đã điểm danh hôm nay</span>
         ) : (
@@ -174,15 +207,13 @@ function CheckInPanel() {
                 isToday ? "checkin-day-today" : ""
               } ${item.bonus ? "checkin-day-bonus" : ""}`}
             >
+              <span className="checkin-day-node">
+                {item.bonus ? <Gift size={27} aria-hidden="true" /> : done ? <Check size={20} aria-hidden="true" /> : <Coins size={18} aria-hidden="true" />}
+                {item.bonus && done && <Check className="checkin-bonus-check" size={14} aria-hidden="true" />}
+              </span>
               <span className="checkin-day-label">Ngày {item.day}</span>
-              {done ? (
-                <Check size={18} aria-label="Đã nhận" />
-              ) : item.bonus ? (
-                <Gift size={18} aria-hidden="true" />
-              ) : (
-                <Coins size={18} aria-hidden="true" />
-              )}
               <span className="checkin-day-reward">+{item.reward} xu</span>
+              {done && <span className="sr-only">Đã nhận</span>}
             </div>
           );
         })}
@@ -191,9 +222,9 @@ function CheckInPanel() {
       <div className="checkin-progress-wrap">
         <div className="game-section-head">
           <span className="x-post-meta">Tiến độ chuỗi</span>
-          <strong className="x-post-meta">{cycleDay}/7 ngày</strong>
+          <strong>{cycleDay}/7 ngày</strong>
         </div>
-        <div className="checkin-progress-track" aria-hidden="true">
+        <div className="checkin-progress-track" role="progressbar" aria-label="Tiến độ chuỗi" aria-valuemin={0} aria-valuemax={7} aria-valuenow={cycleDay}>
           <div className="checkin-progress-fill" style={{ width: `${progressPercent}%` }} />
         </div>
       </div>
@@ -215,8 +246,9 @@ function Leaderboard() {
   const [params, setParams] = useSearchParams();
   const subjectId = routeId(params.get("subject") ?? undefined);
   const anchor = routeId(params.get("anchor") ?? undefined);
-  const [scope, setScope] = useState(subjectId ? "subject" : "semester");
-  const bySubject = subjectId !== undefined || scope === "subject";
+  const [chooseSubject, setChooseSubject] = useState(false);
+  const bySubject = subjectId !== undefined || chooseSubject;
+  const waitingForSubject = bySubject && subjectId === undefined;
   const subjects = useSubjects(bySubject);
   const [draft, setDraft] = useState("");
   const [keyword, setKeyword] = useState("");
@@ -224,6 +256,7 @@ function Leaderboard() {
   const filters = subjectId ? { period: "SUBJECT", subject_id: subjectId } : { period: "SEMESTER" };
   const query = useInfiniteQuery({
     queryKey: ["rewards", "leaderboard", filters, anchor],
+    enabled: !waitingForSubject,
     initialPageParam: {} as { after?: number; before?: number },
     queryFn: ({ pageParam, signal }) => readRewards<LeaderboardResponse>(
       "/games/leaderboard", signal,
@@ -242,7 +275,7 @@ function Leaderboard() {
   });
   const search = useInfiniteQuery({
     queryKey: ["rewards", "leaderboard-search", filters, keyword],
-    enabled: !!keyword,
+    enabled: !!keyword && !waitingForSubject,
     initialPageParam: undefined as string | undefined,
     queryFn: ({ pageParam, signal }) => readRewards<LeaderboardSearchResponse>(
       "/games/leaderboard/search", signal, { ...filters, q: keyword, after: pageParam },
@@ -271,43 +304,45 @@ function Leaderboard() {
   return (
     <>
       <div className="reward-toolbar">
-      <SearchForm
-        compact searchInput
-        label="Tìm thành viên trong bảng xếp hạng"
-        placeholder="Tìm theo tên hoặc mã người dùng"
-        value={draft}
-        onChange={(value) => {
-          setDraft(value);
-          if (searchError && (!value.trim() || value.trim().length >= 2)) {
+        <SearchForm
+          compact searchInput
+          label="Tìm thành viên trong bảng xếp hạng"
+          placeholder="Tìm theo tên hoặc mã người dùng"
+          value={draft}
+          onChange={(value) => {
+            setDraft(value);
+            if (searchError && (!value.trim() || value.trim().length >= 2)) {
+              setSearchError("");
+            }
+          }}
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (waitingForSubject) return;
+            const trimmed = draft.trim();
+            if (!trimmed) {
+              setSearchError("");
+              setKeyword("");
+              return;
+            }
+            if (trimmed.length < 2) {
+              setKeyword("");
+              setSearchError("Vui lòng nhập ít nhất 2 ký tự để tìm thành viên trong bảng xếp hạng.");
+              return;
+            }
             setSearchError("");
-          }
-        }}
-        onSubmit={(event) => {
-          event.preventDefault();
-          const trimmed = draft.trim();
-          if (!trimmed) {
-            setSearchError("");
-            setKeyword("");
-            return;
-          }
-          if (trimmed.length < 2) {
-            setKeyword("");
-            setSearchError("Vui lòng nhập ít nhất 2 ký tự để tìm thành viên trong bảng xếp hạng.");
-            return;
-          }
-          setSearchError("");
-          setKeyword(trimmed);
-        }}
-      />
+            setKeyword(trimmed);
+          }}
+        />
         <SelectMenu variant="compact" ariaLabel="Phạm vi xếp hạng" value={bySubject ? "subject" : "semester"}
           onChange={value => {
-            setScope(value);
-            if (value === "semester") { setDraft(""); setKeyword(""); setSearchError(""); updateScope(""); }
+            setChooseSubject(value === "subject");
+            setDraft(""); setKeyword(""); setSearchError("");
+            if (value === "semester") updateScope("");
           }}
           options={[{ value: "semester", label: "Toàn học kỳ" }, { value: "subject", label: "Theo môn học" }]} />
         {bySubject && <SelectMenu variant="compact" ariaLabel="Môn học xếp hạng" value={String(subjectId ?? "")}
           disabled={subjects.isPending}
-          onChange={subject => { setDraft(""); setKeyword(""); setSearchError(""); updateScope(subject); }}
+          onChange={subject => { setChooseSubject(!subject); setDraft(""); setKeyword(""); setSearchError(""); updateScope(subject); }}
           options={[
             { value: "", label: "Chọn môn học" },
             ...(subjects.data ?? []).filter(item => validId(item.subject_id)).map(item => ({
@@ -317,82 +352,90 @@ function Leaderboard() {
       </div>
       {bySubject && subjects.isError && <QueryError error={subjects.error} retry={() => void subjects.refetch()} />}
       <FieldFeedback id="leaderboard-search-error" message={searchError || undefined} />
-      {keyword && (
-        <section aria-label="Kết quả tìm thành viên" className="surface rewards-panel">
-          <RewardResults query={search} empty="Không tìm thấy thành viên trong phạm vi này">
-            {matches.length > 0 && <ul className="rewards-list">
-              {matches.map(entry => (
-                <li key={entry.user_id} className="rewards-row">
-                  <Avatar name={entry.full_name} url={entry.avatar_url} frame={entry.frame_url} />
-                  <span>{entry.full_name || "Người dùng"}</span>
-                  <button className="text-button rewards-end"
-                    aria-label={`Định vị ${entry.full_name || "người dùng"}`}
-                    onClick={() => { updateScope(String(subjectId ?? ""), entry.user_id); setKeyword(""); }}>
-                    Định vị
-                  </button>
-                </li>
-              ))}
-            </ul>}
-          </RewardResults>
-        </section>
-      )}
-      {rank && (
-        <section className="surface rewards-panel reward-my-rank" aria-label="Vị trí của tôi">
-          <Avatar name={me?.full_name} url={me?.avatar_url} frame={me?.frame_url} />
-          <div><span>Vị trí của tôi</span><strong>{rank.rank && rank.rank > 0 ? `#${rank.rank}` : "Chưa có thứ hạng"}</strong></div>
-          {rank.total_points != null && <span className="rewards-end"><strong>{rank.total_points}</strong> điểm</span>}
-        </section>
-      )}
-      {podium.some(Boolean) && (
-        <div className="reward-podium" aria-label="Bục vinh danh">
-          {podium.map((entry, index) => entry ? (
-            <Link className="surface reward-podium-place" data-place={entry.rank} key={entry.user_id} to={`/users/${entry.user_id}`}>
-              <span className="reward-podium-medal">{entry.rank === 1 ? <Crown size={18} aria-hidden="true" /> : <Medal size={16} aria-hidden="true" />} #{entry.rank}</span>
-              <Avatar name={entry.full_name} url={entry.avatar_url} frame={entry.frame_url} />
-              <strong>{entry.full_name || "Người dùng"}</strong>
-              {entry.total_points != null && <span>{entry.total_points} điểm</span>}
-            </Link>
-          ) : <div key={index} aria-hidden="true" />)}
-        </div>
-      )}
-      {anchor && <button className="text-button" onClick={() => updateScope(String(subjectId ?? ""))}>Về đầu bảng xếp hạng</button>}
-      {query.hasPreviousPage && (
-        <button className="button button-secondary" disabled={query.isFetching}
-          onClick={() => void query.fetchPreviousPage()}>Tải hạng trước</button>
-      )}
-      <RewardResults query={query} empty="Chưa có dữ liệu xếp hạng">
-        {!!entries.length && <ul className="surface rewards-list reward-rank-list" aria-label="Bảng xếp hạng">
-          <li className="rewards-row reward-rank-head" aria-hidden="true"><span>Hạng</span><span>Thành viên</span><span className="rewards-end">Điểm</span></li>
-          {entries.map(entry => {
-            return (
-              <li
-                key={entry.user_id}
-                className="rewards-row" data-current-user={entry.is_current_user || undefined}
-                ref={entry.user_id === anchor ? anchorRow : undefined}
-                tabIndex={entry.user_id === anchor ? -1 : undefined}
-                aria-current={entry.user_id === anchor ? "location" : undefined}
-              >
-                <span className={`lb-rank-badge ${entry.rank && entry.rank <= 3 ? `lb-rank-${entry.rank}` : ""}`}>
-                  {entry.rank === 1 ? (
-                    <Trophy size={16} aria-label="Hạng 1" />
-                  ) : entry.rank === 2 || entry.rank === 3 ? (
-                    <Medal size={16} aria-label={`Hạng ${entry.rank}`} />
-                  ) : null}
-                  #{entry.rank ?? "—"}
-                </span>
-                <Link className="reward-ranked-user" to={`/users/${entry.user_id}`}>
-                  <Avatar name={entry.full_name} url={entry.avatar_url} frame={entry.frame_url} />
-                  <span>{entry.full_name || "Người dùng"}{entry.is_current_user ? " (Bạn)" : ""}</span>
+      {waitingForSubject && <EmptyState title="Chọn môn học để xem xếp hạng" />}
+      {!waitingForSubject && <>
+        {keyword && (
+          <section aria-label="Kết quả tìm thành viên" className="surface rewards-panel">
+            <RewardResults query={search} empty="Không tìm thấy thành viên trong phạm vi này">
+              {matches.length > 0 && <ul className="rewards-list">
+                {matches.map(entry => (
+                  <li key={entry.user_id} className="rewards-row">
+                    <Avatar name={entry.full_name} url={entry.avatar_url} frame={entry.frame_url} />
+                    <span>{entry.full_name || "Người dùng"}</span>
+                    <button className="text-button rewards-end"
+                      aria-label={`Định vị ${entry.full_name || "người dùng"}`}
+                      onClick={() => { updateScope(String(subjectId ?? ""), entry.user_id); setKeyword(""); }}>
+                      Định vị
+                    </button>
+                  </li>
+                ))}
+              </ul>}
+            </RewardResults>
+          </section>
+        )}
+        {rank && (
+          <section className="surface rewards-panel reward-my-rank" aria-label="Vị trí của tôi">
+            <span className="reward-my-avatar"><Avatar name={me?.full_name} url={me?.avatar_url} frame={me?.frame_url} /></span>
+            <div><span>Vị trí của tôi</span><strong>{rank.rank && rank.rank > 0 ? `#${rank.rank}` : "Chưa có thứ hạng"}</strong></div>
+            {rank.total_points != null && <span className="reward-my-points"><strong>{rank.total_points}</strong><span>điểm</span></span>}
+          </section>
+        )}
+        {podium.some(Boolean) && (
+          <section className="reward-podium" aria-labelledby="reward-podium-title">
+            <h2 id="reward-podium-title"><Trophy size={19} aria-hidden="true" /> Bục vinh danh</h2>
+            <div className="reward-podium-grid">
+              {podium.map((entry, index) => entry ? (
+                <Link className="reward-podium-place" data-place={entry.rank} key={entry.user_id} to={`/users/${entry.user_id}`}>
+                  <span className="sr-only">Hạng {entry.rank} </span>
+                  {entry.rank === 1 && <Crown className="reward-podium-crown" size={29} aria-hidden="true" />}
+                  <span className="reward-podium-avatar"><Avatar name={entry.full_name} url={entry.avatar_url} frame={entry.frame_url} /></span>
+                  <strong className="reward-podium-name">{entry.full_name || "Người dùng"}</strong>
+                  {entry.total_points != null && <span className="reward-podium-points"><strong>{entry.total_points}</strong> điểm</span>}
+                  <span className="reward-podium-base" aria-hidden="true">{entry.rank}</span>
                 </Link>
-                <span className="rewards-end"><strong>{entry.total_points ?? 0}</strong> điểm</span>
-              </li>
-            );
-          })}
-        </ul>}
-      </RewardResults>
-      {anchor && query.isSuccess && !hasAnchor && (
-        <p role="status">Thành viên này không có vị trí trong dữ liệu xếp hạng hiện tại.</p>
-      )}
+              ) : <div key={index} aria-hidden="true" />)}
+            </div>
+          </section>
+        )}
+        {anchor && <button className="text-button" onClick={() => updateScope(String(subjectId ?? ""))}>Về đầu bảng xếp hạng</button>}
+        {query.hasPreviousPage && (
+          <button className="button button-secondary" disabled={query.isFetching}
+            onClick={() => void query.fetchPreviousPage()}>Tải hạng trước</button>
+        )}
+        <RewardResults query={query} empty="Chưa có dữ liệu xếp hạng">
+          {!!entries.length && <ul className="surface rewards-list reward-rank-list" aria-label="Bảng xếp hạng">
+            <li className="rewards-row reward-rank-head" aria-hidden="true"><span>Hạng</span><span>Thành viên</span><span className="rewards-end">Điểm</span></li>
+            {entries.map(entry => {
+              return (
+                <li
+                  key={entry.user_id}
+                  className="rewards-row" data-current-user={entry.is_current_user || entry.user_id === me?.user_id || undefined}
+                  ref={entry.user_id === anchor ? anchorRow : undefined}
+                  tabIndex={entry.user_id === anchor ? -1 : undefined}
+                  aria-current={entry.user_id === anchor ? "location" : undefined}
+                >
+                  <span className={`lb-rank-badge ${entry.rank && entry.rank <= 3 ? `lb-rank-${entry.rank}` : ""}`}>
+                    {entry.rank === 1 ? (
+                      <Trophy size={16} aria-label="Hạng 1" />
+                    ) : entry.rank === 2 || entry.rank === 3 ? (
+                      <Medal size={16} aria-label={`Hạng ${entry.rank}`} />
+                    ) : null}
+                    #{entry.rank ?? "—"}
+                  </span>
+                  <Link className="reward-ranked-user" to={`/users/${entry.user_id}`}>
+                    <Avatar name={entry.full_name} url={entry.avatar_url} frame={entry.frame_url} />
+                    <span>{entry.full_name || "Người dùng"}{entry.is_current_user ? " (Bạn)" : ""}</span>
+                  </Link>
+                  <span className="rewards-end"><strong>{entry.total_points ?? "—"}</strong> điểm</span>
+                </li>
+              );
+            })}
+          </ul>}
+        </RewardResults>
+        {anchor && query.isSuccess && !hasAnchor && (
+          <p role="status">Thành viên này không có vị trí trong dữ liệu xếp hạng hiện tại.</p>
+        )}
+      </>}
     </>
   );
 }
@@ -449,104 +492,105 @@ function Predictions() {
     validParticipantCount(predictedCount);
   return (
     <>
-      <section className="surface rewards-panel game-panel-stack challenge-form-panel">
-        <div>
-          <p>Dự đoán số sinh viên sẽ nộp bộ câu hỏi trong lớp học phần.</p>
-          <div className="challenge-deadlines">
-            <span>Hạn gửi <strong>22:00 hôm nay</strong></span>
-            <span>Chốt từ <strong>00:05 sau ngày dự đoán</strong></span>
-            <small>Giờ Việt Nam</small>
-          </div>
-        </div>
-        {classes.isPending ? (
-          <Loading label="Đang tải lớp học phần…" />
-        ) : classes.isError ? (
-          <QueryError
-            error={classes.error}
-            retry={() => void classes.refetch()}
-          />
-        ) : !classes.data?.length ? (
-          <EmptyState title="Bạn chưa tham gia lớp học phần nào trong học kỳ này" />
-        ) : (
-          <>
-            <div className="game-class-grid" role="group" aria-label="Chọn lớp học phần">
-              {classes.data.map((item) => {
-                const isSelected = selectedClass?.course_class_id === item.course_class_id;
-                const predicted = item.already_predicted === true;
-                return (
-                  <button
-                    key={item.course_class_id}
-                    type="button"
-                    className="game-class-card"
-                    disabled={predicted || prediction.isPending}
-                    aria-pressed={isSelected}
-                    onClick={() => {
-                      setSelected(String(item.course_class_id));
-                      setCount("1");
-                      prediction.reset();
-                    }}
-                  >
-                    <div className="game-class-card-top">
-                      <span className="game-class-code">
-                        {item.class_code || `Lớp #${item.course_class_id}`}
-                      </span>
-                      {predicted ? (
-                        <span className="academic-badge status-approved">
-                          Đã đặt{item.predicted_count != null ? ` · ${item.predicted_count} sinh viên` : ""}
+      <div className="challenge-layout">
+        <section className="surface rewards-panel game-panel-stack challenge-form-panel">
+          <h3>Dự đoán theo lớp học phần</h3>
+          {classes.isPending ? (
+            <Loading label="Đang tải lớp học phần…" />
+          ) : classes.isError ? (
+            <QueryError
+              error={classes.error}
+              retry={() => void classes.refetch()}
+            />
+          ) : !classes.data?.length ? (
+            <EmptyState title="Bạn chưa tham gia lớp học phần nào trong học kỳ này" />
+          ) : (
+            <>
+              <div className="game-class-grid" role="group" aria-label="Chọn lớp học phần">
+                {classes.data.map((item) => {
+                  const isSelected = selectedClass?.course_class_id === item.course_class_id;
+                  const predicted = item.already_predicted === true;
+                  return (
+                    <button
+                      key={item.course_class_id}
+                      type="button"
+                      className="game-class-card"
+                      disabled={predicted || prediction.isPending}
+                      aria-pressed={isSelected}
+                      onClick={() => {
+                        setSelected(String(item.course_class_id));
+                        setCount("1");
+                        prediction.reset();
+                      }}
+                    >
+                      <div className="game-class-card-top">
+                        <span className="game-class-code">
+                          <BookOpen size={17} aria-hidden="true" /> {item.class_code || `Lớp #${item.course_class_id}`}
                         </span>
-                      ) : item.semester ? (
-                        <span className="academic-badge">Kỳ {item.semester}</span>
-                      ) : null}
-                    </div>
-                    <strong className="game-class-subject">
-                      {item.subject_name || `Lớp ${item.course_class_id}`}
-                    </strong>
-                    {item.lecturer_name && (
-                      <span className="game-class-meta">GV {item.lecturer_name}</span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-            {selectedClass && !selectedClass.already_predicted ? (
-              <form
-                className="rewards-form"
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  if (canSubmit && !prediction.isPending)
-                    prediction.mutate({
-                      course_class_id: selectedClass.course_class_id,
-                      predicted_count: predictedCount,
-                    });
-                }}
-              >
-                <label>
-                  Số sinh viên dự đoán
-                  <input
-                    type="number"
-                    min="1"
-                    max={maximumParticipants}
-                    required
-                    value={count}
-                    disabled={prediction.isPending}
-                    onChange={(event) => setCount(event.target.value)}
-                  />
-                </label>
-                <button
-                  className="button button-primary"
-                  disabled={!canSubmit || prediction.isPending}
+                        {predicted ? (
+                          <span className="academic-badge status-approved">
+                            Đã đặt{item.predicted_count != null ? ` · ${item.predicted_count} sinh viên` : ""}
+                          </span>
+                        ) : item.semester ? (
+                          <span className="academic-badge">Kỳ {item.semester}</span>
+                        ) : null}
+                      </div>
+                      <strong className="game-class-subject">
+                        {item.subject_name || `Lớp ${item.course_class_id}`}
+                      </strong>
+                      {item.lecturer_name && (
+                        <span className="game-class-meta">GV {item.lecturer_name}</span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+              {selectedClass && !selectedClass.already_predicted ? (
+                <form
+                  className="rewards-form challenge-entry-form"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    if (canSubmit && !prediction.isPending)
+                      prediction.mutate({
+                        course_class_id: selectedClass.course_class_id,
+                        predicted_count: predictedCount,
+                      });
+                  }}
                 >
-                  {prediction.isPending ? "Đang gửi…" : "Gửi dự đoán"}
-                </button>
-              </form>
-            ) : null}
-          </>
-        )}
-        {prediction.isSuccess && <p role="status" className="notice notice-success">Đã gửi dự đoán.</p>}
-        {prediction.isError && (
-          <ErrorNotice message={errorMessage(prediction.error)} />
-        )}
-      </section>
+                  <label>
+                    Số sinh viên dự đoán
+                    <input
+                      type="number"
+                      min="1"
+                      max={maximumParticipants}
+                      required
+                      value={count}
+                      disabled={prediction.isPending}
+                      onChange={(event) => setCount(event.target.value)}
+                    />
+                  </label>
+                  <button
+                    className="button button-primary"
+                    disabled={!canSubmit || prediction.isPending}
+                  >
+                    {prediction.isPending ? "Đang gửi…" : "Gửi dự đoán"}
+                  </button>
+                </form>
+              ) : null}
+            </>
+          )}
+          {prediction.isSuccess && <p role="status" className="notice notice-success">Đã gửi dự đoán.</p>}
+          {prediction.isError && (
+            <ErrorNotice message={errorMessage(prediction.error)} />
+          )}
+        </section>
+        <aside className="surface rewards-panel challenge-facts" aria-label="Thời gian dự đoán">
+          <h3>Mốc thời gian</h3>
+          <div><Clock3 size={20} aria-hidden="true" /><p>Hạn gửi<strong>22:00 hôm nay</strong></p></div>
+          <div><CalendarCheck size={20} aria-hidden="true" /><p>Chốt từ<strong>00:05 sau ngày dự đoán</strong></p></div>
+          <small>Giờ Việt Nam</small>
+        </aside>
+      </div>
     </>
   );
 }
@@ -603,41 +647,55 @@ export function RewardsPage() {
       </StickyHeader>
       <div className="learning-workspace-body">
         <div className="learning-workspace-main rewards-page">
-          {active === "overview" && <><RewardsSummaryStrip /><CheckInPanel /></>}
+          {active === "overview" && <RewardsOverview />}
           {active === "leaderboard" && <Leaderboard />}
           {active === "badges" && <BadgeCollection />}
           {active === "shop" && <CosmeticsCollection />}
-          {active === "challenges" && (
+          {active === "challenges" && (history ? (
             <>
-              <div className="game-section-head">
-                {history || challenge
-                  ? <Link className="button button-secondary" to="/rewards?tab=challenges"><ArrowLeft size={17} aria-hidden="true" /> Tất cả thử thách</Link>
-                  : <h2>Thử thách</h2>}
-                {!history && <Link className="button button-secondary" to="/rewards?tab=challenges&view=history"><History size={17} aria-hidden="true" /> Lịch sử</Link>}
-              </div>
-              {history ? <ChallengeHistory /> : challenge ? (
-                <>
-                  <div className="challenge-detail-heading" data-reward-tone={challenge.tone}>
-                    <span className="reward-icon"><challenge.icon size={22} aria-hidden="true" /></span>
-                    <h2>{challenge.label}</h2>
-                  </div>
-                  {challenge.id === "participants" ? <Predictions /> : <MoreGames key={challenge.id} game={challenge.id} />}
-                </>
-              ) : (
-                <div className="game-hub-grid">
-                  {challenges.map(({ id, label, reward, icon: Icon, tone, action }) => (
-                    <Link className="game-hub-card" key={id} data-reward-tone={tone} to={`/rewards?tab=challenges&game=${id}`}>
-                      <span className="reward-icon"><Icon size={22} aria-hidden="true" /></span>
-                      <span className="game-hub-copy"><strong>{label}</strong><small>{reward}</small></span>
-                      <span className="game-hub-action">{action}</span>
-                    </Link>
-                  ))}
-                </div>
-              )}
+              <ChallengeNavigation history />
+              <ChallengeHistory />
             </>
-          )}
+          ) : challenge ? (
+            <article className="challenge-detail" data-reward-tone={challenge.tone}>
+              <header className="challenge-hero">
+                <ChallengeNavigation detail />
+                <div className="challenge-hero-body">
+                  <span className="challenge-art"><challenge.icon size={49} aria-hidden="true" /></span>
+                  <div><h2>{challenge.label}</h2><p>{challenge.reward}</p></div>
+                </div>
+              </header>
+              {challenge.id === "participants" ? <Predictions /> : <MoreGames key={challenge.id} game={challenge.id} />}
+            </article>
+          ) : (
+            <>
+              <ChallengeNavigation />
+              <div className="game-hub-grid">
+                {challenges.map(({ id, label, reward, icon: Icon, tone, action }) => (
+                  <Link className="game-hub-card" key={id} data-reward-tone={tone} to={`/rewards?tab=challenges&game=${id}`}>
+                    <span className="challenge-art"><Icon size={44} aria-hidden="true" /></span>
+                    <span className="game-hub-copy"><strong>{label}</strong><small>{reward}</small></span>
+                    <span className="game-hub-action">{action}<ArrowRight size={17} aria-hidden="true" /></span>
+                  </Link>
+                ))}
+              </div>
+            </>
+          ))}
         </div>
       </div>
+    </div>
+  );
+}
+
+function ChallengeNavigation({ detail = false, history = false }: { detail?: boolean; history?: boolean }) {
+  return (
+    <div className="game-section-head challenge-toolbar">
+      {(detail || history) && (
+        <Link className="button button-secondary" to="/rewards?tab=challenges"><ArrowLeft size={17} aria-hidden="true" /> Tất cả thử thách</Link>
+      )}
+      {!history && (
+        <Link className="button button-secondary challenge-history-action" to="/rewards?tab=challenges&view=history"><History size={17} aria-hidden="true" /> Lịch sử</Link>
+      )}
     </div>
   );
 }

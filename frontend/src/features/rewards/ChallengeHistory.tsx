@@ -1,10 +1,11 @@
 import { useState } from "react";
+import { CalendarDays, History, RefreshCw } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "react-router";
 import { Loading } from "../../components/Feedback";
 import { EmptyState, QueryError } from "../../components/SocialFeedback";
 import { SelectMenu } from "../../components/ui/SelectMenu";
-import { formatTime, routeId, validId } from "../../lib/cursor";
+import { routeId, validId } from "../../lib/cursor";
 import type { CursorPaginationDto } from "../social/types";
 import { readRewards } from "./api";
 
@@ -45,6 +46,15 @@ export function predictionOutcome(item: Prediction): { label: string; tone: stri
   if (item.is_correct === true) return { label: "Chính xác", tone: "status-approved" };
   if (item.is_correct === false) return { label: "Chưa chính xác", tone: "status-rejected" };
   return { label: "Đã có kết quả", tone: "status-unknown" };
+}
+
+const historyTime = new Intl.DateTimeFormat("vi-VN", {
+  dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Ho_Chi_Minh",
+});
+
+function formatTime(value: string) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "Chưa rõ" : historyTime.format(date);
 }
 
 function formatDateOnly(value?: string) {
@@ -125,17 +135,15 @@ export function ChallengeHistory() {
   }
   return (
     <>
-      <div className="game-section-head">
-        <div>
-          <h2 className="rewards-section-title">Lịch sử thử thách</h2>
-        </div>
+      <div className="game-section-head reward-history-heading">
+        <h2><History size={24} aria-hidden="true" /> Lịch sử thử thách</h2>
         <button
           type="button"
           className="button button-secondary"
           disabled={history.isFetching}
           onClick={() => void history.refetch()}
         >
-          {history.isFetching ? "Đang tải…" : "Làm mới"}
+          <RefreshCw size={16} aria-hidden="true" /> {history.isFetching ? "Đang tải…" : "Làm mới"}
         </button>
       </div>
       <div className="reward-toolbar">
@@ -149,11 +157,12 @@ export function ChallengeHistory() {
       {history.isError && <QueryError error={history.error} retry={() => void history.refetch()} />}
       {history.isSuccess && !visible.length && <EmptyState title={entries.length ? "Trang này không có lượt phù hợp" : "Chưa có lượt tham gia"} />}
         {!!visible.length && (
-          <ul className="surface rewards-list">
+          <ul className="rewards-list reward-history-list">
             {visible.map((item) => {
               const outcome = predictionOutcome(item);
               return (
-                <li key={item.prediction_id} className="rewards-row">
+                <li key={item.prediction_id} className="surface rewards-row">
+                  <span className="reward-icon"><CalendarDays size={21} aria-hidden="true" /></span>
                   <div>
                     <strong>
                       {gameNames[item.game_type || ""] || "Dự đoán"}
