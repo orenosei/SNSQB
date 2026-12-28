@@ -2,6 +2,7 @@ import { useId, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { ImagePlus, Link2, Plus, Trash2, X } from "lucide-react";
 import { imageUrl } from "../../components/Avatar";
+import { useConfirmAction } from "../../components/ConfirmDialog";
 import { ErrorNotice } from "../../components/Feedback";
 import { Button } from "../../components/teaching/ui/button";
 import { Checkbox } from "../../components/teaching/ui/checkbox";
@@ -26,6 +27,7 @@ export function SubmissionQuestionEditor({ value, disabled, confidenceRequired, 
   const id = useId();
   const fileInput = useRef<HTMLInputElement>(null);
   const [optionImage, setOptionImage] = useState<number>();
+  const removal = useConfirmAction();
   const upload = useMutation({
     mutationFn: (file: File) => {
       if (!file.type.startsWith("image/")) throw new Error("Chỉ chọn ảnh minh họa cho câu hỏi.");
@@ -103,7 +105,12 @@ export function SubmissionQuestionEditor({ value, disabled, confidenceRequired, 
               <ImagePreview url={url} label={`Ảnh minh họa ${index + 1}`} />
               <Tooltip label={`Gỡ ảnh ${index + 1}`}>
                 <Button type="button" variant="ghost" aria-label={`Gỡ ảnh ${index + 1}`}
-                  onClick={() => onChange(draft => ({ ...draft, images: imageLines(draft.images).filter((_, position) => position !== index).join("\n") }))}>
+                  onClick={() => removal.request({
+                    title: `Gỡ ảnh minh họa ${index + 1}?`,
+                    description: "Ảnh này sẽ bị gỡ khỏi bản soạn câu hỏi.",
+                    confirmLabel: "Gỡ ảnh",
+                    onConfirm: () => onChange(draft => ({ ...draft, images: imageLines(draft.images).filter((_, position) => position !== index).join("\n") })),
+                  })}>
                   <X size={15} aria-hidden="true" />
                 </Button>
               </Tooltip>
@@ -150,10 +157,15 @@ export function SubmissionQuestionEditor({ value, disabled, confidenceRequired, 
                   <Tooltip label={`Gỡ phương án ${key}`}>
                     <Button type="button" variant="ghost" className="submission-editor-destructive"
                       aria-label={`Gỡ phương án ${key}`}
-                      onClick={() => {
-                        setOptionImage(undefined);
-                        onChange(draft => ({ ...draft, options: draft.options.filter((_, position) => position !== index) }));
-                      }}>
+                      onClick={() => removal.request({
+                        title: `Gỡ phương án ${key}?`,
+                        description: "Nội dung và ảnh của phương án này sẽ bị gỡ khỏi bản soạn.",
+                        confirmLabel: "Gỡ phương án",
+                        onConfirm: () => {
+                          setOptionImage(undefined);
+                          onChange(draft => ({ ...draft, options: draft.options.filter((_, position) => position !== index) }));
+                        },
+                      })}>
                       <Trash2 size={16} aria-hidden="true" />
                     </Button>
                   </Tooltip>
@@ -171,7 +183,12 @@ export function SubmissionQuestionEditor({ value, disabled, confidenceRequired, 
                     <ImagePreview url={option.media_url} label={`Ảnh phương án ${key}`} />
                     <Tooltip label={`Gỡ ảnh phương án ${key}`}>
                       <Button type="button" variant="ghost" aria-label={`Gỡ ảnh phương án ${key}`}
-                        onClick={() => updateOption(index, { media_url: "" })}>
+                        onClick={() => removal.request({
+                          title: `Gỡ ảnh phương án ${key}?`,
+                          description: "Ảnh sẽ bị gỡ khỏi phương án. Nội dung phương án vẫn được giữ.",
+                          confirmLabel: "Gỡ ảnh",
+                          onConfirm: () => updateOption(index, { media_url: "" }),
+                        })}>
                         <X size={15} aria-hidden="true" />
                       </Button>
                     </Tooltip>
@@ -214,6 +231,7 @@ export function SubmissionQuestionEditor({ value, disabled, confidenceRequired, 
           {fieldError("confidence")}
         </div>
       </div>
+      {removal.dialog}
     </fieldset>
   );
 }

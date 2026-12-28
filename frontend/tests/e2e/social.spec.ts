@@ -382,6 +382,7 @@ test("follows and unfollows with server relationship state", async ({
   ).toBeVisible();
   await page.getByRole("article").getByRole("link", { name: peer.full_name }).last().click();
   await page.getByRole("button", { name: "Bỏ theo dõi", exact: true }).click();
+  await page.getByRole("dialog", { name: "Bỏ theo dõi người dùng?" }).getByRole("button", { name: "Bỏ theo dõi" }).click();
   await expect(
     page.getByRole("button", { name: "Theo dõi", exact: true }),
   ).toBeEnabled();

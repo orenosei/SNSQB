@@ -1,20 +1,18 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   useInfiniteQuery,
   useMutation,
   useQuery,
   useQueryClient,
-  type UseInfiniteQueryResult,
 } from "@tanstack/react-query";
-import { Link, useSearchParams } from "react-router";
-import { Award, Check, Coins, Flame, Gift, Medal, Trophy } from "lucide-react";
+import { Link, Navigate, useLocation, useSearchParams } from "react-router";
+import { ArrowLeft, Award, Check, Coins, Crown, Flame, Gift, History, LayoutDashboard, Medal, ShoppingBag, Target, Trophy } from "lucide-react";
 import { SearchForm } from "../../components/SearchForm";
 import { Avatar } from "../../components/Avatar";
 import { Loading, ErrorNotice } from "../../components/Feedback";
 import { FieldFeedback } from "../../components/FieldFeedback";
 import {
   EmptyState,
-  LoadMore,
   QueryError,
 } from "../../components/SocialFeedback";
 import { SelectMenu } from "../../components/ui/SelectMenu";
@@ -24,8 +22,12 @@ import type { Game1PredictionRequest, LeaderboardEntryDto, LeaderboardResponse, 
 import { api, ApiError, type ApiEnvelope, errorMessage, unwrap } from "../../lib/api";
 import { formatTime, nextCursor, routeId, validId } from "../../lib/cursor";
 import { useSubjects } from "../academic/api";
-import { MyErrorReports } from "../academic/ErrorReportReview";
-import { MoreGames } from "./MoreGames";
+import { MoreGames, challenges } from "./MoreGames";
+import { BadgeCollection } from "./BadgePages";
+import { CosmeticsCollection } from "./CosmeticsPage";
+import { RewardResults } from "./RewardResults";
+import { useProfile } from "../profile/api";
+import type { UserBadgeResponseDto } from "../../lib/contracts/v2";
 import { readRewards } from "./api";
 import type { CursorPaginationDto } from "../social/types";
 
@@ -51,7 +53,7 @@ type PredictionClass = {
 const maximumParticipants = 1_000_000;
 const validParticipantCount = (n: number) => Number.isInteger(n) && n >= 1 && n <= maximumParticipants;
 
-type Prediction = {
+export type Prediction = {
   prediction_id: number;
   game_type?: string;
   status?: string;
@@ -59,97 +61,35 @@ type Prediction = {
   is_correct?: boolean;
   target_date?: string;
   resolved_at?: string;
-  actual_data?: { outcome?: unknown };
+  target_id?: number;
+  prediction_data?: Record<string, unknown>;
+  actual_data?: Record<string, unknown>;
 };
 
 
 const gameNames: Record<string, string> = {
-  GAME_1_PARTICIPANTS: "Game 1 · Nộp bài ngày mai",
-  GAME_2_APPROVED_QUESTIONS: "Game 2 · Duyệt câu hỏi",
-  GAME_3_AUTHOR_CONFIDENCE: "Game 3 · Độ tự tin",
-  GAME_4_SUBJECT_BANK_SIZE: "Game 4 · Quy mô cuối kỳ",
-  GAME_5_REPORT_ERROR: "Game 5 · Thợ săn lỗi",
-  GAME_6_LLM_IDENTIFICATION: "Game 6 · Phán đoán AI",
+  GAME_1_PARTICIPANTS: "Nộp bài ngày mai",
+  GAME_2_APPROVED_QUESTIONS: "Dự đoán số câu được duyệt",
+  GAME_3_AUTHOR_CONFIDENCE: "Độ tự tin của tác giả",
+  GAME_4_SUBJECT_BANK_SIZE: "Quy mô ngân hàng câu hỏi",
+  GAME_5_REPORT_ERROR: "Thợ săn lỗi",
+  GAME_6_LLM_IDENTIFICATION: "Phán đoán AI",
 };
 
-function predictionOutcome(item: Prediction): { label: string; tone: string } {
+export function predictionOutcome(item: Prediction): { label: string; tone: string } {
   if (item.status === "PENDING") return { label: "Đang chờ", tone: "status-pending" };
   if (item.status !== "RESOLVED") return { label: "Chưa có trạng thái", tone: "status-unknown" };
   if (item.game_type === "GAME_3_AUTHOR_CONFIDENCE") {
     switch (item.actual_data?.outcome) {
       case "WON": return { label: "Chính xác", tone: "status-approved" };
       case "LOST": return { label: "Chưa chính xác", tone: "status-rejected" };
-      case "INSUFFICIENT_RATINGS": return { label: "Chưa đủ đánh giá", tone: "status-unknown" };
+      case "INSUFFICIENT_RATINGS": return { label: "Chưa đủ dữ liệu", tone: "status-unknown" };
       default: return { label: "Đã có kết quả", tone: "status-unknown" };
     }
   }
   if (item.is_correct === true) return { label: "Chính xác", tone: "status-approved" };
   if (item.is_correct === false) return { label: "Chưa chính xác", tone: "status-rejected" };
   return { label: "Đã có kết quả", tone: "status-unknown" };
-}
-
-export function RewardsTabs({
-  tabs,
-  active,
-  href,
-}: {
-  tabs: readonly (readonly [string, string])[];
-  active: string;
-  href: string;
-}) {
-  return (
-    <TabBar
-      tabs={tabs.map(([id, label]) => ({
-        id,
-        label,
-        to: `${href}?tab=${id}`,
-      }))}
-      activeId={active}
-      ariaLabel="Các mục trên trang"
-    />
-  );
-}
-
-export function RewardResults({
-  query,
-  empty,
-  children,
-}: {
-  query: Pick<
-    UseInfiniteQueryResult,
-    | "isPending"
-    | "isError"
-    | "error"
-    | "refetch"
-    | "isFetchNextPageError"
-    | "fetchNextPage"
-    | "hasNextPage"
-    | "isFetchingNextPage"
-  >;
-  empty: string;
-  children: ReactNode;
-}) {
-  if (query.isPending) return <Loading label="Đang tải dữ liệu…" />;
-  return (
-    <>
-      {children || (!query.isError && <EmptyState title={empty} />)}
-      {query.isError && (
-        <QueryError
-          error={query.error}
-          retry={() =>
-            void (query.isFetchNextPageError
-              ? query.fetchNextPage()
-              : query.refetch())
-          }
-        />
-      )}
-      <LoadMore
-        hasNext={!!query.hasNextPage}
-        pending={query.isFetchingNextPage}
-        load={() => void query.fetchNextPage()}
-      />
-    </>
-  );
 }
 
 function formatDateOnly(value?: string) {
@@ -176,7 +116,7 @@ function RewardsSummaryStrip() {
   });
   const myBadges = useQuery({
     queryKey: ["rewards", "/badges/me"],
-    queryFn: ({ signal }) => readRewards<unknown[]>("/badges/me", signal),
+    queryFn: ({ signal }) => readRewards<UserBadgeResponseDto[]>("/badges/me", signal),
   });
   const lb = useQuery({
     queryKey: ["rewards", "leaderboard-summary"],
@@ -187,41 +127,24 @@ function RewardsSummaryStrip() {
       }),
   });
   const myRank = lb.data?.my_rank?.rank;
-  const streak = checkIn.data?.current_streak ?? 0;
+  const streak = checkIn.data?.current_streak;
   const coins = shop.data?.user_points;
   const badgeCount = myBadges.data?.length;
+  const stats = [
+    { label: "Xu SQB", value: coins, to: "/rewards?tab=shop", icon: Coins, tone: "gold" },
+    { label: "Chuỗi điểm danh", value: streak == null ? undefined : `${streak} ngày`, to: "#check-in", icon: Flame, tone: "orange" },
+    { label: "Hạng học kỳ", value: myRank && myRank > 0 ? `#${myRank}` : lb.isSuccess ? "Chưa có" : undefined, to: "/rewards?tab=leaderboard", icon: Trophy, tone: "blue" },
+    { label: "Huy hiệu đã đạt", value: badgeCount, to: "/rewards?tab=badges", icon: Award, tone: "purple" },
+  ];
   return (
     <div className="rewards-summary-grid" aria-label="Tổng quan thành tích">
-      <Link className="rewards-stat-tile" to="/cosmetics">
-        <span className="rewards-stat-label">
-          <Coins size={14} aria-hidden="true" />
-          Xu SQB
-        </span>
-        <strong className="rewards-stat-value">{coins ?? "—"}</strong>
-      </Link>
-      <Link className="rewards-stat-tile" to="/rewards?tab=check-in">
-        <span className="rewards-stat-label">
-          <Flame size={14} aria-hidden="true" />
-          Chuỗi
-        </span>
-        <strong className="rewards-stat-value">{streak} ngày</strong>
-      </Link>
-      <Link className="rewards-stat-tile" to="/rewards?tab=leaderboard">
-        <span className="rewards-stat-label">
-          <Trophy size={14} aria-hidden="true" />
-          Hạng kỳ
-        </span>
-        <strong className="rewards-stat-value">
-          {myRank && myRank > 0 ? `#${myRank}` : "Chưa có"}
-        </strong>
-      </Link>
-      <Link className="rewards-stat-tile" to="/badges?tab=mine">
-        <span className="rewards-stat-label">
-          <Award size={14} aria-hidden="true" />
-          Huy hiệu
-        </span>
-        <strong className="rewards-stat-value">{badgeCount ?? "—"}</strong>
-      </Link>
+      {stats.map(({ label, value, to, icon: Icon, tone }) => (
+        <Link key={label} className="rewards-stat-tile" data-reward-tone={tone} to={to}>
+          <span className="reward-icon"><Icon size={19} aria-hidden="true" /></span>
+          <strong className="rewards-stat-value">{value ?? "—"}</strong>
+          <span className="rewards-stat-label">{label}</span>
+        </Link>
+      ))}
     </div>
   );
 }
@@ -281,28 +204,27 @@ function CheckInPanel() {
   const nextClaimDay = checkedToday ? cycleDay : cycleDay + 1;
   const progressPercent = Math.min(100, Math.round((cycleDay / 7) * 100));
   return (
-    <section className="checkin-hero">
-      <div className="checkin-hero-head">
-        <div>
-          <h2>Điểm danh chuyên cần 7 ngày</h2>
-          <p className="x-post-meta">
-            Duy trì chuỗi mỗi ngày để nhận xu SQB và mở thưởng lớn ở ngày thứ 7!
-          </p>
-        </div>
-        <span className="checkin-streak-badge">
-          <Flame size={15} aria-hidden="true" />
-          {streak} ngày liên tiếp
-        </span>
+    <section id="check-in" className="checkin-hero">
+      <div className="game-section-head">
+        <h2>Điểm danh hằng ngày</h2>
+        {checkedToday ? (
+          <span className="checkin-complete"><Check size={17} aria-hidden="true" /> Đã điểm danh hôm nay</span>
+        ) : (
+          <button type="button" className="button button-primary" disabled={checkIn.isPending} onClick={() => checkIn.mutate()}>
+            {checkIn.isPending ? "Đang điểm danh…" : "Điểm danh ngay"}
+          </button>
+        )}
       </div>
 
       <div className="checkin-days-grid" role="list" aria-label="Mốc thưởng 7 ngày">
         {checkInDays.map((item) => {
           const done = item.day <= cycleDay;
-          const isToday = !checkedToday && item.day === nextClaimDay;
+          const isToday = item.day === nextClaimDay;
           return (
             <div
               key={item.day}
               role="listitem"
+              aria-current={isToday ? "date" : undefined}
               className={`checkin-day ${done ? "checkin-day-done" : ""} ${
                 isToday ? "checkin-day-today" : ""
               } ${item.bonus ? "checkin-day-bonus" : ""}`}
@@ -323,7 +245,7 @@ function CheckInPanel() {
 
       <div className="checkin-progress-wrap">
         <div className="game-section-head">
-          <span className="x-post-meta">Tiến độ tới Rương ngày 7</span>
+          <span className="x-post-meta">Tiến độ chuỗi</span>
           <strong className="x-post-meta">{cycleDay}/7 ngày</strong>
         </div>
         <div className="checkin-progress-track" aria-hidden="true">
@@ -331,17 +253,6 @@ function CheckInPanel() {
         </div>
       </div>
 
-      <button
-        className="button button-primary checkin-cta"
-        disabled={checkedToday || checkIn.isPending}
-        onClick={() => checkIn.mutate()}
-      >
-        {checkedToday
-          ? "Hôm nay bạn đã điểm danh! Hẹn gặp lại ngày mai"
-          : checkIn.isPending
-            ? "Đang điểm danh…"
-            : `Điểm danh nhận +${checkInDays[(nextClaimDay - 1) % 7]?.reward ?? 1} xu`}
-      </button>
       {checkedToday &&
         checkIn.isSuccess &&
         checkIn.data?.coin_earned != null && (
@@ -355,10 +266,13 @@ function CheckInPanel() {
 }
 
 function Leaderboard() {
+  const me = useProfile().data;
   const [params, setParams] = useSearchParams();
   const subjectId = routeId(params.get("subject") ?? undefined);
   const anchor = routeId(params.get("anchor") ?? undefined);
-  const subjects = useSubjects();
+  const [scope, setScope] = useState(subjectId ? "subject" : "semester");
+  const bySubject = subjectId !== undefined || scope === "subject";
+  const subjects = useSubjects(bySubject);
   const [draft, setDraft] = useState("");
   const [keyword, setKeyword] = useState("");
   const [searchError, setSearchError] = useState("");
@@ -393,6 +307,7 @@ function Leaderboard() {
   });
   const entries = rankingEntries(query.data?.pages);
   const matches = rankingEntries(search.data?.pages);
+  const podium = [2, 1, 3].map(place => entries.find(entry => entry.rank === place));
   const rank = query.data?.pages.find(page => page.my_rank)?.my_rank;
   const anchorRow = useRef<HTMLLIElement>(null);
   const hasAnchor = anchor !== undefined && entries.some(entry => entry.user_id === anchor);
@@ -410,21 +325,11 @@ function Leaderboard() {
   }
   return (
     <>
-      <div className="rewards-filter">
-        <span>Phạm vi xếp hạng</span>
-        <SelectMenu ariaLabel="Phạm vi xếp hạng" value={String(subjectId ?? "")}
-          onChange={subject => { setDraft(""); setKeyword(""); setSearchError(""); updateScope(subject); }}
-          options={[
-            { value: "", label: "Toàn học kỳ" },
-            ...(subjects.data ?? []).filter(item => validId(item.subject_id)).map(item => ({
-              value: String(item.subject_id), label: item.name || `Môn học #${item.subject_id}`,
-            })),
-          ]} />
-      </div>
-      {subjects.isError && <QueryError error={subjects.error} retry={() => void subjects.refetch()} />}
+      <div className="reward-toolbar">
       <SearchForm
+        compact searchInput aria-describedby={searchError ? "leaderboard-search-error" : undefined}
         label="Tìm thành viên trong bảng xếp hạng"
-        placeholder="Tìm theo tên hoặc mã người dùng (tối thiểu 2 ký tự)"
+        placeholder="Tìm theo tên hoặc mã người dùng"
         value={draft}
         onChange={(value) => {
           setDraft(value);
@@ -449,6 +354,23 @@ function Leaderboard() {
           setKeyword(trimmed);
         }}
       />
+        <SelectMenu variant="compact" ariaLabel="Phạm vi xếp hạng" value={bySubject ? "subject" : "semester"}
+          onChange={value => {
+            setScope(value);
+            if (value === "semester") { setDraft(""); setKeyword(""); setSearchError(""); updateScope(""); }
+          }}
+          options={[{ value: "semester", label: "Toàn học kỳ" }, { value: "subject", label: "Theo môn học" }]} />
+        {bySubject && <SelectMenu variant="compact" ariaLabel="Môn học xếp hạng" value={String(subjectId ?? "")}
+          disabled={subjects.isPending}
+          onChange={subject => { setDraft(""); setKeyword(""); setSearchError(""); updateScope(subject); }}
+          options={[
+            { value: "", label: "Chọn môn học" },
+            ...(subjects.data ?? []).filter(item => validId(item.subject_id)).map(item => ({
+              value: String(item.subject_id), label: item.name || `Môn học #${item.subject_id}`,
+            })),
+          ]} />}
+      </div>
+      {bySubject && subjects.isError && <QueryError error={subjects.error} retry={() => void subjects.refetch()} />}
       <FieldFeedback id="leaderboard-search-error" message={searchError || undefined} />
       {keyword && (
         <section aria-label="Kết quả tìm thành viên" className="surface rewards-panel">
@@ -470,17 +392,23 @@ function Leaderboard() {
         </section>
       )}
       {rank && (
-        <p className="surface rewards-panel">
-          {rank.rank && rank.rank > 0 ? (
-            <>
-              Bạn xếp hạng <strong>#{rank.rank}</strong> · {rank.total_points ?? 0} điểm
-            </>
-          ) : (
-            <>
-              Bạn <strong>chưa có thứ hạng</strong> · {rank.total_points ?? 0} điểm
-            </>
-          )}
-        </p>
+        <section className="surface rewards-panel reward-my-rank" aria-label="Vị trí của tôi">
+          <Avatar name={me?.full_name} url={me?.avatar_url} frame={me?.frame_url} />
+          <div><span>Vị trí của tôi</span><strong>{rank.rank && rank.rank > 0 ? `#${rank.rank}` : "Chưa có thứ hạng"}</strong></div>
+          {rank.total_points != null && <span className="rewards-end"><strong>{rank.total_points}</strong> điểm</span>}
+        </section>
+      )}
+      {podium.some(Boolean) && (
+        <div className="reward-podium" aria-label="Bục vinh danh">
+          {podium.map((entry, index) => entry ? (
+            <Link className="surface reward-podium-place" data-place={entry.rank} key={entry.user_id} to={`/users/${entry.user_id}`}>
+              <span className="reward-podium-medal">{entry.rank === 1 ? <Crown size={18} aria-hidden="true" /> : <Medal size={16} aria-hidden="true" />} #{entry.rank}</span>
+              <Avatar name={entry.full_name} url={entry.avatar_url} frame={entry.frame_url} />
+              <strong>{entry.full_name || "Người dùng"}</strong>
+              {entry.total_points != null && <span>{entry.total_points} điểm</span>}
+            </Link>
+          ) : <div key={index} aria-hidden="true" />)}
+        </div>
       )}
       {anchor && <button className="text-button" onClick={() => updateScope(String(subjectId ?? ""))}>Về đầu bảng xếp hạng</button>}
       {query.hasPreviousPage && (
@@ -488,20 +416,13 @@ function Leaderboard() {
           onClick={() => void query.fetchPreviousPage()}>Tải hạng trước</button>
       )}
       <RewardResults query={query} empty="Chưa có dữ liệu xếp hạng">
-        {!!entries.length && <ul className="surface rewards-list" aria-label="Bảng xếp hạng">
+        {!!entries.length && <ul className="surface rewards-list reward-rank-list" aria-label="Bảng xếp hạng">
+          <li className="rewards-row reward-rank-head" aria-hidden="true"><span>Hạng</span><span>Thành viên</span><span className="rewards-end">Điểm</span></li>
           {entries.map(entry => {
-            const topClass =
-              entry.rank === 1
-                ? "lb-row-top-1"
-                : entry.rank === 2
-                  ? "lb-row-top-2"
-                  : entry.rank === 3
-                    ? "lb-row-top-3"
-                    : "";
             return (
               <li
                 key={entry.user_id}
-                className={`rewards-row ${topClass}`}
+                className="rewards-row" data-current-user={entry.is_current_user || undefined}
                 ref={entry.user_id === anchor ? anchorRow : undefined}
                 tabIndex={entry.user_id === anchor ? -1 : undefined}
                 aria-current={entry.user_id === anchor ? "location" : undefined}
@@ -514,9 +435,9 @@ function Leaderboard() {
                   ) : null}
                   #{entry.rank ?? "—"}
                 </span>
-                <Avatar name={entry.full_name} url={entry.avatar_url} frame={entry.frame_url} />
-                <Link to={`/users/${entry.user_id}`}>
-                  {entry.full_name || "Người dùng"}{entry.is_current_user ? " (Bạn)" : ""}
+                <Link className="reward-ranked-user" to={`/users/${entry.user_id}`}>
+                  <Avatar name={entry.full_name} url={entry.avatar_url} frame={entry.frame_url} />
+                  <span>{entry.full_name || "Người dùng"}{entry.is_current_user ? " (Bạn)" : ""}</span>
                 </Link>
                 <span className="rewards-end"><strong>{entry.total_points ?? 0}</strong> điểm</span>
               </li>

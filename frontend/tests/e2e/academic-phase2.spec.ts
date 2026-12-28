@@ -136,3 +136,31 @@ test("lecturer creates and updates a course topic using the latest version", asy
   await expect.poll(() => topic?.version).toBe(1);
   await expect(name).toHaveValue("Chỉ mục B-tree");
 });
+
+test("closing a changed class form asks before discarding and Escape keeps the draft", async ({ page }) => {
+  await page.route("**/api/v1/users/me", route =>
+    route.fulfill({ json: ok({ ...profile, role: "LECTURER" }) }));
+  await page.route("**/api/v1/subjects", route =>
+    route.fulfill({ json: ok([{ subject_id: 10, code: "DB", name: "Cơ sở dữ liệu" }]) }));
+  let writes = 0;
+  await page.route("**/api/v1/lecturer/**", route => {
+    if (route.request().method() !== "GET") writes++;
+    return route.fulfill({ json: ok([]) });
+  });
+  await signIn(page);
+  await goTo(page, "/lecturer/course-classes");
+  await page.locator(".x-sticky-header").getByRole("button", { name: "Tạo lớp học phần" }).click();
+  const editor = page.getByRole("dialog", { name: "Tạo lớp học phần" });
+  const code = editor.getByRole("textbox", { name: "Mã lớp học phần" });
+  await code.fill("LỚP-NHÁP");
+  await editor.getByRole("button", { name: "Đóng hộp thoại" }).click();
+  const confirm = page.getByRole("dialog", { name: "Bỏ thay đổi chưa lưu?" });
+  await expect(confirm.getByRole("button", { name: "Tiếp tục chỉnh sửa" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(confirm).toHaveCount(0);
+  await expect(code).toHaveValue("LỚP-NHÁP");
+  await editor.getByRole("button", { name: "Hủy", exact: true }).click();
+  await confirm.getByRole("button", { name: "Bỏ thay đổi" }).click();
+  await expect(editor).toHaveCount(0);
+  expect(writes).toBe(0);
+});

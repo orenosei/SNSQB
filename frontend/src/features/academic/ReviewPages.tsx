@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { skipToken, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useParams, useSearchParams } from "react-router";
 import { AlertTriangle, ArrowRight, BookOpen, Check, ChevronDown, ClipboardList, Clock3, Columns2, FileText, Flag, Pencil, RefreshCw, Sparkles, UserRound, X } from "lucide-react";
-import { ConfirmDialog } from "../../components/ConfirmDialog";
+import { ConfirmDialog, useDiscardConfirmation } from "../../components/ConfirmDialog";
 import { ErrorNotice, Loading } from "../../components/Feedback";
 import { Modal } from "../../components/Modal";
 import { SearchForm } from "../../components/SearchForm";
@@ -783,6 +783,7 @@ function ReviewSession({ id }: { id: number }) {
       {confirm === "reject" ? (
         <Modal className="moderation-dialog moderation-rejection-dialog" title={single === undefined ? "Từ chối các câu đã chọn?" : "Từ chối câu hỏi?"} onClose={() => setConfirm(undefined)} pending={action.isPending}>
           <div className="moderation-dialog-body moderation-reject-form">
+            <p className="moderation-meta">Các câu bị từ chối sẽ không được đưa vào ngân hàng khi chốt phiên.</p>
             <SelectMenu variant="compact" ariaLabel="Mã lý do từ chối" value={rejectCode || ""}
               disabled={action.isPending} onChange={value => setRejectCode((value || undefined) as SessionQuestionReviewDto["rejection_code"])}
               options={[{ value: "", label: "Chọn lý do (tùy chọn)" }, ...Object.entries(rejectionLabels)
@@ -815,6 +816,7 @@ function ReviewSession({ id }: { id: number }) {
             confirm === "complete" ? "Chốt và từ chối câu còn chờ" : "Xác nhận"
           }
           pending={action.isPending}
+          tone={confirm === "complete" ? "danger" : "warning"}
           error={action.isError ? errorMessage(action.error) : undefined}
           onClose={() => setConfirm(undefined)}
           onConfirm={() => action.mutate({ kind: confirm, ids: single === undefined ? selected : [single], reason, code: rejectionCode })}
@@ -836,7 +838,7 @@ function LecturerQuestionEditor({
   onSaved: (question: SessionQuestionReviewDto) => void;
   onCancel: () => void;
 }) {
-  const [draft, setDraft] = useState<QuestionDraft>(() => ({
+  const [initialDraft] = useState<QuestionDraft>(() => ({
     ...emptyQuestion(),
     content: question.content || "",
     explanation: question.explanation || "",
@@ -846,6 +848,7 @@ function LecturerQuestionEditor({
         is_correct: option.is_correct ?? option.key === question.correct_answer,
       })) || [],
   }));
+  const [draft, setDraft] = useState(initialDraft);
   const [topic, setTopic] = useState(
     question.topic_id ? String(question.topic_id) : "",
   );
@@ -862,6 +865,8 @@ function LecturerQuestionEditor({
   const topicChanged =
     topic !== (question.topic_id ? String(question.topic_id) : "");
   const [autoApprove, setAutoApprove] = useState(false);
+  const discard = useDiscardConfirmation(JSON.stringify(draft) !== JSON.stringify(initialDraft) ||
+    topic !== String(question.topic_id || "") || autoApprove, onCancel);
   const [uploading, setUploading] = useState(false);
   const [validation, setValidation] = useState("");
   const [confirm, setConfirm] = useState(false);
@@ -927,7 +932,7 @@ function LecturerQuestionEditor({
     <TeachingDialog
       title={`Biên tập câu hỏi #${question.question_id}`}
       pending={mutation.isPending || uploading}
-      onClose={onCancel}
+      onClose={discard.close}
       reviewClassName="moderation-editor-dialog"
     >
       <form
@@ -997,7 +1002,7 @@ function LecturerQuestionEditor({
             <Button
               type="button"
               disabled={mutation.isPending || uploading}
-              onClick={onCancel}
+              onClick={discard.close}
             >
               Hủy biên tập
             </Button>
@@ -1024,6 +1029,7 @@ function LecturerQuestionEditor({
             </div>
           </TeachingDialog>
         )}
+        {discard.dialog}
       </form>
     </TeachingDialog>
   );

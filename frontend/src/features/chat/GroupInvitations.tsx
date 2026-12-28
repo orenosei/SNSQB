@@ -3,7 +3,9 @@ import {
   useMutation,
   useQueryClient,
 } from "@tanstack/react-query";
+import { useState } from "react";
 import { Avatar } from "../../components/Avatar";
+import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { ErrorNotice, Loading } from "../../components/Feedback";
 import { Modal } from "../../components/Modal";
 import { LoadMore, QueryError } from "../../components/SocialFeedback";
@@ -21,6 +23,7 @@ export function GroupInvitations({
   onOpen: (id: number) => void;
 }) {
   const client = useQueryClient();
+  const [declining, setDeclining] = useState<{ id: number; group: string }>();
   const query = useInfiniteQuery({
     queryKey: invitationsKey,
     initialPageParam: undefined as number | undefined,
@@ -31,7 +34,8 @@ export function GroupInvitations({
   const respond = useMutation({
     mutationFn: ({ id, accept }: { id: number; accept: boolean }) =>
       respondToInvitation(id, accept),
-    onSuccess: async (conversationId) => {
+    onSuccess: async (conversationId, variables) => {
+      if (!variables.accept) setDeclining(undefined);
       await client.invalidateQueries({ queryKey: invitationsKey });
       if (validId(conversationId)) {
         await client.invalidateQueries({ queryKey: ["conversations"] });
@@ -104,12 +108,11 @@ export function GroupInvitations({
                             expired ||
                             !validId(item.invitation_id)
                           }
-                          onClick={() =>
-                            respond.mutate({
-                              id: item.invitation_id,
-                              accept: false,
-                            })
-                          }
+                          onClick={() => {
+                            if (!validId(item.invitation_id)) return;
+                            respond.reset();
+                            setDeclining({ id: item.invitation_id, group: item.group_name || "Nhóm trò chuyện" });
+                          }}
                         >
                           Từ chối
                         </button>
@@ -130,7 +133,7 @@ export function GroupInvitations({
               }
             />
           )}
-          {respond.isError && (
+          {respond.isError && !declining && (
             <ErrorNotice message={errorMessage(respond.error)} />
           )}
           {respond.isSuccess && !respond.variables?.accept && (
@@ -145,6 +148,15 @@ export function GroupInvitations({
           />
         </div>
       )}
+      {declining && <ConfirmDialog
+        title="Từ chối lời mời vào nhóm?"
+        description={`Lời mời tham gia “${declining.group}” sẽ bị gỡ khỏi danh sách chờ.`}
+        confirmLabel="Từ chối"
+        pending={respond.isPending}
+        error={respond.isError ? errorMessage(respond.error) : undefined}
+        onConfirm={() => respond.mutate({ id: declining.id, accept: false })}
+        onClose={() => { respond.reset(); setDeclining(undefined); }}
+      />}
     </Modal>
   );
 }

@@ -3,10 +3,11 @@ import { lazy, Suspense, useEffect, useRef, useState, type FormEvent } from "rea
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BookOpen, Clock, FileQuestion, FileText, Layers, Search, TrendingUp, Users, X } from "lucide-react";
 import { useSearchParams } from "react-router";
-import { ErrorNotice, Loading } from "../../components/Feedback";
+import { Loading } from "../../components/Feedback";
 import { FieldFeedback } from "../../components/FieldFeedback";
 import { EmptyState, LoadMore, QueryError } from "../../components/SocialFeedback";
 import { StickyHeader } from "../../components/ui/StickyHeader";
+import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { TabBar } from "../../components/ui/TabBar";
 import { errorMessage, isAccessDenied } from "../../lib/api";
 import { validId } from "../../lib/cursor";
@@ -69,6 +70,7 @@ export function SearchPage() {
   const type = searchTypes.find(value => value === params.get("type")) || "ALL";
   const [draft, setDraft] = useState(term);
   const [validation, setValidation] = useState("");
+  const [savedTarget, setSavedTarget] = useState<{ id: number; keyword: string }>();
   const searchInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -86,7 +88,10 @@ export function SearchPage() {
   });
   const removeSaved = useMutation({
     mutationFn: deleteSavedSearch,
-    onSuccess: () => void client.invalidateQueries({ queryKey: ["saved-searches"] }),
+    onSuccess: () => {
+      setSavedTarget(undefined);
+      void client.invalidateQueries({ queryKey: ["saved-searches"] });
+    },
   });
 
   const recent = saved.data?.saved_searches?.filter(item => item.query_text?.trim()) ?? [];
@@ -178,13 +183,16 @@ export function SearchPage() {
                   </button>
                   {validId(item.saved_search_id) && <button type="button" className="x-icon-btn"
                     aria-label={`Xóa ${item.query_text} khỏi lịch sử`} disabled={removeSaved.isPending}
-                    onClick={() => removeSaved.mutate(item.saved_search_id!)}>
+                    onClick={() => {
+                      if (!validId(item.saved_search_id)) return;
+                      removeSaved.reset();
+                      setSavedTarget({ id: item.saved_search_id, keyword: item.query_text || "" });
+                    }}>
                     <X size={17} aria-hidden="true" />
                   </button>}
                 </li>
               ))}
             </ul>
-            {removeSaved.isError && <ErrorNotice message={errorMessage(removeSaved.error)} />}
           </section>}
           {!!trending.length && <section className="explore-discovery" aria-labelledby="explore-trending">
             <h2 id="explore-trending">Đang được tìm kiếm</h2>
@@ -226,6 +234,14 @@ export function SearchPage() {
           <LoadMore hasNext={!!query.hasNextPage} pending={query.isFetchingNextPage} load={() => void query.fetchNextPage()} />
         </>
       )}
+      {savedTarget && <ConfirmDialog title="Xóa khỏi lịch sử tìm kiếm?"
+        description={`Từ khóa “${savedTarget.keyword}” sẽ bị xóa khỏi lịch sử của bạn.`}
+        confirmLabel="Xóa khỏi lịch sử"
+        pending={removeSaved.isPending}
+        error={removeSaved.isError ? errorMessage(removeSaved.error) : undefined}
+        onConfirm={() => removeSaved.mutate(savedTarget.id)}
+        onClose={() => { removeSaved.reset(); setSavedTarget(undefined); }}
+      />}
     </div>
   );
 }

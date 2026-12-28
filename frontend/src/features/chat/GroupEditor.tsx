@@ -5,7 +5,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { ConfirmDialog } from "../../components/ConfirmDialog";
+import { ConfirmDialog, useDiscardConfirmation } from "../../components/ConfirmDialog";
 import { ErrorNotice, Loading } from "../../components/Feedback";
 import { Modal } from "../../components/Modal";
 import { LoadMore, QueryError } from "../../components/SocialFeedback";
@@ -139,6 +139,7 @@ export function CreateChatGroup({
 }) {
   const [name, setName] = useState("");
   const [selected, setSelected] = useState<Candidate[]>([]);
+  const discard = useDiscardConfirmation(!!name.trim() || selected.length > 0, onClose);
   const client = useQueryClient();
   const create = useMutation({
     mutationFn: async () =>
@@ -162,7 +163,7 @@ export function CreateChatGroup({
     <Modal
       title="Tạo nhóm trò chuyện"
       pending={create.isPending}
-      onClose={onClose}
+      onClose={discard.close}
     >
       <form
         className="x-modal-stack"
@@ -192,6 +193,7 @@ export function CreateChatGroup({
           </button>
         </fieldset>
         {create.isError && <ErrorNotice message={errorMessage(create.error)} />}
+        {discard.dialog}
       </form>
     </Modal>
   );
@@ -217,6 +219,7 @@ export function ManageChatGroup({
   const [adding, setAdding] = useState(false);
   const [successor, setSuccessor] = useState("");
   const [confirming, setConfirming] = useState<GroupAction>();
+  const discard = useDiscardConfirmation(name !== (group.display_name || "") || selected.length > 0, onClose);
 
   const roster = useQuery({
     queryKey: key,
@@ -292,7 +295,7 @@ export function ManageChatGroup({
   });
 
   return (
-    <Modal title="Quản lý nhóm" onClose={onClose} pending={change.isPending}>
+    <Modal title="Quản lý nhóm" onClose={discard.close} pending={change.isPending}>
       {roster.isPending && <Loading label="Đang tải thành viên…" />}
       {roster.isError && (
         <QueryError error={roster.error} retry={() => void roster.refetch()} />
@@ -467,7 +470,8 @@ export function ManageChatGroup({
                 ? "Thành viên này sẽ không còn truy cập được hội thoại nhóm."
                 : "Bạn sẽ rời khỏi nhóm trò chuyện này."
           }
-          confirmLabel="Xác nhận"
+          confirmLabel={confirming.type === "role" ? "Đổi vai trò" : confirming.type === "remove" ? "Xóa khỏi nhóm" : "Rời nhóm"}
+          tone={confirming.type === "role" ? "warning" : "danger"}
           pending={change.isPending}
           error={change.isError ? errorMessage(change.error) : undefined}
           onClose={() => setConfirming(undefined)}
@@ -475,6 +479,7 @@ export function ManageChatGroup({
         />
       )}
 
+      {discard.dialog}
       {change.isError && !confirming && (
         <ErrorNotice message={errorMessage(change.error)} />
       )}

@@ -20,7 +20,8 @@ export function TeachingDialog({ title, titleIcon, children, onClose, pending, r
         <DialogPrimitive.Content aria-describedby={undefined} className={`teaching-dialog-content${reviewClassName ? ` moderation-dialog ${reviewClassName}` : ""}${className ? ` ${className}` : ""}`}
           onPointerDownOutside={event => event.preventDefault()}
           onEscapeKeyDown={event => {
-            if (pending || ((reviewClassName || className) && (event.target as Element | null)?.closest?.('[role="combobox"][aria-expanded="true"]'))) {
+            if (pending || (event.target as Element | null)?.closest?.(".confirm-dialog") ||
+              ((reviewClassName || className) && (event.target as Element | null)?.closest?.('[role="combobox"][aria-expanded="true"]'))) {
               event.preventDefault();
             }
           }}

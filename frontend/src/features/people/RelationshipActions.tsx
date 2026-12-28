@@ -19,6 +19,13 @@ import {
   refreshPeople,
 } from "./api";
 
+const confirmations = {
+  block: { title: "Chặn người dùng?", description: "Thao tác này tự động hủy kết bạn và theo dõi hai chiều. Hai người có thể không còn xem được nội dung của nhau.", confirmLabel: "Chặn người dùng" },
+  unblock: { title: "Bỏ chặn người dùng?", description: "Quan hệ bạn bè và theo dõi cũ sẽ không tự khôi phục.", confirmLabel: "Bỏ chặn" },
+  unfriend: { title: "Hủy kết bạn?", description: "Hai người sẽ không còn là bạn bè. Các bài viết chỉ dành cho bạn bè có thể không còn xem được.", confirmLabel: "Hủy kết bạn" },
+  unfollow: { title: "Bỏ theo dõi người dùng?", description: "Bạn sẽ ngừng theo dõi hoạt động của người này. Bạn có thể theo dõi lại từ trang cá nhân của họ.", confirmLabel: "Bỏ theo dõi" },
+} as const;
+
 export function RelationshipActions({
   userId,
   profile,
@@ -30,7 +37,7 @@ export function RelationshipActions({
   const query = useRelationship(userId);
   const client = useQueryClient();
   const [confirmation, setConfirmation] = useState<
-    "unfriend" | "block" | "unblock"
+    keyof typeof confirmations
   >();
   const relation = query.data?.relationship_with_me;
   const mutation = useMutation({
@@ -150,9 +157,12 @@ export function RelationshipActions({
             <button
               className="button button-secondary"
               disabled={pending || relation.following === undefined}
-              onClick={() =>
-                mutation.mutate(relation.following ? "unfollow" : "follow")
-              }
+              onClick={() => {
+                if (relation.following) {
+                  mutation.reset();
+                  setConfirmation("unfollow");
+                } else mutation.mutate("follow");
+              }}
             >
               {relation.following ? "Bỏ theo dõi" : "Theo dõi"}
             </button>
@@ -175,27 +185,8 @@ export function RelationshipActions({
       )}
       {confirmation && (
         <ConfirmDialog
-          title={
-            confirmation === "block"
-              ? "Chặn người dùng?"
-              : confirmation === "unblock"
-                ? "Bỏ chặn người dùng?"
-                : "Hủy kết bạn?"
-          }
-          description={
-            confirmation === "block"
-              ? "Thao tác này tự động hủy kết bạn và hủy theo dõi hai chiều. Nội dung giữa hai người có thể không còn xem được."
-              : confirmation === "unblock"
-                ? "Bạn sẽ bỏ chặn người này. Quan hệ bạn bè và theo dõi cũ không được tự khôi phục."
-                : "Hai người sẽ không còn là bạn bè. Những bài viết chỉ dành cho bạn bè có thể không còn xem được."
-          }
-          confirmLabel={
-            confirmation === "block"
-              ? "Chặn người dùng"
-              : confirmation === "unblock"
-                ? "Bỏ chặn"
-                : "Hủy kết bạn"
-          }
+          {...confirmations[confirmation]}
+          tone={confirmation === "block" || confirmation === "unfriend" ? "danger" : "warning"}
           pending={mutation.isPending}
           error={mutation.isError ? errorMessage(mutation.error) : undefined}
           onClose={() => setConfirmation(undefined)}

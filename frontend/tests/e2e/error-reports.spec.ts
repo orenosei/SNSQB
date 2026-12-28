@@ -28,20 +28,26 @@ for (const outcome of ["success", "conflict", "forbidden"] as const) {
     });
     await signIn(page);
     await goTo(page, "/lecturer/reviews");
-    await page.getByRole("button", { name: "Báo lỗi chờ duyệt" }).click();
+    await page.getByRole("tab", { name: /Báo lỗi câu hỏi/ }).click();
     await page.getByRole("button", { name: "Câu đang xét" }).click();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    const report = page.getByRole("article").filter({ hasText: "Phiếu B" });
+    const report = page.locator(".x-report-decision").filter({ hasText: "Phiếu B" });
     await report.getByRole("textbox").fill("Đã đối chiếu");
-    await report.getByRole("button", { name: outcome === "success" ? "Xác nhận có lỗi" : "Bác báo lỗi" }).click();
+    const action = outcome === "success" ? "Xác nhận có lỗi" : "Bác báo lỗi";
+    await report.getByRole("button", { name: action }).click();
+    const confirmation = page.getByRole("dialog", { name: outcome === "success" ? "Xác nhận câu hỏi có lỗi?" : "Bác báo lỗi này?" });
+    expect(posted).toBe(0);
+    await confirmation.getByRole("button", { name: action }).click();
     if (outcome === "forbidden") {
+      await expect(confirmation.getByRole("alert").filter({ hasText: "không có quyền" })).toBeVisible();
+      await confirmation.getByRole("button", { name: "Hủy", exact: true }).click();
       await expect(report.getByRole("button", { name: "Bác báo lỗi" })).toBeDisabled();
       await expect(page.getByRole("alert").filter({ hasText: "không có quyền" })).toBeVisible();
     } else {
       await expect(report.getByText(outcome === "success" ? "Đã xác nhận" : "Đã bác bỏ")).toBeVisible();
       await expect(report.getByRole("button")).toHaveCount(0);
     }
-    await expect(page.getByRole("article").filter({ hasText: "Phiếu A" }).getByText("Chờ duyệt")).toBeVisible();
+    await expect(page.locator(".x-report-decision").filter({ hasText: "Phiếu A" }).getByText("Chờ duyệt")).toBeVisible();
     expect(posted).toBe(1);
   });
 }

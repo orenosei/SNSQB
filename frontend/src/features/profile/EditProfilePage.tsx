@@ -1,7 +1,8 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Check, LoaderCircle } from "lucide-react";
-import { Link, useNavigate } from "react-router";
+import { useNavigate } from "react-router";
+import { useDiscardConfirmation } from "../../components/ConfirmDialog";
 import { ErrorNotice, Loading } from "../../components/Feedback";
 import { SelectMenu, type SelectOption } from "../../components/ui/SelectMenu";
 import { SettingsShell } from "../../components/ui/SettingsShell";
@@ -106,6 +107,10 @@ function ProfileForm({ profile }: { profile: Profile }) {
   const [validation, setValidation] = useState("");
   const [uploads, setUploads] = useState(0);
   const navigate = useNavigate();
+  const discard = useDiscardConfirmation(
+    (Object.keys(form) as Array<keyof typeof form>).some(key => form[key] !== (profile[key] || "")) || uploads > 0,
+    () => navigate("/me"),
+  );
   const queryClient = useQueryClient();
   const timezoneOptions = useMemo(
     () => getTimezoneOptions(profile.timezone),
@@ -273,16 +278,14 @@ function ProfileForm({ profile }: { profile: Profile }) {
         )}
 
         <div className="inline-actions">
-          <Link
-            to="/me"
+          <button
+            type="button"
             className="button button-secondary"
-            aria-disabled={mutation.isPending}
-            onClick={(event) => {
-              if (mutation.isPending) event.preventDefault();
-            }}
+            disabled={mutation.isPending}
+            onClick={discard.close}
           >
             Hủy thay đổi
-          </Link>
+          </button>
           <button
             type="submit"
             className="button button-primary"
@@ -299,6 +302,7 @@ function ProfileForm({ profile }: { profile: Profile }) {
             )}
           </button>
         </div>
+        {discard.dialog}
       </form>
     </SettingsShell>
   );

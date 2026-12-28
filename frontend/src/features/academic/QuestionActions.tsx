@@ -6,6 +6,7 @@ import { Database, FilePenLine, Flag, GitCompareArrows, Lightbulb, Sparkles } fr
 import { TeachingDialog } from "@/components/teaching/ui/dialog";
 import { Badge } from "@/components/teaching/ui/badge";
 import { Modal } from "../../components/Modal";
+import { ConfirmDialog, useDiscardConfirmation } from "../../components/ConfirmDialog";
 import { OverflowActions } from "../../components/ui/OverflowActions";
 import { useToast } from "../../components/ui/Toast";
 import { ErrorNotice, Loading } from "../../components/Feedback";
@@ -32,6 +33,7 @@ export function QuestionReport({ questionId, initialDescription }: { questionId:
   const toast = useToast();
   const [open, setOpen] = useState(false);
   const [description, setDescription] = useState("");
+  const discardReport = useDiscardConfirmation(description !== (initialDescription ?? ""), () => setOpen(false));
   const client = useQueryClient();
   const report = useMutation({
     mutationFn: async () =>
@@ -71,7 +73,7 @@ export function QuestionReport({ questionId, initialDescription }: { questionId:
         <Modal
           title="Báo lỗi câu hỏi"
           pending={report.isPending}
-          onClose={() => setOpen(false)}
+          onClose={discardReport.close}
         >
           <form
             className="rewards-form"
@@ -101,6 +103,7 @@ export function QuestionReport({ questionId, initialDescription }: { questionId:
               <ErrorNotice message={errorMessage(report.error)} />
             )}
           </form>
+          {discardReport.dialog}
         </Modal>
       )}
     </>
@@ -196,7 +199,9 @@ export function DuplicateMatches({
     return (
       <Modal key="resolve" title={label} className="moderation-dialog moderation-rejection-dialog" onClose={() => setTarget(undefined)} pending={resolve.isPending}>
         <div className="moderation-dialog-body">
-          <p>Thao tác áp dụng cho câu đã có trong ngân hàng. Quyết định duyệt câu đề xuất được thực hiện riêng.</p>
+          <p>{withdraw
+            ? "Câu hỏi sẽ bị thu hồi khỏi ngân hàng. Quyết định duyệt câu đang xem được xử lý riêng."
+            : "Giảng viên phụ trách sẽ nhận đề nghị xem xét câu hỏi trong ngân hàng."}</p>
           <form className="rewards-form" onSubmit={event => {
             event.preventDefault();
             if (available && !matches.isFetching && !resolve.isPending && reason.trim() && reason.trim().length <= 500)
@@ -383,6 +388,7 @@ export function RefineQuestion({
   const [acknowledged, setAcknowledged] = useState(false);
   const [proposal, setProposal] = useState<AiRefineResponse>();
   const [unavailable, setUnavailable] = useState(false);
+  const [rejecting, setRejecting] = useState(false);
   const sending = useRef(false);
   const client = useQueryClient();
   const propose = useMutation({
@@ -531,7 +537,7 @@ export function RefineQuestion({
       </div>
       {validId(editLogId) && (
         <div className="moderation-dialog-footer moderation-dialog-decisions">
-          <button className="button button-secondary" disabled={busy || locked} onClick={() => decide(false)}>
+          <button className="button button-secondary" disabled={busy || locked} onClick={() => setRejecting(true)}>
             Từ chối đề xuất
           </button>
           <button className="button button-primary" disabled={busy || locked || !canApply} onClick={() => decide(true)}>
@@ -539,6 +545,13 @@ export function RefineQuestion({
           </button>
         </div>
       )}
+      {rejecting && <ConfirmDialog
+        title="Từ chối đề xuất AI?"
+        description="Đề xuất này sẽ được ghi nhận là đã từ chối. Nội dung câu hỏi hiện tại vẫn được giữ."
+        confirmLabel="Từ chối đề xuất"
+        onConfirm={() => { setRejecting(false); decide(false); }}
+        onClose={() => setRejecting(false)}
+      />}
     </Modal>
   );
 }

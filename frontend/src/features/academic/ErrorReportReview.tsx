@@ -4,6 +4,7 @@ import axios from "axios";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router";
 import { Button } from "@/components/teaching/ui/button";
+import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { Loading, ErrorNotice } from "../../components/Feedback";
 import { EmptyState, QueryError } from "../../components/SocialFeedback";
 import { SearchForm } from "../../components/SearchForm";
@@ -89,6 +90,7 @@ function ReportDecision({ report, disabled, submit, workspace }: {
 
 export function ErrorReportReview({ questionId, initiallyOpen = false, embedded = false, workspace = embedded, rowContent, rowReportCount }: { questionId: number; initiallyOpen?: boolean; embedded?: boolean; workspace?: boolean; rowContent?: string; rowReportCount?: number }) {
   const [open, setOpen] = useState(initiallyOpen);
+  const [decision, setDecision] = useState<ReviewErrorRequest>();
   const client = useQueryClient();
   const detail = useQuery({
     queryKey: [...errorReportsKey, questionId],
@@ -99,6 +101,7 @@ export function ErrorReportReview({ questionId, initiallyOpen = false, embedded 
   const review = useMutation({
     mutationFn: (decision: ReviewErrorRequest) => reviewErrorReport(questionId, decision),
     retry: false,
+    onSuccess: () => setDecision(undefined),
     onSettled: () => refreshQuestionViews(client),
   });
   return (
@@ -115,7 +118,7 @@ export function ErrorReportReview({ questionId, initiallyOpen = false, embedded 
         <span className="x-question-set-meta">{open ? "Thu gọn" : "Mở xem"}</span>
       </div>}
       {open && <>
-        {review.error && <ErrorNotice message={errorMessage(review.error)} />}
+        {review.error && !decision && <ErrorNotice message={errorMessage(review.error)} />}
         {review.isSuccess && <p role="status" className="notice notice-success">Đã ghi nhận kết quả xem xét báo lỗi.</p>}
         {detail.error ? <QueryError error={detail.error} retry={() => void detail.refetch()} /> :
           detail.isPending ? <Loading label="Đang tải phiếu…" /> : <div className="moderation-report-detail">
@@ -141,10 +144,25 @@ export function ErrorReportReview({ questionId, initiallyOpen = false, embedded 
                 disabled={review.isPending || detail.isFetching || (
                   axios.isAxiosError(review.error) && review.error.response?.status === 403 &&
                   review.variables?.report_key === report.report_key
-                )} submit={decision => review.mutate(decision)} />)}
+                )} submit={next => { review.reset(); setDecision(next); }} />)}
             </div>
           </div>}
       </>}
+      {decision && <ConfirmDialog
+        title={decision.confirmed ? "Xác nhận câu hỏi có lỗi?" : "Bác báo lỗi này?"}
+        description={decision.confirmed
+          ? "Phiếu sẽ được xác nhận và câu hỏi có thể bị thu hồi do sai sót."
+          : "Phiếu này sẽ được ghi nhận là đã bác bỏ. Ghi chú bạn đã nhập sẽ được lưu cùng quyết định."}
+        confirmLabel={decision.confirmed ? "Xác nhận có lỗi" : "Bác báo lỗi"}
+        pending={review.isPending}
+        error={review.isError ? errorMessage(review.error) : undefined}
+        onConfirm={() => {
+          if (!detail.isFetching && detail.data?.reports?.some(report => report.report_key === decision.report_key && report.status === "PENDING")) {
+            review.mutate(decision);
+          } else if (!detail.isFetching) setDecision(undefined);
+        }}
+        onClose={() => setDecision(undefined)}
+      />}
     </section>
   );
 }

@@ -11,7 +11,7 @@ type Deletion = { scheduled_for?: string | null; can_cancel?: boolean } | null;
 const key = ["account-deletion"] as const;
 
 export function AccountDeletionPage() {
-  const [confirming, setConfirming] = useState(false);
+  const [confirming, setConfirming] = useState<"schedule" | "cancel">();
   const client = useQueryClient();
   const schedule = useQuery({
     queryKey: key,
@@ -30,7 +30,7 @@ export function AccountDeletionPage() {
     onMutate: () => client.cancelQueries({ queryKey: key }),
     onSuccess: (data) => {
       client.setQueryData(key, data ?? null);
-      setConfirming(false);
+      setConfirming(undefined);
     },
     onSettled: () => client.invalidateQueries({ queryKey: key }),
   });
@@ -62,7 +62,7 @@ export function AccountDeletionPage() {
                     className="button button-secondary"
                     style={{ alignSelf: "flex-start" }}
                     disabled={change.isPending}
-                    onClick={() => change.mutate(true)}
+                    onClick={() => { change.reset(); setConfirming("cancel"); }}
                   >
                     Hủy yêu cầu xóa
                   </button>
@@ -80,7 +80,7 @@ export function AccountDeletionPage() {
                   disabled={change.isPending}
                   onClick={() => {
                     change.reset();
-                    setConfirming(true);
+                    setConfirming("schedule");
                   }}
                 >
                   Yêu cầu xóa tài khoản
@@ -101,13 +101,16 @@ export function AccountDeletionPage() {
 
       {confirming && (
         <ConfirmDialog
-          title="Lên lịch xóa tài khoản"
-          description="Tài khoản sẽ bị xóa khi đến hạn. Bạn có thể quay lại trang này để hủy yêu cầu trước thời điểm đó."
-          confirmLabel="Xác nhận yêu cầu xóa"
+          title={confirming === "cancel" ? "Hủy yêu cầu xóa tài khoản?" : "Lên lịch xóa tài khoản?"}
+          description={confirming === "cancel"
+            ? "Lịch xóa hiện tại sẽ được gỡ. Tài khoản của bạn tiếp tục hoạt động."
+            : "Tài khoản sẽ bị xóa khi đến hạn. Bạn có thể hủy yêu cầu trên trang này trước thời điểm đó."}
+          confirmLabel={confirming === "cancel" ? "Giữ lại tài khoản" : "Xác nhận yêu cầu xóa"}
+          tone={confirming === "cancel" ? "warning" : "danger"}
           pending={change.isPending}
           error={change.isError ? errorMessage(change.error) : undefined}
-          onConfirm={() => change.mutate(false)}
-          onClose={() => setConfirming(false)}
+          onConfirm={() => change.mutate(confirming === "cancel")}
+          onClose={() => setConfirming(undefined)}
         />
       )}
     </SettingsShell>

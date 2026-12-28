@@ -4,6 +4,7 @@ import { ArrowLeft, ArrowRight, ChevronDown, Trash2 } from "lucide-react";
 import { useNavigate, useParams } from "react-router";
 import { ErrorNotice, Loading } from "../../components/Feedback";
 import { Modal } from "../../components/Modal";
+import { useConfirmAction, useDiscardConfirmation } from "../../components/ConfirmDialog";
 import { QueryError } from "../../components/SocialFeedback";
 import { Button } from "../../components/teaching/ui/button";
 import { Input } from "../../components/teaching/ui/input";
@@ -123,6 +124,13 @@ function SubmissionForm({
   const navigator = useRef<HTMLElement>(null);
   const [formIssue, setFormIssue] = useState<"title" | "class" | "source" | "count">();
   const questions = entries.map(entry => entry.question);
+  const removal = useConfirmAction();
+  const discard = useDiscardConfirmation(
+    title !== (initial?.title || "") || description !== (initial?.content || "") || !!source || classChanged ||
+      entries.some(entry => entry.badConfidenceInput) ||
+      JSON.stringify(questions) !== JSON.stringify(id ? initialQuestions : [emptyQuestion()]),
+    () => navigate(backTo),
+  );
   const activeIndex = entries.findIndex(entry => entry.key === activeKey);
   const active = entries[activeIndex];
   const sendQuestions = !id || entries.some(entry => entry.badConfidenceInput) ||
@@ -363,7 +371,7 @@ function SubmissionForm({
   );
 
   return (
-    <AcademicPage title={heading} subtitle={progressLabel} backTo={backTo}
+    <AcademicPage title={heading} subtitle={progressLabel} onBack={() => { if (!busy) discard.close(); }}
       className="learning-submission-editor" rightAction={actions} learningPanel={panel}>
       {!student && panel}
       {classes.error && <QueryError error={classes.error} retry={() => void classes.refetch()} pending={classes.isFetching} />}
@@ -445,7 +453,13 @@ function SubmissionForm({
                 </p>
               </div>
               <Button type="button" variant="ghost" className="submission-editor-destructive" disabled={busy || validId(active.question.question_id)}
-                title={validId(active.question.question_id) ? "Câu đã gửi chưa hỗ trợ xóa riêng" : "Gỡ câu khỏi bản soạn"} onClick={removeQuestion}>
+                title={validId(active.question.question_id) ? "Câu đã gửi chưa hỗ trợ xóa riêng" : "Gỡ câu khỏi bản soạn"}
+                onClick={() => removal.request({
+                  title: `Gỡ câu hỏi ${activeIndex + 1}?`,
+                  description: "Nội dung, phương án và ảnh của câu hỏi này sẽ bị gỡ khỏi bản soạn.",
+                  confirmLabel: "Gỡ câu hỏi",
+                  onConfirm: removeQuestion,
+                })}>
                 <Trash2 size={16} aria-hidden="true" /> {validId(active.question.question_id) ? "Câu đã gửi" : "Gỡ câu hỏi"}
               </Button>
             </header>
@@ -550,6 +564,8 @@ function SubmissionForm({
           )}
         </Modal>
       )}
+      {removal.dialog}
+      {discard.dialog}
     </AcademicPage>
   );
 }

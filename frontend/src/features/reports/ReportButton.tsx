@@ -3,6 +3,7 @@ import { useMutation } from "@tanstack/react-query";
 import { Flag, ImagePlus, X } from "lucide-react";
 import { ErrorNotice } from "../../components/Feedback";
 import { Modal } from "../../components/Modal";
+import { useConfirmAction, useDiscardConfirmation } from "../../components/ConfirmDialog";
 import { SelectMenu } from "../../components/ui/SelectMenu";
 import { useToast } from "../../components/ui/Toast";
 import {
@@ -77,6 +78,15 @@ export function ReportButton({
   const validationId = useRef(0);
   const evidenceUpload = useRef<AbortController>(null);
   const [checkingEvidence, setCheckingEvidence] = useState(false);
+  const removal = useConfirmAction();
+  const discard = useDiscardConfirmation(reason !== "SPAM" || !!description.trim() || !!evidence || checkingEvidence, () => {
+    ++validationId.current;
+    setCheckingEvidence(false);
+    setEvidence(undefined);
+    setDescription("");
+    setReason("SPAM");
+    setOpen(false);
+  });
   const input = useRef<HTMLInputElement>(null);
   const staged = useRef<{ file: File; key: string; expiresAt: number }>(null);
 
@@ -131,6 +141,7 @@ export function ReportButton({
       return createReport(payload, staged.current.key);
     },
     onSuccess: () => {
+      removal.request(undefined);
       setOpen(false);
       setEvidence(undefined);
       setDescription("");
@@ -177,7 +188,7 @@ export function ReportButton({
           title="Báo cáo vi phạm"
           className="report-dialog"
           pending={report.isPending}
-          onClose={() => setOpen(false)}
+          onClose={discard.close}
         >
           <form onSubmit={submit} className="x-modal-stack">
             <fieldset
@@ -245,12 +256,17 @@ export function ReportButton({
                       className="x-icon-btn"
                       style={{ width: 22, height: 22 }}
                       aria-label={`Bỏ ảnh ${evidence.name}`}
-                      onClick={() => {
-                        setEvidence(undefined);
-                        setEvidenceError("");
-                        staged.current = null;
-                        if (input.current) input.current.value = "";
-                      }}
+                      onClick={() => removal.request({
+                        title: "Bỏ ảnh bằng chứng?",
+                        description: "Ảnh này sẽ không được gửi cùng báo cáo.",
+                        confirmLabel: "Bỏ ảnh",
+                        onConfirm: () => {
+                          setEvidence(undefined);
+                          setEvidenceError("");
+                          staged.current = null;
+                          if (input.current) input.current.value = "";
+                        },
+                      })}
                     >
                       <X size={14} />
                     </button>
@@ -279,7 +295,7 @@ export function ReportButton({
                   type="button"
                   className="button button-secondary"
                   disabled={report.isPending}
-                  onClick={() => setOpen(false)}
+                  onClick={discard.close}
                 >
                   Hủy
                 </button>
@@ -295,11 +311,22 @@ export function ReportButton({
             {report.isPending && evidenceUpload.current && (
               <div className="x-upload-status">
                 <progress aria-label="Tiến độ tải ảnh bằng chứng" value={progress} max={1} />
-                <button type="button" className="button button-secondary" onClick={() => evidenceUpload.current?.abort()}>
+                <button type="button" className="button button-secondary" onClick={() => {
+                  const upload = evidenceUpload.current;
+                  removal.request({
+                    title: "Hủy tải ảnh bằng chứng?",
+                    description: "Tiến độ tải ảnh sẽ mất. Nếu ảnh chưa tải xong, báo cáo sẽ chưa được gửi.",
+                    confirmLabel: "Hủy tải ảnh",
+                    cancelLabel: "Tiếp tục tải",
+                    onConfirm: () => { if (evidenceUpload.current === upload) upload?.abort(); },
+                  });
+                }}>
                   Hủy tải ảnh bằng chứng
                 </button>
               </div>
             )}
+            {discard.dialog}
+            {removal.dialog}
           </form>
         </Modal>
       )}

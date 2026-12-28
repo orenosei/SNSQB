@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
+import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { ErrorNotice } from "../../components/Feedback";
 import { errorMessage } from "../../lib/api";
 import { useProfile } from "../profile/api";
@@ -43,17 +44,21 @@ function DevicePushSettings({ userId }: { userId: number }) {
     };
   }, [supported, userId]);
   const permissionDenied = permission === "denied";
+  const [confirmRemoval, setConfirmRemoval] = useState(false);
   const change = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (remove: boolean) => {
       const push = await import("./webPush");
-      if (!fid) return push.enableWebPush(userId);
+      if (!remove) return push.enableWebPush(userId);
       await push.disableWebPush(userId);
       return "";
     },
     onSettled: () => {
       if (supported) setPermission(Notification.permission);
     },
-    onSuccess: setFid,
+    onSuccess: (nextFid) => {
+      setFid(nextFid);
+      setConfirmRemoval(false);
+    },
   });
   return (
     <section className="surface rewards-panel">
@@ -65,7 +70,12 @@ function DevicePushSettings({ userId }: { userId: number }) {
         <button
           className="button button-secondary"
           disabled={change.isPending || (!fid && permissionDenied)}
-          onClick={() => change.mutate()}
+          onClick={() => {
+            if (fid) {
+              change.reset();
+              setConfirmRemoval(true);
+            } else change.mutate(false);
+          }}
         >
           {change.isPending
             ? "Đang cập nhật…"
@@ -81,7 +91,17 @@ function DevicePushSettings({ userId }: { userId: number }) {
           {fid ? "Đã đăng ký thiết bị." : "Đã gỡ đăng ký thiết bị."}
         </p>
       )}
-      {change.isError && <ErrorNotice message={errorMessage(change.error)} />}
+      {change.isError && !confirmRemoval && <ErrorNotice message={errorMessage(change.error)} />}
+      {confirmRemoval && <ConfirmDialog
+        title="Gỡ đăng ký thông báo?"
+        description="Trình duyệt này sẽ ngừng nhận thông báo đẩy của SNSQB. Bạn có thể đăng ký lại trong Cài đặt."
+        confirmLabel="Gỡ đăng ký"
+        tone="warning"
+        pending={change.isPending}
+        error={change.isError ? errorMessage(change.error) : undefined}
+        onConfirm={() => change.mutate(true)}
+        onClose={() => { change.reset(); setConfirmRemoval(false); }}
+      />}
     </section>
   );
 }

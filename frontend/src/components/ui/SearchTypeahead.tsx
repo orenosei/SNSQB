@@ -3,6 +3,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BookOpen, Clock, FileText, Search, TrendingUp, X } from "lucide-react";
 import { useNavigate } from "react-router";
 import { Avatar } from "../Avatar";
+import { ConfirmDialog } from "../ConfirmDialog";
+import { errorMessage } from "../../lib/api";
 import {
   deleteSavedSearch,
   getSavedSearches,
@@ -54,10 +56,13 @@ export function SearchTypeahead({
 
   const live = useSearch(open && debounced === trimmed ? debounced : "", "ALL");
 
+  const [savedTarget, setSavedTarget] = useState<{ id: number; keyword: string }>();
   const removeSaved = useMutation({
     mutationFn: deleteSavedSearch,
-    onSuccess: () =>
-      void client.invalidateQueries({ queryKey: ["saved-searches"] }),
+    onSuccess: () => {
+      setSavedTarget(undefined);
+      void client.invalidateQueries({ queryKey: ["saved-searches"] });
+    },
   });
 
   useEffect(() => {
@@ -311,13 +316,19 @@ export function SearchTypeahead({
                               type="button"
                               className="x-typeahead-remove"
                               aria-label={`Xóa ${item.label}`}
+                              disabled={removeSaved.isPending}
                               onMouseDown={(e) => {
                                 e.preventDefault();
                                 e.stopPropagation();
-                                removeSaved.mutate(item.savedSearchId!);
+                              }}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                if (!validId(item.savedSearchId)) return;
+                                removeSaved.reset();
+                                setSavedTarget({ id: item.savedSearchId, keyword: item.label });
                               }}
                             >
-                              <X size={15} />
+                              <X size={15} aria-hidden="true" />
                             </button>
                           )}
                         </div>
@@ -370,6 +381,15 @@ export function SearchTypeahead({
           )}
         </div>
       )}
+      {savedTarget && <ConfirmDialog
+        title="Xóa khỏi lịch sử tìm kiếm?"
+        description={`Từ khóa “${savedTarget.keyword}” sẽ bị xóa khỏi lịch sử của bạn.`}
+        confirmLabel="Xóa khỏi lịch sử"
+        pending={removeSaved.isPending}
+        error={removeSaved.isError ? errorMessage(removeSaved.error) : undefined}
+        onConfirm={() => removeSaved.mutate(savedTarget.id)}
+        onClose={() => { removeSaved.reset(); setSavedTarget(undefined); }}
+      />}
     </div>
   );
 }

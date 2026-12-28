@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { errorMessage } from "../../lib/api";
 import { ErrorNotice } from "../../components/Feedback";
+import { ConfirmDialog } from "../../components/ConfirmDialog";
 import type { UploadOptions } from "./api";
 
 export function useAttachmentUpload<Result>(
@@ -67,6 +68,7 @@ export function AttachmentUpload({
   upload: Pick<ReturnType<typeof useAttachmentUpload>, "remaining" | "pending" | "progress" | "error" | "cancel" | "upload">;
 }) {
   const { remaining, pending, progress, cancel } = upload;
+  const [cancelTarget, setCancelTarget] = useState<File>();
   if (!remaining.length) return null;
 
   return (
@@ -80,10 +82,18 @@ export function AttachmentUpload({
             Thử tải lại
           </button>
         )}
-        <button type="button" className="button button-secondary" onClick={cancel}>
+        <button type="button" className="button button-secondary" onClick={() => setCancelTarget(remaining.at(-1))}>
           {pending ? "Hủy tải tệp" : "Bỏ tệp chưa tải"}
         </button>
       </div>
+      {cancelTarget && remaining.includes(cancelTarget) && <ConfirmDialog
+        title={pending ? "Hủy tải tệp?" : "Bỏ các tệp chưa tải?"}
+        description="Các tệp chưa tải xong sẽ bị bỏ khỏi hàng chờ. Những tệp đã đính kèm vẫn có trong bản soạn."
+        confirmLabel={pending ? "Hủy tải tệp" : "Bỏ tệp chưa tải"}
+        cancelLabel={pending ? "Tiếp tục tải" : "Quay lại"}
+        onClose={() => setCancelTarget(undefined)}
+        onConfirm={() => { setCancelTarget(undefined); cancel(); }}
+      />}
     </div>
   );
 }

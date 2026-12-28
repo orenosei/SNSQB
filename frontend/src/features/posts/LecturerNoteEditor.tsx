@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Modal } from "../../components/Modal";
+import { useDiscardConfirmation } from "../../components/ConfirmDialog";
 import { ErrorNotice } from "../../components/Feedback";
 import { errorMessage } from "../../lib/api";
 import { refreshPosts, updateLecturerNote } from "./api";
@@ -15,6 +16,7 @@ export function LecturerNoteEditor({
   onClose: () => void;
 }) {
   const [note, setNote] = useState(initial || "");
+  const discard = useDiscardConfirmation(note !== (initial || ""), onClose);
   const client = useQueryClient();
   const save = useMutation({
     mutationFn: () => updateLecturerNote(postId, note.trim()),
@@ -31,7 +33,7 @@ export function LecturerNoteEditor({
     <Modal
       title="Nhận xét chuyên môn"
       pending={save.isPending}
-      onClose={onClose}
+      onClose={discard.close}
     >
       <form className="workspace-form" onSubmit={submit}>
         <fieldset disabled={save.isPending}>
@@ -50,7 +52,7 @@ export function LecturerNoteEditor({
             <button
               type="button"
               className="button button-secondary"
-              onClick={onClose}
+              onClick={discard.close}
             >
               Hủy
             </button>
@@ -59,6 +61,7 @@ export function LecturerNoteEditor({
             </button>
           </div>
         </fieldset>
+        {discard.dialog}
       </form>
     </Modal>
   );

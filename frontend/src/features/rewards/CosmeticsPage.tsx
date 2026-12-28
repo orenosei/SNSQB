@@ -54,6 +54,7 @@ const rarities: Record<string, string> = {
 function CosmeticCatalog({ inventory }: { inventory: boolean }) {
   const [type, setType] = useState("");
   const [buying, setBuying] = useState<Item>();
+  const [unequipping, setUnequipping] = useState<Item>();
   const client = useQueryClient();
   const shopPath = "/cosmetics/shop";
   const inventoryPath = "/cosmetics/my-inventory";
@@ -90,6 +91,7 @@ function CosmeticCatalog({ inventory }: { inventory: boolean }) {
       ),
     onSuccess: async () => {
       setBuying(undefined);
+      setUnequipping(undefined);
       await refresh();
     },
     onError: () => {
@@ -147,7 +149,7 @@ function CosmeticCatalog({ inventory }: { inventory: boolean }) {
               : "Đã tháo vật phẩm."}
         </p>
       )}
-      {change.isError && !buying && (
+      {change.isError && !buying && !unequipping && (
         <ErrorNotice message={errorMessage(change.error)} />
       )}
       <RewardResults
@@ -218,12 +220,12 @@ function CosmeticCatalog({ inventory }: { inventory: boolean }) {
                         !item.type ||
                         (expired && !equipped)
                       }
-                      onClick={() =>
-                        change.mutate({
-                          action: equipped ? "unequip" : "equip",
-                          id: item.cosmetic_id,
-                        })
-                      }
+                      onClick={() => {
+                        if (equipped) {
+                          change.reset();
+                          setUnequipping(item);
+                        } else change.mutate({ action: "equip", id: item.cosmetic_id });
+                      }}
                     >
                       {equipped ? "Tháo vật phẩm" : "Trang bị"}
                     </button>
@@ -256,6 +258,7 @@ function CosmeticCatalog({ inventory }: { inventory: boolean }) {
           title="Mua vật phẩm"
           description={`Dùng ${buying.price} xu để mua ${buying.name || "vật phẩm này"}.`}
           confirmLabel="Xác nhận mua"
+          tone="warning"
           pending={change.isPending}
           error={change.isError ? errorMessage(change.error) : undefined}
           onConfirm={() =>
@@ -267,6 +270,16 @@ function CosmeticCatalog({ inventory }: { inventory: boolean }) {
           }}
         />
       )}
+      {unequipping && <ConfirmDialog
+        title="Tháo vật phẩm đang trang bị?"
+        description="Trang cá nhân sẽ dùng giao diện mặc định cho mục này. Vật phẩm vẫn ở trong kho của bạn."
+        confirmLabel="Tháo vật phẩm"
+        tone="warning"
+        pending={change.isPending}
+        error={change.isError ? errorMessage(change.error) : undefined}
+        onConfirm={() => change.mutate({ action: "unequip", id: unequipping.cosmetic_id })}
+        onClose={() => { change.reset(); setUnequipping(undefined); }}
+      />}
     </>
   );
 }

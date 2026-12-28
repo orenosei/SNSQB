@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { Check, ChevronDown, Globe2, ImagePlus, LoaderCircle, LockKeyhole, Paperclip, Send, Users, Video, X } from "lucide-react";
 import { Avatar, imageUrl } from "../../components/Avatar";
+import { ConfirmDialog, useConfirmAction, useDiscardConfirmation } from "../../components/ConfirmDialog";
 import { ErrorNotice } from "../../components/Feedback";
 import { QueryError } from "../../components/SocialFeedback";
 import { SelectMenu } from "../../components/ui/SelectMenu";
@@ -68,6 +69,8 @@ export function PostForm({
   const fileInput = useRef<HTMLInputElement>(null);
   const composerText = useRef<HTMLTextAreaElement>(null);
   const [lecture, setLecture] = useState<{ id: string; file: File }>();
+  const [cancelLecture, setCancelLecture] = useState<string>();
+  const removal = useConfirmAction();
   const [progress, setProgress] = useState(0);
   const controller = useRef<AbortController>(null);
   const startedUpload = useRef<string | undefined>(undefined);
@@ -83,6 +86,7 @@ export function PostForm({
   const cancelUpload = useMutation({
     mutationFn: cancelLectureUpload,
     onSuccess: () => {
+      setCancelLecture(undefined);
       setLecture(undefined);
       setProgress(0);
     },
@@ -148,6 +152,11 @@ export function PostForm({
     save.isPending ||
     publishVideo.isPending ||
     cancelUpload.isPending;
+  const discard = useDiscardConfirmation(
+    content !== (initial?.content || "") || visibility !== (initial?.visibility || "PUBLIC") ||
+      JSON.stringify(media) !== JSON.stringify(initial?.media_urls || []) || !!subject || !!lecture || !!upload.remaining.length,
+    () => onCancel?.(),
+  );
   const attachmentsDisabled = pending || !!lecture || upload.remaining.length > 0;
   const VisibilityIcon = visibilityIcons[visibility];
   const showWordCount = !homeFeed || content.length > 0;
@@ -281,11 +290,12 @@ export function PostForm({
                   className="x-icon-btn"
                   disabled={pending}
                   aria-label={`Gỡ tệp ${item.name || index + 1}`}
-                  onClick={() =>
-                    setMedia((items) =>
-                      items.filter((_, position) => position !== index),
-                    )
-                  }
+                  onClick={() => removal.request({
+                    title: "Gỡ tệp đính kèm?",
+                    description: `“${item.name || `Tệp đính kèm ${index + 1}`}” sẽ bị gỡ khỏi bản soạn.`,
+                    confirmLabel: "Gỡ tệp",
+                    onConfirm: () => setMedia(items => items.filter((_, position) => position !== index)),
+                  })}
                 >
                   <X size={16} />
                 </button>
@@ -313,8 +323,8 @@ export function PostForm({
               className="button button-secondary"
               disabled={cancelUpload.isPending}
               onClick={() => {
-                controller.current?.abort();
-                cancelUpload.mutate(lecture.id);
+                cancelUpload.reset();
+                setCancelLecture(lecture.id);
               }}
             >
               Hủy tải video
@@ -325,7 +335,7 @@ export function PostForm({
         {publishVideo.isError && lecture && !cancelUpload.isPending && (
           <ErrorNotice message={errorMessage(publishVideo.error)} />
         )}
-        {cancelUpload.isError && (
+        {cancelUpload.isError && !cancelLecture && (
           <ErrorNotice message={errorMessage(cancelUpload.error)} />
         )}
         <AttachmentUpload label="Tiến độ tải tệp đính kèm" upload={upload} />
@@ -429,7 +439,7 @@ export function PostForm({
                 type="button"
                 className="button button-secondary"
                 disabled={pending}
-                onClick={onCancel}
+                onClick={discard.close}
               >
                 Hủy
               </button>
@@ -454,6 +464,18 @@ export function PostForm({
           </div>
         </div>
       </div>
+      {removal.dialog}
+      {discard.dialog}
+      {lecture && cancelLecture === lecture.id && <ConfirmDialog
+        title="Hủy tải video bài giảng?"
+        description="Tiến độ tải lên của video này sẽ mất. Nội dung bài viết vẫn ở trong bản soạn."
+        confirmLabel="Hủy tải video"
+        cancelLabel="Giữ phiên tải"
+        pending={cancelUpload.isPending}
+        error={cancelUpload.isError ? errorMessage(cancelUpload.error) : undefined}
+        onClose={() => { cancelUpload.reset(); setCancelLecture(undefined); }}
+        onConfirm={() => { controller.current?.abort(); cancelUpload.mutate(lecture.id); }}
+      />}
     </form>
   );
 }

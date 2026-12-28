@@ -9,6 +9,7 @@ import { TeachingDialog } from "@/components/teaching/ui/dialog";
 import { Input } from "@/components/teaching/ui/input";
 import { Tooltip } from "@/components/teaching/ui/tooltip";
 import { ErrorNotice, Loading } from "../../components/Feedback";
+import { useConfirmAction, useDiscardConfirmation } from "../../components/ConfirmDialog";
 import { EmptyState, QueryError } from "../../components/SocialFeedback";
 import { SelectMenu } from "../../components/ui/SelectMenu";
 import { errorMessage } from "../../lib/api";
@@ -344,12 +345,8 @@ export function ExamCreatePage() {
   const [params] = useSearchParams();
   const origin = useBackTarget(examListPath, [/^\/lecturer\/course-classes\/[1-9]\d*$/]);
   return (
-    <AcademicPage title="Tạo đề thi" className="exam-ui exam-page" backTo={origin}>
-      <div className="exam-body">
-        <ExamCreateForm origin={origin} initialSubject={routeId(params.get("subject_id") || undefined)}
-          initialClass={routeId(params.get("course_class_id") || undefined)} />
-      </div>
-    </AcademicPage>
+    <ExamCreateForm origin={origin} initialSubject={routeId(params.get("subject_id") || undefined)}
+      initialClass={routeId(params.get("course_class_id") || undefined)} />
   );
 }
 
@@ -383,6 +380,12 @@ function ExamCreateForm({ initialSubject, initialClass, origin, onClose }: {
   const [customDifficulty, setCustomDifficulty] = useState(false);
   const [percentages, setPercentages] = useState({ easy: "30", medium: "50", hard: "20", unclassified: "0" });
   const [topics, setTopics] = useState<TopicWeight[]>([]);
+  const removal = useConfirmAction();
+  const discard = useDiscardConfirmation(
+    !!title.trim() || count !== "10" || (!!subject && subject !== String(initialSubject ?? "")) ||
+      !!classIds.some(id => id !== initialClass) || !shuffle || answerKey || customDifficulty || !!topics.length,
+    () => onClose ? onClose() : navigate(origin),
+  );
   const [validation, setValidation] = useState<{ section: "info" | "difficulty" | "topics"; message: string }>();
   const formRef = useRef<HTMLFormElement>(null);
   const sending = useRef(false);
@@ -599,7 +602,12 @@ function ExamCreateForm({ initialSubject, initialClass, origin, onClose }: {
                     onChange={event => updateTopic(index, { weight: event.target.value })} />
                 </label>
                 <Button type="button" variant="ghost" aria-label={`Gỡ chủ đề ${index + 1}`}
-                  onClick={() => setTopics(items => items.filter((_, position) => position !== index))}>
+                  onClick={() => removal.request({
+                    title: `Gỡ dòng chủ đề ${index + 1}?`,
+                    description: "Chủ đề và trọng số ở dòng này sẽ bị gỡ khỏi cấu hình đề đang soạn.",
+                    confirmLabel: "Gỡ chủ đề",
+                    onConfirm: () => setTopics(items => items.filter((_, position) => position !== index)),
+                  })}>
                   <Trash2 size={16} aria-hidden="true" />
                 </Button>
               </div>
@@ -628,17 +636,21 @@ function ExamCreateForm({ initialSubject, initialClass, origin, onClose }: {
         {mutation.isError && <div data-exam-submit-error><ErrorNotice message={errorMessage(mutation.error)} /></div>}
       </div>
       <div className="exam-form-footer">
-        {onClose ? <Button type="button" disabled={mutation.isPending} onClick={onClose}>Hủy</Button>
-          : <Button type="button" disabled={mutation.isPending} onClick={() => navigate(origin)}>Hủy</Button>}
+        <Button type="button" disabled={mutation.isPending} onClick={discard.close}>Hủy</Button>
         <Button type="submit" variant="primary" disabled={disabled || !!subjects.error || !!classes.error || (!!subjectId && !stock.isSuccess)}>
           {mutation.isPending ? "Đang tạo đề…" : "Tạo đề thi"}
         </Button>
       </div>
+      {removal.dialog}
+      {discard.dialog}
     </form>
   );
 
   return onClose
     ? <TeachingDialog title="Tạo đề thi" className="exam-ui exam-dialog exam-create-dialog"
-        pending={mutation.isPending} onClose={onClose}>{form}</TeachingDialog>
-    : form;
+        pending={mutation.isPending} onClose={discard.close}>{form}</TeachingDialog>
+    : <AcademicPage title="Tạo đề thi" className="exam-ui exam-page"
+        onBack={() => { if (!mutation.isPending) discard.close(); }}>
+        <div className="exam-body">{form}</div>
+      </AcademicPage>;
 }

@@ -5,6 +5,7 @@ import { Checkbox } from "@/components/teaching/ui/checkbox";
 import { Input } from "@/components/teaching/ui/input";
 import { Tooltip } from "@/components/teaching/ui/tooltip";
 import { ErrorNotice } from "../../components/Feedback";
+import { useConfirmAction } from "../../components/ConfirmDialog";
 import { SelectMenu } from "../../components/ui/SelectMenu";
 import { errorMessage } from "../../lib/api";
 import { uploadMedia } from "../media/api";
@@ -115,6 +116,7 @@ export function QuestionEditor({
   reviewLayout?: boolean;
 }) {
   const id = useId();
+  const removal = useConfirmAction();
   const OptionInput = reviewLayout ? Input : "input";
   const [imageVisibility, setImageVisibility] = useState<Array<boolean | undefined>>([]);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -196,16 +198,21 @@ export function QuestionEditor({
           ) : imageUrlField;
           const removeButton = (
             <button type="button" className="icon-button" aria-label={deleteLabel}
-              onClick={() => {
-                if (reviewLayout) {
-                  setImageVisibility(previous => {
-                    const next = [...previous];
-                    next.splice(position, 1);
-                    return next;
-                  });
-                }
-                onChange({ ...value, options: value.options.filter((_, item) => item !== position) });
-              }}>
+              onClick={() => removal.request({
+                title: `Gỡ phương án ${option.key || position + 1}?`,
+                description: "Nội dung và ảnh của phương án này sẽ bị gỡ khỏi bản soạn.",
+                confirmLabel: "Gỡ phương án",
+                onConfirm: () => {
+                  if (reviewLayout) {
+                    setImageVisibility(previous => {
+                      const next = [...previous];
+                      next.splice(position, 1);
+                      return next;
+                    });
+                  }
+                  onChange({ ...value, options: value.options.filter((_, item) => item !== position) });
+                },
+              })}>
               <Trash2 size={16} aria-hidden="true" />
             </button>
           );
@@ -377,6 +384,7 @@ export function QuestionEditor({
           )}
         </>
       )}
+      {removal.dialog}
     </fieldset>
   );
 }

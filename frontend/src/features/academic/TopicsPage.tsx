@@ -9,6 +9,7 @@ import { Input } from "@/components/teaching/ui/input";
 import { Tooltip } from "@/components/teaching/ui/tooltip";
 import { ManagementFormDialog } from "@/components/teaching/ui/management-form-dialog";
 import { ErrorNotice, Loading } from "../../components/Feedback";
+import { useConfirmAction, useDiscardConfirmation } from "../../components/ConfirmDialog";
 import { EmptyState, QueryError } from "../../components/SocialFeedback";
 import { api, type ApiEnvelope, errorMessage, unwrap } from "../../lib/api";
 import { routeId, validId } from "../../lib/cursor";
@@ -32,14 +33,24 @@ function TopicForm({ topic, pending, error, onSave, onCancel }: {
   const [active, setActive] = useState(topic?.active ?? true);
   const activeId = useId();
   const changed = topic && topic.version !== version;
+  const discard = useDiscardConfirmation(name !== (topic?.name || "") || active !== (topic?.active ?? true), onCancel);
+  const deactivate = useConfirmAction();
   return (
-    <ManagementFormDialog title={topic ? "Chỉnh sửa chủ đề" : "Tạo chủ đề"} pending={pending} onClose={onCancel}
+    <ManagementFormDialog title={topic ? "Chỉnh sửa chủ đề" : "Tạo chủ đề"} pending={pending} onClose={discard.close}
       onSubmit={event => {
         event.preventDefault();
-        if (name.trim() && name.trim().length <= 100 && !pending && !changed) onSave({ name: name.trim(), active }, version);
+        if (!name.trim() || name.trim().length > 100 || pending || changed) return;
+        const save = () => onSave({ name: name.trim(), active }, version);
+        if (topic?.active && !active) deactivate.request({
+          title: "Ngừng hoạt động chủ đề?",
+          description: "Chủ đề sẽ được lưu ở trạng thái ngừng hoạt động. Bạn có thể kích hoạt lại trong phần quản lý môn học.",
+          confirmLabel: "Ngừng hoạt động",
+          onConfirm: save,
+        });
+        else save();
       }}
       actions={<>
-        <Button type="button" disabled={pending} onClick={onCancel}>Hủy</Button>
+        <Button type="button" disabled={pending} onClick={discard.close}>Hủy</Button>
         <Button type="submit" variant="primary" disabled={pending || !!changed || !name.trim() || (name.trim() === topic?.name && active === topic?.active)}>
           {pending ? "Đang lưu…" : topic ? "Lưu chủ đề" : "Tạo chủ đề"}
         </Button>
@@ -59,6 +70,8 @@ function TopicForm({ topic, pending, error, onSave, onCancel }: {
           <Button type="button" onClick={() => setVersion(topic.version)}>Xác nhận dùng phiên bản mới</Button>
         </div>
       )}
+      {discard.dialog}
+      {deactivate.dialog}
     </ManagementFormDialog>
   );
 }

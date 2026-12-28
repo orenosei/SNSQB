@@ -224,6 +224,8 @@ test("buys, equips and removes a cosmetic using server state", async ({
   await page.getByRole("link", { name: "Kho của tôi" }).click();
   await page.getByRole("button", { name: "Trang bị", exact: true }).click();
   await page.getByRole("button", { name: "Tháo vật phẩm" }).click();
+  expect(equipped).toBe(true);
+  await page.getByRole("dialog", { name: "Tháo vật phẩm đang trang bị?" }).getByRole("button", { name: "Tháo vật phẩm" }).click();
   await expect(
     page.getByRole("button", { name: "Trang bị", exact: true }),
   ).toBeEnabled();
@@ -374,7 +376,7 @@ test("requires confirmation before requesting deletion and cancels the schedule"
   await page.getByRole("link", { name: "Xóa tài khoản" }).click();
   await page.getByRole("button", { name: "Yêu cầu xóa tài khoản" }).click();
   await expect(
-    page.getByRole("dialog", { name: "Lên lịch xóa tài khoản" }),
+    page.getByRole("dialog", { name: "Lên lịch xóa tài khoản?" }),
   ).toBeVisible();
   expect(requests).toBe(0);
   await page.getByRole("button", { name: "Xác nhận yêu cầu xóa" }).click();
@@ -382,6 +384,14 @@ test("requires confirmation before requesting deletion and cancels the schedule"
     page.getByRole("heading", { name: "Đã lên lịch xóa" }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Hủy yêu cầu xóa" }).click();
+  const cancellation = page.getByRole("dialog", { name: "Hủy yêu cầu xóa tài khoản?" });
+  await expect(cancellation.getByRole("button", { name: "Hủy", exact: true })).toBeFocused();
+  expect(requests).toBe(1);
+  await page.keyboard.press("Escape");
+  await expect(cancellation).toHaveCount(0);
+  expect(requests).toBe(1);
+  await page.getByRole("button", { name: "Hủy yêu cầu xóa" }).click();
+  await cancellation.getByRole("button", { name: "Giữ lại tài khoản" }).click();
   await expect(page.getByText("Đã hủy yêu cầu xóa tài khoản.")).toBeVisible();
   expect(requests).toBe(2);
 });

@@ -6,6 +6,7 @@ import { Button } from "@/components/teaching/ui/button";
 import { Input } from "@/components/teaching/ui/input";
 import { ManagementFormDialog } from "@/components/teaching/ui/management-form-dialog";
 import { ErrorNotice } from "../../components/Feedback";
+import { useDiscardConfirmation } from "../../components/ConfirmDialog";
 import { QueryError } from "../../components/SocialFeedback";
 import { SelectMenu } from "../../components/ui/SelectMenu";
 import { errorMessage } from "../../lib/api";
@@ -16,6 +17,7 @@ import { createClass, enrollStudents, refreshClasses } from "./api";
 export function CreateClassDialog({ onClose }: { onClose: () => void }) {
   const [code, setCode] = useState("");
   const [subject, setSubject] = useState("");
+  const discard = useDiscardConfirmation(!!code.trim() || !!subject, onClose);
   const subjectField = useId();
   const subjects = useSubjects();
   const client = useQueryClient();
@@ -34,9 +36,9 @@ export function CreateClassDialog({ onClose }: { onClose: () => void }) {
       subjects.data?.some(item => item.subject_id === Number(subject))) save.mutate();
   }
   return (
-    <ManagementFormDialog title="Tạo lớp học phần" pending={save.isPending} onClose={onClose} onSubmit={submit}
+    <ManagementFormDialog title="Tạo lớp học phần" pending={save.isPending} onClose={discard.close} onSubmit={submit}
       actions={<>
-        <Button type="button" disabled={save.isPending} onClick={onClose}>Hủy</Button>
+        <Button type="button" disabled={save.isPending} onClick={discard.close}>Hủy</Button>
         <Button type="submit" variant="primary" disabled={save.isPending || subjects.isPending || subjects.isError || !subject}>
           {save.isPending ? "Đang tạo…" : "Tạo lớp"}
         </Button>
@@ -57,6 +59,7 @@ export function CreateClassDialog({ onClose }: { onClose: () => void }) {
       {save.isError && <ErrorNotice message={isAxiosError(save.error) && save.error.response?.status === 409
         ? "Mã lớp đã tồn tại trong học kỳ đang kích hoạt."
         : errorMessage(save.error)} />}
+      {discard.dialog}
     </ManagementFormDialog>
   );
 }
@@ -75,14 +78,15 @@ export function EnrollDialog({ classId, classCode, onClose }: {
     mutationFn: () => enrollStudents(classId, codes),
     onSuccess: async () => { await refreshClasses(client); },
   });
+  const discard = useDiscardConfirmation(!!draft.trim() && !save.isSuccess, onClose);
   function submit(event: FormEvent) {
     event.preventDefault();
     if (!save.isPending && codes.length) save.mutate();
   }
   return (
     <ManagementFormDialog title={`Thêm sinh viên vào lớp ${classCode || `#${classId}`}`} pending={save.isPending}
-      onClose={onClose} onSubmit={submit} actions={<>
-        <Button type="button" disabled={save.isPending} onClick={onClose}>Hủy</Button>
+      onClose={discard.close} onSubmit={submit} actions={<>
+        <Button type="button" disabled={save.isPending} onClick={discard.close}>Hủy</Button>
         <Button type="submit" variant="primary" disabled={!codes.length || save.isPending || save.isSuccess}>
           {save.isPending ? "Đang ghi danh…" : codes.length ? `Thêm ${codes.length} sinh viên` : "Thêm sinh viên"}
         </Button>
@@ -112,6 +116,7 @@ export function EnrollDialog({ classId, classCode, onClose }: {
           </div>
         </div>
       )}
+      {discard.dialog}
     </ManagementFormDialog>
   );
 }

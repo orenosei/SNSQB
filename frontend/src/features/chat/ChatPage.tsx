@@ -25,7 +25,7 @@ import {
 } from "lucide-react";
 import { useSearchParams } from "react-router";
 import { Avatar, imageUrl } from "../../components/Avatar";
-import { ConfirmDialog } from "../../components/ConfirmDialog";
+import { ConfirmDialog, useConfirmAction } from "../../components/ConfirmDialog";
 import { ErrorNotice, Loading } from "../../components/Feedback";
 import { LoadMore, QueryError } from "../../components/SocialFeedback";
 import { api, type ApiEnvelope, errorMessage, unwrap } from "../../lib/api";
@@ -141,6 +141,8 @@ export function ChatPage() {
   const historyAnchor = useRef<{ id: number; height: number; top: number } | undefined>(undefined);
   const [confirmedRead, setConfirmedRead] = useState<{ id: number; messageId: number }>();
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget>();
+  const [visibilityTarget, setVisibilityTarget] = useState<{ id: number; hide: boolean }>();
+  const removeAttachment = useConfirmAction();
   const lastReadSent = useRef(new Map<number, number>());
   const lastTyping = useRef(0);
   const typingIdle = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -197,6 +199,7 @@ export function ChatPage() {
         ),
       ),
     onSuccess: async (_data, { id, hide }) => {
+      setVisibilityTarget(undefined);
       if (hide) privateIds.current.add(id);
       client.removeQueries({ queryKey: ["chat-messages", id] });
       setHiddenThread(undefined);
@@ -862,9 +865,10 @@ export function ChatPage() {
                   aria-label={hiddenThread ? "Bỏ ẩn" : "Ẩn hội thoại"}
                   title={hiddenThread ? "Bỏ ẩn" : "Ẩn hội thoại"}
                   disabled={visibility.isPending || historyDenied}
-                  onClick={() =>
-                    visibility.mutate({ id: activeId, hide: !hiddenThread })
-                  }
+                  onClick={() => {
+                    visibility.reset();
+                    setVisibilityTarget({ id: activeId, hide: !hiddenThread });
+                  }}
                 >
                   {hiddenThread ? <Eye size={18} aria-hidden="true" /> : <EyeOff size={18} aria-hidden="true" />}
                 </button>
@@ -1109,7 +1113,7 @@ export function ChatPage() {
             </div>
 
             <footer className="x-chat-footer">
-              {visibility.isError && (
+              {visibility.isError && !visibilityTarget && (
                 <ErrorNotice message={errorMessage(visibility.error)} />
               )}
               {activeError && <ErrorNotice message={activeError} />}
@@ -1123,7 +1127,12 @@ export function ChatPage() {
                     style={{ width: 22, height: 22 }}
                     aria-label={`Bỏ tệp ${attachment.file.name}`}
                     disabled={uploadingChat || !!sent[activeId] || historyDenied}
-                    onClick={() => clearAttachment(activeId)}
+                    onClick={() => removeAttachment.request({
+                      title: "Bỏ tệp đính kèm?",
+                      description: `“${attachment.file.name}” sẽ bị bỏ khỏi tin nhắn đang soạn.`,
+                      confirmLabel: "Bỏ tệp",
+                      onConfirm: () => clearAttachment(activeId),
+                    })}
                   >
                     <X size={14} />
                   </button>
@@ -1249,6 +1258,7 @@ export function ChatPage() {
           title="Tiếp tục chỉnh sửa bản soạn?"
           description="Tin nhắn trước chưa được xác nhận. Hãy kiểm tra lịch sử để tránh gửi trùng. Nội dung bản soạn sẽ được giữ lại."
           confirmLabel="Tiếp tục chỉnh sửa"
+          tone="warning"
           pending={false}
           onClose={() => setEditPending(undefined)}
           onConfirm={() => {
@@ -1267,6 +1277,19 @@ export function ChatPage() {
           }}
         />
       )}
+      {visibilityTarget && <ConfirmDialog
+        title={visibilityTarget.hide ? "Ẩn hội thoại?" : "Bỏ ẩn hội thoại?"}
+        description={visibilityTarget.hide
+          ? "Hội thoại sẽ chuyển vào Chat ẩn. Tin nhắn vẫn được giữ trong hội thoại."
+          : "Hội thoại sẽ hiện lại trong danh sách tin nhắn của bạn."}
+        confirmLabel={visibilityTarget.hide ? "Ẩn hội thoại" : "Bỏ ẩn hội thoại"}
+        tone="warning"
+        pending={visibility.isPending}
+        error={visibility.isError ? errorMessage(visibility.error) : undefined}
+        onConfirm={() => visibility.mutate(visibilityTarget)}
+        onClose={() => { visibility.reset(); setVisibilityTarget(undefined); }}
+      />}
+      {removeAttachment.dialog}
     </div>
   );
 }

@@ -34,6 +34,12 @@ const tabs: { key: PeopleKind; label: string }[] = [
   { key: "followers", label: "Người theo dõi" },
   { key: "blocked", label: "Đã chặn" },
 ];
+const confirmations = {
+  received: { action: "decline", title: "Từ chối lời mời?", description: "Lời mời này sẽ bị gỡ khỏi danh sách chờ của bạn.", confirmLabel: "Từ chối" },
+  sent: { action: "withdraw", title: "Rút lời mời kết bạn?", description: "Người nhận sẽ không còn thấy lời mời này trong danh sách chờ.", confirmLabel: "Rút lời mời" },
+  friends: { action: "unfriend", title: "Hủy kết bạn?", description: "Hai người sẽ không còn là bạn bè. Các bài viết chỉ dành cho bạn bè có thể không còn xem được.", confirmLabel: "Hủy kết bạn" },
+  blocked: { action: "unblock", title: "Bỏ chặn người dùng?", description: "Quan hệ bạn bè và theo dõi trước đó sẽ không tự khôi phục.", confirmLabel: "Bỏ chặn" },
+} as const;
 
 function FriendRequestCard({
   entry,
@@ -64,6 +70,12 @@ function FriendRequestCard({
     },
   });
   const disabled = mutation.isPending || !validId(entry.person.user_id);
+  const confirmation = kind in confirmations ? confirmations[kind as keyof typeof confirmations] : undefined;
+
+  function askConfirmation() {
+    mutation.reset();
+    setConfirm(true);
+  }
 
   return (
     <UserCard person={entry.person} subtitle={entry.subtitle}>
@@ -81,10 +93,7 @@ function FriendRequestCard({
             type="button"
             className="button button-secondary"
             disabled={disabled}
-            onClick={() => {
-              mutation.reset();
-              setConfirm(true);
-            }}
+            onClick={askConfirmation}
           >
             Từ chối
           </button>
@@ -106,7 +115,7 @@ function FriendRequestCard({
           type="button"
           className="button button-secondary"
           disabled={disabled}
-          onClick={() => mutation.mutate("withdraw")}
+          onClick={askConfirmation}
         >
           Rút lời mời
         </button>
@@ -116,10 +125,7 @@ function FriendRequestCard({
           type="button"
           className="button button-secondary"
           disabled={disabled}
-          onClick={() => {
-            mutation.reset();
-            setConfirm(true);
-          }}
+          onClick={askConfirmation}
         >
           Hủy kết bạn
         </button>
@@ -129,10 +135,7 @@ function FriendRequestCard({
           type="button"
           className="button button-secondary"
           disabled={disabled}
-          onClick={() => {
-            mutation.reset();
-            setConfirm(true);
-          }}
+          onClick={askConfirmation}
         >
           Bỏ chặn
         </button>
@@ -140,38 +143,15 @@ function FriendRequestCard({
       {mutation.isError && !confirm && (
         <ErrorNotice message={errorMessage(mutation.error)} />
       )}
-      {confirm && (
+      {confirm && confirmation && (
         <ConfirmDialog
-          title={
-            kind === "received"
-              ? "Từ chối lời mời?"
-              : kind === "blocked"
-                ? "Bỏ chặn người dùng?"
-                : "Hủy kết bạn?"
-          }
-          description={
-            kind === "blocked"
-              ? "Quan hệ bạn bè và theo dõi trước đó không được tự khôi phục."
-              : "Xác nhận thay đổi quan hệ với người dùng này."
-          }
-          confirmLabel={
-            kind === "received"
-              ? "Từ chối"
-              : kind === "blocked"
-                ? "Bỏ chặn"
-                : "Hủy kết bạn"
-          }
+          title={confirmation.title}
+          description={confirmation.description}
+          confirmLabel={confirmation.confirmLabel}
+          tone={kind === "blocked" ? "warning" : "danger"}
           pending={mutation.isPending}
           error={mutation.isError ? errorMessage(mutation.error) : undefined}
-          onConfirm={() =>
-            mutation.mutate(
-              kind === "received"
-                ? "decline"
-                : kind === "blocked"
-                  ? "unblock"
-                  : "unfriend",
-            )
-          }
+          onConfirm={() => mutation.mutate(confirmation.action)}
           onClose={() => setConfirm(false)}
         />
       )}

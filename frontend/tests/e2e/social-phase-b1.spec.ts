@@ -124,6 +124,11 @@ test("preserves post drafts on upload and publish failure and can cancel", async
     await input.setInputFiles(image("hủy.png"));
     await expect(page.getByRole("progressbar", { name: "Tiến độ tải tệp đính kèm" })).toBeVisible();
     await page.getByRole("button", { name: "Hủy tải tệp" }).click();
+    const confirmation = page.getByRole("dialog", { name: "Hủy tải tệp?" });
+    await confirmation.getByRole("button", { name: "Tiếp tục tải" }).click();
+    await expect(page.getByRole("progressbar", { name: "Tiến độ tải tệp đính kèm" })).toBeVisible();
+    await page.getByRole("button", { name: "Hủy tải tệp" }).click();
+    await confirmation.getByRole("button", { name: "Hủy tải tệp" }).click();
     await expect(page.getByRole("button", { name: "Gỡ tệp hủy.png" })).toHaveCount(0);
   } finally {
     release();

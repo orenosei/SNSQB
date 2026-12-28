@@ -1,4 +1,4 @@
-import type { KeyboardEvent } from "react";
+import type { KeyboardEvent, ReactNode } from "react";
 import { Link, NavLink } from "react-router";
 
 export interface TabItem {
@@ -8,6 +8,7 @@ export interface TabItem {
   end?: boolean;
   badge?: number | string;
   panelId?: string;
+  icon?: ReactNode;
 }
 
 export function TabBar({
@@ -15,11 +16,13 @@ export function TabBar({
   activeId,
   onChange,
   ariaLabel = "Chuyển mục",
+  variant = "primary",
 }: {
   tabs: TabItem[];
   activeId?: string;
   onChange?: (id: string) => void;
   ariaLabel?: string;
+  variant?: "primary" | "segmented";
 }) {
   function handleTabKey(event: KeyboardEvent<HTMLDivElement>) {
     if (event.altKey || event.ctrlKey || event.metaKey) return;
@@ -49,17 +52,18 @@ export function TabBar({
   }
 
   return (
-    <div className="x-tabs" aria-label={ariaLabel} role="tablist" onKeyDown={handleTabKey}>
+    <div className={`x-tabs${variant === "segmented" ? " x-tabs-segmented" : ""}`} aria-label={ariaLabel} role="tablist" onKeyDown={handleTabKey}>
       {tabs.map((tab) => {
         const isActive = activeId === tab.id;
         const className = `x-tab ${isActive ? "x-tab-active" : ""}`;
         const content = (
           <span className="x-tab-inner">
+            {tab.icon}
             <span>{tab.label}</span>
             {tab.badge !== undefined && tab.badge !== 0 && (
               <span className="x-tab-badge">{tab.badge}</span>
             )}
-            <span className="x-tab-indicator" aria-hidden="true" />
+            {variant === "primary" && <span className="x-tab-indicator" aria-hidden="true" />}
           </span>
         );
 

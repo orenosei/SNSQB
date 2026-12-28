@@ -11,7 +11,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, ImagePlus, Send, X } from "lucide-react";
 import { Link, useParams } from "react-router";
 import { Avatar, imageUrl } from "../../components/Avatar";
-import { ConfirmDialog } from "../../components/ConfirmDialog";
+import { ConfirmDialog, useConfirmAction, useDiscardConfirmation } from "../../components/ConfirmDialog";
 import { SelectMenu } from "../../components/ui/SelectMenu";
 import { StickyHeader } from "../../components/ui/StickyHeader";
 import { UserHoverCard } from "../../components/ui/UserHoverCard";
@@ -99,6 +99,9 @@ function CommentEditor({
     },
   });
   const pending = upload.pending || mutation.isPending;
+  const removeImage = useConfirmAction();
+  const discard = useDiscardConfirmation(content !== (initial?.content || "") || media !== (initial?.media_url || "") ||
+    !!upload.remaining.length, () => onCancel?.());
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -158,7 +161,12 @@ function CommentEditor({
             className="x-icon-btn"
             aria-label="Gỡ ảnh bình luận"
             disabled={pending}
-            onClick={() => setMedia("")}
+            onClick={() => removeImage.request({
+              title: "Gỡ ảnh bình luận?",
+              description: "Ảnh sẽ bị gỡ khỏi bản soạn bình luận.",
+              confirmLabel: "Gỡ ảnh",
+              onConfirm: () => setMedia(""),
+            })}
           >
             <X size={15} />
           </button>
@@ -194,7 +202,7 @@ function CommentEditor({
               className="button button-secondary"
               type="button"
               disabled={pending}
-              onClick={onCancel}
+              onClick={discard.close}
             >
               Hủy
             </button>
@@ -221,6 +229,8 @@ function CommentEditor({
           message={validation || errorMessage(mutation.error)}
         />
       )}
+      {removeImage.dialog}
+      {discard.dialog}
     </form>
   );
 }
