@@ -1,0 +1,17 @@
+{
+  "name": "snsqb-web-api-qa",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test:api": "playwright test --project=api-real --workers=1 --reporter=./tests/api/reporter.ts",
+    "test:login": "npm run test:api -- login.spec.ts",
+    "check": "tsc -p tsconfig.qa.json && node verify.mjs",
+    "list": "playwright test --project=api-real --list"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.64.1",
+    "@types/node": "24.19.2",
+    "typescript": "5.9.3"
+  }
+}

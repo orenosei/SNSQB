@@ -1,0 +1,8 @@
+{
+  "writes": [
+    "POST /games/prediction/approved-questions",
+    "POST /sessions/propose",
+    "POST /games/prediction/bank-size",
+    "POST /games/prediction/submit"
+  ]
+}
