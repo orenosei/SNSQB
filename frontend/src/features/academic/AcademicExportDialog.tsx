@@ -20,12 +20,33 @@ export function AcademicExportDialog({ fixedSubject, examId, onClose }: ExportTa
   const answersId = useId();
   const [format, setFormat] = useState<"pdf" | "xlsx">("pdf");
   const [answers, setAnswers] = useState(false);
+  const [downloadState, setDownloadState] = useState<"started" | "manual">();
   const [expired, setExpired] = useState(false);
   const canExport = validId(fixedSubject?.id ?? examId);
   const mutation = useMutation({
     mutationFn: () => fixedSubject
       ? exportQuestionBank(fixedSubject.id, format, answers)
       : exportExam(examId, format, answers),
+    onSuccess: async result => {
+      const source = imageUrl(result?.download_url);
+      if (!examId || !source || Date.parse(result?.expires_at || "") <= Date.now()) return;
+      try {
+        const response = await fetch(source);
+        if (!response.ok) throw new Error("Download failed");
+        const file = await response.blob();
+        if (!file.size) throw new Error("Empty file");
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(file);
+        link.download = `de-thi-${examId}.${format}`;
+        document.body.append(link);
+        link.click();
+        link.remove();
+        window.setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+        setDownloadState("started");
+      } catch {
+        setDownloadState("manual");
+      }
+    },
   });
   const url = imageUrl(mutation.data?.download_url);
   const expiresAt = Date.parse(mutation.data?.expires_at || "");
@@ -36,6 +57,7 @@ export function AcademicExportDialog({ fixedSubject, examId, onClose }: ExportTa
       <form className="exam-dialog-form" onSubmit={event => {
         event.preventDefault();
         if (mutation.isPending || !canExport) return;
+        setDownloadState(undefined);
         setExpired(false);
         mutation.mutate();
       }}>
@@ -58,6 +80,8 @@ export function AcademicExportDialog({ fixedSubject, examId, onClose }: ExportTa
             <ErrorNotice message="Liên kết đã hết hạn. Tạo tệp mới để tải về." />
           ) : url ? (
             <div className="exam-download" role="status">
+              {downloadState === "started" && <strong>Đã bắt đầu tải tệp {format.toUpperCase()}.</strong>}
+              {downloadState === "manual" && <p>Trình duyệt chưa tải tự động. Bạn có thể tải trực tiếp bên dưới.</p>}
               <a className="text-button" href={url} target="_blank" rel="noopener noreferrer" onClick={event => {
                 if (expiresAt <= Date.now()) {
                   event.preventDefault();
@@ -79,7 +103,7 @@ export function AcademicExportDialog({ fixedSubject, examId, onClose }: ExportTa
         <div className="exam-form-footer">
           <Button type="button" disabled={mutation.isPending} onClick={onClose}>Đóng</Button>
           <Button type="submit" variant="primary" disabled={mutation.isPending || !canExport}>
-            <Download size={16} aria-hidden="true" /> {mutation.isPending ? "Đang xuất…" : "Tạo tệp tải về"}
+            <Download size={16} aria-hidden="true" /> {mutation.isPending ? "Đang xuất…" : examId ? "Tải xuống" : "Tạo tệp tải về"}
           </Button>
         </div>
       </form>

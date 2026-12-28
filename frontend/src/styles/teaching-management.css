@@ -641,3 +641,16 @@
   .management-toolbar { flex-wrap: wrap; }
   .management-filters { flex-wrap: wrap; }
 }
+
+.subject-topics .topic-inline-editor {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: .85rem;
+  padding-block: .75rem;
+}
+.topic-inline-editor .management-field { flex: 1 1 14rem; min-width: 0; }
+.topic-inline-editor .management-check { min-height: 2.5rem; }
+.topic-inline-actions { display: flex; gap: .5rem; margin-inline-start: auto; }
+.topic-inline-editor :is(.management-conflict, [role="alert"]) { width: 100%; }

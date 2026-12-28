@@ -7,7 +7,6 @@ import { Button } from "@/components/teaching/ui/button";
 import { Checkbox } from "@/components/teaching/ui/checkbox";
 import { Input } from "@/components/teaching/ui/input";
 import { Tooltip } from "@/components/teaching/ui/tooltip";
-import { ManagementFormDialog } from "@/components/teaching/ui/management-form-dialog";
 import { ErrorNotice, Loading } from "../../components/Feedback";
 import { EmptyState, QueryError } from "../../components/SocialFeedback";
 import { api, type ApiEnvelope, errorMessage, unwrap } from "../../lib/api";
@@ -33,25 +32,25 @@ function TopicForm({ topic, pending, error, onSave, onCancel }: {
   const activeId = useId();
   const changed = topic && topic.version !== version;
   return (
-    <ManagementFormDialog title={topic ? "Chỉnh sửa chủ đề" : "Tạo chủ đề"} pending={pending} onClose={onCancel}
+    <form className="topic-inline-editor" aria-label={topic?.name || "Tạo chủ đề"}
       onSubmit={event => {
         event.preventDefault();
         if (name.trim() && name.trim().length <= 100 && !pending && !changed) onSave({ name: name.trim(), active }, version);
-      }}
-      actions={<>
-        <Button type="button" disabled={pending} onClick={onCancel}>Hủy</Button>
-        <Button type="submit" variant="primary" disabled={pending || !!changed || !name.trim() || (name.trim() === topic?.name && active === topic?.active)}>
-          {pending ? "Đang lưu…" : topic ? "Lưu chủ đề" : "Tạo chủ đề"}
-        </Button>
-      </>}>
+      }}>
       <label className="management-field">
         {topic ? "Tên chủ đề" : "Tên chủ đề mới"}
-        <Input required maxLength={100} value={name} disabled={pending} onChange={event => setName(event.target.value)} />
+        <Input autoFocus required maxLength={100} value={name} disabled={pending} onChange={event => setName(event.target.value)} />
       </label>
       <label className="management-check" htmlFor={activeId}>
         <Checkbox id={activeId} checked={active} disabled={pending} onCheckedChange={value => setActive(value === true)} />
         Đang hoạt động
       </label>
+      <div className="topic-inline-actions">
+        <Button type="button" disabled={pending} onClick={onCancel}>Hủy</Button>
+        <Button type="submit" variant="primary" disabled={pending || !!changed || !name.trim() || (name.trim() === topic?.name && active === topic?.active)}>
+          {pending ? "Đang lưu…" : topic ? "Lưu chủ đề" : "Tạo chủ đề"}
+        </Button>
+      </div>
       {error && <ErrorNotice message={error} />}
       {changed && (
         <div className="management-conflict" role="status">
@@ -59,7 +58,7 @@ function TopicForm({ topic, pending, error, onSave, onCancel }: {
           <Button type="button" onClick={() => setVersion(topic.version)}>Xác nhận dùng phiên bản mới</Button>
         </div>
       )}
-    </ManagementFormDialog>
+    </form>
   );
 }
 
@@ -101,6 +100,14 @@ function ManageTopics({ subjectId }: { subjectId: number }) {
     setNotice(false);
     setEditor(value);
   }
+  const editorForm = (
+        <TopicForm key={editor} topic={current} pending={save.isPending} error={save.isError ? errorMessage(save.error) : undefined}
+          onCancel={() => { save.reset(); setEditor(undefined); }}
+          onSave={(changes, version) => {
+            if (current && version === undefined) return;
+            save.mutate({ changes, topic: current ? { ...current, version: version! } : undefined });
+          }} />
+  );
   return (
     <section className="management-panel subject-topics" aria-labelledby="subject-topics-heading">
       <header className="subject-topics-header">
@@ -108,10 +115,11 @@ function ManageTopics({ subjectId }: { subjectId: number }) {
           Chủ đề
           {topics.data && <span className="management-meta">({topics.data.length})</span>}
         </h2>
-        <Button variant="primary" disabled={!canOpenEditor} onClick={() => open("new")}>
+        <Button variant="primary" hidden={editor === "new"} disabled={!canOpenEditor || editor !== undefined} onClick={() => open("new")}>
           <Plus size={17} aria-hidden="true" /> Tạo chủ đề
         </Button>
       </header>
+      {canOpenEditor && editor === "new" && editorForm}
       {notice && <p role="status" className="notice notice-success">Đã lưu chủ đề.</p>}
       {topics.isError && topics.data && <QueryError error={topics.error} retry={() => void topics.refetch()} />}
       {topics.isPending ? <Loading label="Đang tải chủ đề…" />
@@ -120,6 +128,7 @@ function ManageTopics({ subjectId }: { subjectId: number }) {
         : <ul className="management-topic-list" aria-label="Chủ đề của môn học">
             {topics.data.map(topic => (
               <li key={topic.id}>
+                {editor === topic.id ? editorForm : <>
                 <div className="subject-topic-name">
                   <Layers size={16} aria-hidden="true" />
                   <strong>{topic.name}</strong>
@@ -128,21 +137,14 @@ function ManageTopics({ subjectId }: { subjectId: number }) {
                   {topic.active ? "Hoạt động" : "Ngừng hoạt động"}
                 </span>
                 <Tooltip label="Chỉnh sửa">
-                  <button type="button" className="x-icon-btn" aria-label={`Chỉnh sửa ${topic.name}`} onClick={() => open(topic.id)}>
+                  <button type="button" className="x-icon-btn" aria-label={`Chỉnh sửa ${topic.name}`} disabled={editor !== undefined} onClick={() => open(topic.id)}>
                     <Pencil size={17} aria-hidden="true" />
                   </button>
                 </Tooltip>
+                </>}
               </li>
             ))}
           </ul>}
-      {canOpenEditor && (editor === "new" || current) && (
-        <TopicForm key={editor} topic={current} pending={save.isPending} error={save.isError ? errorMessage(save.error) : undefined}
-          onCancel={() => { save.reset(); setEditor(undefined); }}
-          onSave={(changes, version) => {
-            if (current && version === undefined) return;
-            save.mutate({ changes, topic: current ? { ...current, version: version! } : undefined });
-          }} />
-      )}
     </section>
   );
 }

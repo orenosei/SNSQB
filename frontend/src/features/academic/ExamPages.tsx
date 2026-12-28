@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router";
+import { useNavigate, useParams, useSearchParams } from "react-router";
 import { BookOpen, CalendarDays, ClipboardCheck, Download, FileCheck, Plus, Trash2 } from "lucide-react";
 import { Badge } from "@/components/teaching/ui/badge";
 import { Button } from "@/components/teaching/ui/button";
@@ -83,39 +83,34 @@ function ExamCheckbox({ label, checked, onChange, disabled, chip }: {
   );
 }
 
-function DifficultyBreakdown({ statistic, questionCount, segmentsOnly = false }: {
+function DifficultyBreakdown({ statistic, questionCount }: {
   statistic?: Statistic;
   questionCount?: number;
-  segmentsOnly?: boolean;
 }) {
-  const rows = levels.map(level => ({ ...level, count: statistic?.[level.statistic] }));
-  const known = rows.filter(row => typeof row.count === "number");
-  if (!known.length && !segmentsOnly) return <p className="exam-meta">Chưa có dữ liệu phân bố độ khó</p>;
-  const counted = known.reduce((sum, row) => sum + (row.count ?? 0), 0);
-  const total = typeof questionCount === "number" ? Math.max(questionCount, counted)
-    : known.length === rows.length ? counted : 0;
+  const rows = levels.map(level => ({ ...level, count: statistic?.[level.statistic] ?? 0 }));
+  const counted = rows.reduce((sum, row) => sum + row.count, 0);
+  const total = Math.max(questionCount ?? 0, counted);
+  rows[3].count += total - counted;
+  const summary = rows.map(row => `${row.label}: ${row.count} câu`).join(" · ");
   return (
-    <div className="exam-breakdown">
-      {(segmentsOnly || total > 0) && <div className="exam-segments"
-        role={segmentsOnly ? "group" : undefined} aria-hidden={!segmentsOnly || undefined}
-        aria-label={segmentsOnly ? (known.length ? "Phân bố độ khó" : "Chưa có dữ liệu phân bố độ khó") : undefined}>
-        {total > 0 && rows.map(({ key, label, count }) => {
-          if (typeof count !== "number" || count <= 0) return null;
-          const style = { inlineSize: `${count / total * 100}%` };
-          return segmentsOnly ? (
-            <Tooltip key={key} label={`${label}: ${count} câu`}>
-              <span tabIndex={0} role="img" aria-label={`${label}, ${count} câu`} data-level={key} style={style} />
-            </Tooltip>
-          ) : <span key={key} data-level={key} style={style} />;
-        })}
-      </div>}
-      {!segmentsOnly && <dl className="exam-difficulty-legend">
+    <div className="exam-pie-layout">
+      <Tooltip label={summary}>
+        <svg viewBox="0 0 100 100" className="exam-pie" tabIndex={0} role="img" aria-label={summary}>
+          <circle cx="50" cy="50" r="49" fill="var(--x-border)" />
+          {rows.map(({ key, count }, index) => {
+            if (!count) return null;
+            const preceding = rows.slice(0, index).reduce((sum, row) => sum + row.count, 0);
+            return <circle key={key} data-level={key} cx="50" cy="50" r="25" fill="none"
+              stroke="var(--exam-level)" strokeWidth="50" pathLength="100" transform="rotate(-90 50 50)"
+              strokeDasharray={`${100 * count / total} 100`} strokeDashoffset={-100 * preceding / total} />;
+          })}
+        </svg>
+      </Tooltip>
+      <dl className="exam-difficulty-legend">
         {rows.map(({ key, label, count }) => (
-          <div key={key}><dt><span data-level={key} aria-hidden="true" />{label}</dt>
-            <dd aria-label={count == null ? "Chưa có dữ liệu" : undefined}>{count ?? "—"}</dd>
-          </div>
+          <div key={key}><dt><span data-level={key} aria-hidden="true" />{label}</dt><dd>{count}</dd></div>
         ))}
-      </dl>}
+      </dl>
     </div>
   );
 }
@@ -128,6 +123,7 @@ export function ExamsPage() {
   const subjects = useSubjects();
   const query = useExams(routeId(subject), before, after);
   const [dialog, setDialog] = useState<"create" | number>();
+  const [reviewId, setReviewId] = useState<number>();
   const exams = (query.data?.items || []).filter((exam, index, items) =>
     !validId(exam.exam_id) || items.findIndex(item => item.exam_id === exam.exam_id) === index);
   const pagination = query.data?.pagination;
@@ -148,9 +144,13 @@ export function ExamsPage() {
         <div className="exam-list-toolbar">
           <SubjectSelect selectVariant="compact" subjects={subjects.data} value={subject}
             onChange={value => setParams(value ? { subject_id: value } : {})} />
-          {!!exams.length && <ul className="exam-shared-legend" aria-label="Chú thích phân bố độ khó">
-            {levels.map(({ key, label }) => <li key={key}><span data-level={key} aria-hidden="true" />{label}</li>)}
-          </ul>}
+            {(prev || next) && <div className="exam-list-footer">
+
+              {(prev || next) && <nav className="exam-pagination" aria-label="Phân trang đề thi">
+                {prev && <Button onClick={() => changePage("before", prev)}>Trang trước</Button>}
+                {next && <Button onClick={() => changePage("after", next)}>Trang sau</Button>}
+              </nav>}
+            </div>}
         </div>
         {subjects.error && <QueryError error={subjects.error} retry={() => void subjects.refetch()} />}
         {query.isPending ? <Loading label="Đang tải đề thi…" /> : (
@@ -172,11 +172,11 @@ export function ExamsPage() {
                       {exam.subject_name && <span><BookOpen size={16} aria-hidden="true" />{exam.subject_name}</span>}
                       {exam.created_at && <time dateTime={exam.created_at}><CalendarDays size={16} aria-hidden="true" />{formatTime(exam.created_at)}</time>}
                     </div>
-                    <DifficultyBreakdown statistic={exam.statistic} questionCount={exam.question_count} segmentsOnly />
+                    <DifficultyBreakdown statistic={exam.statistic} questionCount={exam.question_count} />
                     {validId(exam.exam_id) && <div className="exam-panel-footer">
-                      <Button asChild variant="ghost" className="exam-review-action"><Link to={`${examListPath}/${exam.exam_id}`} state={{ backTo }}>
+                      <Button variant="ghost" className="exam-review-action" onClick={() => setReviewId(exam.exam_id)}>
                         <ClipboardCheck size={16} aria-hidden="true" /> Soát đề
-                      </Link></Button>
+                      </Button>
                       <Button onClick={() => setDialog(exam.exam_id)}><Download size={16} aria-hidden="true" /> Xuất tệp</Button>
                     </div>}
                   </li>
@@ -184,16 +184,10 @@ export function ExamsPage() {
               </ul>
             )}
             {query.error && <QueryError error={query.error} retry={() => void query.refetch()} />}
-            {(query.data || prev || next) && <div className="exam-list-footer">
-              {query.data && <span className="exam-meta">{exams.length} đề thi trên trang này</span>}
-              {(prev || next) && <nav className="exam-pagination" aria-label="Phân trang đề thi">
-                {prev && <Button onClick={() => changePage("before", prev)}>Trang trước</Button>}
-                {next && <Button onClick={() => changePage("after", next)}>Trang sau</Button>}
-              </nav>}
-            </div>}
           </>
         )}
       </div>
+      {reviewId && <ExamReviewDialog id={reviewId} onClose={() => setReviewId(undefined)} />}
       {dialog === "create" && <ExamCreateForm initialSubject={routeId(subject)} origin={backTo} onClose={() => setDialog(undefined)} />}
       {typeof dialog === "number" && (
         <AcademicExportDialog examId={dialog} onClose={() => setDialog(undefined)} />
@@ -214,10 +208,6 @@ function examQuestionPreview(question: ExamQuestionDto) {
 }
 
 function ExamReview({ exam }: { exam: ExamDetailResponse }) {
-  const [showAnswers, setShowAnswers] = useState(false);
-  const [activeQuestion, setActiveQuestion] = useState<number>();
-  const questionList = useRef<HTMLDivElement>(null);
-  const questionNav = useRef<HTMLElement>(null);
   const questions = [...(exam.questions ?? [])].sort((a, b) => {
     const first = examQuestionOrder(a);
     const second = examQuestionOrder(b);
@@ -226,81 +216,31 @@ function ExamReview({ exam }: { exam: ExamDetailResponse }) {
   const orders = questions.map(examQuestionOrder);
   const hasCompleteOrdering = orders.every(Number.isFinite) && new Set(orders).size === questions.length;
   const previews = questions.map(examQuestionPreview);
-  const canShowAnswers = previews.some(question => question.explanation || question.options?.some(option => option.is_correct));
+  const topics = new Map<string, number>();
+  for (const question of questions) {
+    const topic = question.topic?.trim() || "Chưa phân loại chủ đề";
+    topics.set(topic, (topics.get(topic) ?? 0) + 1);
+  }
   const questionCount = exam.question_count ?? (exam.questions ? exam.questions.length : undefined);
 
-  useEffect(() => {
-    const list = questionList.current;
-    if (!list || !exam.questions?.length) return;
-    const header = list.closest(".exam-page")?.querySelector(".x-sticky-header");
-    let frame = 0;
-    function measure() {
-      frame = 0;
-      if (!list) return;
-      const cards = [...list.children];
-      const readingLine = Math.max(window.innerHeight / 3, header?.getBoundingClientRect().bottom ?? 0);
-      const page = document.scrollingElement;
-      const atEnd = page && page.scrollTop > 0 && page.scrollHeight - page.scrollTop - page.clientHeight < 2;
-      const current = atEnd ? cards.length - 1 : cards.reduce((index, card, position) =>
-        card.getBoundingClientRect().top <= readingLine ? position : index, 0);
-      setActiveQuestion(current);
-    }
-    function schedule() {
-      if (!frame) frame = window.requestAnimationFrame(measure);
-    }
-    const observer = new ResizeObserver(schedule);
-    observer.observe(list);
-    window.addEventListener("scroll", schedule, { passive: true });
-    window.addEventListener("resize", schedule);
-    schedule();
-    return () => {
-      observer.disconnect();
-      window.cancelAnimationFrame(frame);
-      window.removeEventListener("scroll", schedule);
-      window.removeEventListener("resize", schedule);
-    };
-  }, [exam.questions]);
-
-  useEffect(() => {
-    const nav = questionNav.current;
-    const button = activeQuestion == null ? undefined : nav?.children[activeQuestion];
-    if (!nav || !button) return;
-    const bounds = nav.getBoundingClientRect();
-    const item = button.getBoundingClientRect();
-    if (item.top < bounds.top) nav.scrollTop += item.top - bounds.top;
-    else if (item.bottom > bounds.bottom) nav.scrollTop += item.bottom - bounds.bottom;
-  }, [activeQuestion]);
-
   return (
-    <div className="exam-body">
-      <div className="exam-meta exam-panel-meta">
-        {exam.subject_name && <span><BookOpen size={16} aria-hidden="true" />{exam.subject_name}</span>}
-        {exam.created_at && <time dateTime={exam.created_at}><CalendarDays size={16} aria-hidden="true" />{formatTime(exam.created_at)}</time>}
-      </div>
-      <div className="exam-review-layout">
-        <aside className="exam-panel exam-review-index" aria-label="Mục lục đề thi">
-          <div className="exam-panel-heading">
-            <h2>Mục lục đề thi</h2>
-            {questionCount != null && <Badge>{questionCount} câu</Badge>}
-          </div>
-          <DifficultyBreakdown statistic={exam.difficulty_matrix?.actual ?? exam.statistic} questionCount={questionCount} />
-          {!!questions.length && <nav ref={questionNav} className="exam-question-nav" aria-label="Đi đến câu hỏi">
-            {questions.map((_, index) => {
-              const order = hasCompleteOrdering ? orders[index] : index + 1;
-              return (
-                <button type="button" key={index} aria-label={`Câu ${order}`}
-                  aria-controls={`exam-question-${index + 1}`} aria-current={activeQuestion === index ? "location" : undefined}
-                  onClick={() => {
-                    const question = questionList.current?.children[index];
-                    question?.scrollIntoView({ block: "start" });
-                    question?.querySelector("h2")?.focus({ preventScroll: true });
-                  }}>{order}</button>
-              );
-            })}
-          </nav>}
-          {canShowAnswers && <ExamCheckbox label="Hiển thị đáp án" checked={showAnswers} onChange={setShowAnswers} />}
-        </aside>
-        <div className="exam-question-list" ref={questionList}>
+    <div className="exam-dialog-scroll exam-preview-scroll">
+      <p className="exam-meta">{[exam.subject_name, questionCount != null && `${questionCount} câu hỏi`].filter(Boolean).join(" · ")}</p>
+      <section className="exam-panel">
+        <h2>Phân bố độ khó</h2>
+        <DifficultyBreakdown statistic={exam.difficulty_matrix?.actual ?? exam.statistic} questionCount={questionCount} />
+      </section>
+      {topics.size > 0 && (
+        <section className="exam-panel">
+          <h2>Ma trận chủ đề</h2>
+          {Array.from(topics, ([topic, count]) => (
+            <div className="exam-panel-heading" key={topic}>
+              <span>{topic}</span><strong>{count} câu</strong>
+            </div>
+          ))}
+        </section>
+      )}
+        <div className="exam-question-list">
           {!questions.length && <EmptyState title="Chưa có câu hỏi trong đề" />}
           {questions.map((question, index) => {
             const difficulty = levels.find(level => level.key.toUpperCase() === question.difficulty);
@@ -312,32 +252,40 @@ function ExamReview({ exam }: { exam: ExamDetailResponse }) {
                   {difficulty && <Badge className="exam-difficulty-badge" data-level={difficulty.key}>{difficulty.label}</Badge>}
                 </div>
                 {question.topic && <p className="exam-meta">{question.topic}</p>}
-                <ReviewQuestionPreview question={previews[index]} pairedOptions reveal={showAnswers} showAuthorLabel={false} />
+                <ReviewQuestionPreview question={previews[index]} pairedOptions reveal inlineCorrect showAuthorLabel={false} />
               </article>
             );
           })}
         </div>
-      </div>
     </div>
+  );
+}
+
+function ExamReviewDialog({ id, onClose }: { id: number; onClose: () => void }) {
+  const query = useExam(id);
+  const [exporting, setExporting] = useState(false);
+  return (
+    <TeachingDialog title={query.data?.title || "Soát đề"} className="exam-ui exam-dialog exam-preview-dialog" onClose={onClose}>
+      {query.isPending ? <Loading label="Đang tải đề thi…" />
+        : query.error || !query.data ? <QueryError error={query.error} retry={() => void query.refetch()} />
+        : <ExamReview exam={query.data} />}
+      <footer className="exam-panel-footer">
+        <Button variant="primary" disabled={!query.data} onClick={() => setExporting(true)}>
+          <Download size={16} aria-hidden="true" /> Xuất tệp
+        </Button>
+      </footer>
+      {exporting && <AcademicExportDialog examId={id} onClose={() => setExporting(false)} />}
+    </TeachingDialog>
   );
 }
 
 export function ExamDetailPage() {
   const { examId } = useParams();
   const backTo = useBackTarget(examListPath);
+  const navigate = useNavigate();
   const id = routeId(examId);
-  const query = useExam(id);
-  const [exporting, setExporting] = useState(false);
   if (!id) return <AcademicPage backTo={examListPath}><ErrorNotice message="Mã đề thi không hợp lệ." /></AcademicPage>;
-  return (
-    <AcademicPage title={query.data?.title || "Chi tiết đề thi"} backTo={backTo} className="exam-ui exam-page"
-      rightAction={query.data && <Button onClick={() => setExporting(true)}><Download size={16} aria-hidden="true" /> Xuất tệp</Button>}>
-      {query.isPending ? <Loading label="Đang tải đề thi…" />
-        : query.error || !query.data ? <QueryError error={query.error} retry={() => void query.refetch()} />
-        : <ExamReview key={id} exam={query.data} />}
-      {exporting && <AcademicExportDialog examId={id} onClose={() => setExporting(false)} />}
-    </AcademicPage>
-  );
+  return <ExamReviewDialog id={id} onClose={() => navigate(backTo, { replace: true })} />;
 }
 
 export function ExamCreatePage() {

@@ -2,6 +2,21 @@ import { academicState, installAcademicMock } from "./academic-fixture";
 import { chooseOption, expect, ok, profile, signIn, test } from "./fixtures";
 import { goTo } from "./social-fixture";
 
+test("exam review opens in place and downloads the export in one click", async ({ page }) => {
+  await installAcademicMock(page, academicState(), "LECTURER");
+  await page.route("**/mock-export/**", route => route.fulfill({ contentType: "application/pdf", body: "%PDF-1.4" }));
+  await signIn(page);
+  await goTo(page, "/lecturer/exams");
+  await page.getByRole("button", { name: "Soát đề" }).first().click();
+  const preview = page.getByRole("dialog");
+  await expect(preview.getByRole("heading", { name: "Phân bố độ khó" })).toBeVisible();
+  await preview.getByRole("button", { name: "Xuất tệp" }).click();
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Tải xuống" }).click();
+  expect((await download).suggestedFilename()).toMatch(/\.pdf$/);
+  await expect(page.getByRole("status").filter({ hasText: "Đã bắt đầu tải" })).toBeVisible();
+});
+
 test("exam cursor navigation preserves the selected subject and resets when it changes", async ({ page }) => {
   await installAcademicMock(page, academicState(), "LECTURER");
   const calls: string[] = [];

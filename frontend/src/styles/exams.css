@@ -710,3 +710,56 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+.exam-page .exam-list-toolbar {
+  position: sticky;
+  top: var(--x-header-height);
+  z-index: 8;
+  padding-block: .75rem;
+  background: var(--x-surface);
+  border-bottom: 1px solid var(--x-border);
+  flex-wrap: wrap;
+}
+.exam-page .exam-list-footer { margin-inline: auto; border: 0; padding: 0; }
+.exam-ui .exam-pie-layout {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  flex-wrap: wrap;
+  padding-block: .5rem;
+}
+.exam-ui .exam-pie { width: 5rem; height: 5rem; flex: none; cursor: help; }
+.exam-ui .exam-pie-layout .exam-difficulty-legend {
+  display: grid;
+  flex: 1 1 9rem;
+  max-width: 16rem;
+  gap: .35rem;
+}
+.exam-pie-layout .exam-difficulty-legend > div { justify-content: space-between; }
+.exam-pie-layout .exam-difficulty-legend dd { font-weight: 600; color: var(--x-text); }
+.exam-ui .exam-pie-layout [data-level="easy"] { --exam-level: #109866; }
+.exam-ui .exam-pie-layout [data-level="medium"] { --exam-level: #d97706; }
+.exam-ui .exam-pie-layout [data-level="hard"] { --exam-level: #db3548; }
+.exam-ui .exam-pie-layout [data-level="unclassified"] { --exam-level: #94a3b8; }
+.exam-ui .exam-pie-layout .exam-difficulty-legend span { background: var(--exam-level); }
+.teaching-dialog-content.exam-preview-dialog {
+  width: min(48rem, 95vw);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  max-height: 92dvh;
+}
+.exam-preview-dialog .exam-preview-scroll {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1rem;
+  background: var(--x-surface);
+}
+.exam-preview-scroll > * { flex-shrink: 0; }
+.exam-preview-dialog > .exam-panel-footer { padding: .8rem 1rem; justify-content: flex-end; }
+.exam-preview-dialog .option-correct { background: var(--x-repost-tint); color: var(--x-repost); }
+.exam-preview-dialog .correct-caption { display: flex; align-items: center; gap: .25rem; color: var(--x-repost); }
