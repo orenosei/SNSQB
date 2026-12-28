@@ -1,6 +1,5 @@
-import { academicState, installAcademicMock } from "./academic-fixture";
+import { academicState, installAcademicMock, openMockReview } from "./academic-fixture";
 import { expect, ok, signIn, test } from "./fixtures";
-import { goTo } from "./social-fixture";
 
 test("AI continuation uses the saved edit log and preserves draft on a version conflict", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("snsqb.theme", "dark"));
@@ -27,8 +26,7 @@ test("AI continuation uses the saved edit log and preserves draft on a version c
     return route.fulfill({ status: attempts === 1 ? 422 : 412, json: { code: "ERROR" } });
   });
   await signIn(page);
-  await goTo(page, "/lecturer/reviews/70");
-  await page.getByRole("button", { name: "Mở phiên và bắt đầu duyệt" }).click();
+  await openMockReview(page);
   await page.getByRole("button", { name: "Tinh chỉnh bằng AI" }).first().click();
   const dialog = page.getByRole("dialog");
   const prompt = dialog.getByRole("textbox", { name: "Yêu cầu tinh chỉnh" });
@@ -87,8 +85,7 @@ test("AI apply denies out-of-scope changes and leaves the original untouched", a
   await page.route("**/api/v1/questions/701/ai-apply", route =>
     route.fulfill({ status: 403, json: { code: "1009" } }));
   await signIn(page);
-  await goTo(page, "/lecturer/reviews/70");
-  await page.getByRole("button", { name: "Mở phiên và bắt đầu duyệt" }).click();
+  await openMockReview(page);
   await page.getByRole("button", { name: "Tinh chỉnh bằng AI" }).first().click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("textbox").fill("Sửa câu");
@@ -123,13 +120,14 @@ test("duplicate review shows server text and image evidence and queues retry onc
     return route.fulfill({ json: ok(null) });
   });
   await signIn(page);
-  await goTo(page, "/lecturer/reviews/70");
-  await page.getByRole("button", { name: "Mở phiên và bắt đầu duyệt" }).click();
-  await expect(page.getByText(/92%.*Mâu thuẫn đáp án/)).toBeVisible();
-  await expect(page.getByText(/Khoảng cách Hamming: 3/)).toBeVisible();
-  await expect(page.getByRole("link", { name: "Xem ảnh đối sánh" })).toHaveAttribute("href", "https://example.com/image.png");
-  await page.getByRole("button", { name: "Xem đối sánh" }).click();
-  await expect(page.getByText("Lời giải đã lưu")).toBeVisible();
+  await openMockReview(page);
+  await page.getByRole("button", { name: "Xem đối sánh", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Đối sánh câu hỏi" });
+  await expect(dialog.getByText("Mâu thuẫn đáp án")).toBeVisible();
+  await expect(dialog.locator(".comparison-score")).toContainText("92%");
+  await expect(dialog.getByText("Lời giải đã lưu")).toBeVisible();
+  await dialog.getByRole("tab", { name: "#502" }).click();
+  await expect(dialog.getByRole("link", { name: "Xem ảnh đối sánh" })).toHaveAttribute("href", "https://example.com/image.png");
   const retry = page.getByRole("button", { name: "Yêu cầu dò trùng lại" });
   await retry.click();
   await expect(page.getByText(/Đã đưa yêu cầu vào hàng chờ/)).toBeVisible();

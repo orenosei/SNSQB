@@ -51,7 +51,7 @@ export function AcademicPage({
     const list = isLearningListRoute(pathname) && !onBack;
     return (
       <LearningLayout list={list} className={className} title={title ?? academicHeaderTitle(pathname)}
-        subtitle={subtitle ?? (list ? title : undefined)} backTo={backTo} onBack={onBack}
+        subtitle={subtitle} backTo={backTo} onBack={onBack}
         rightAction={rightAction} panel={learningPanel}>
         {children}
       </LearningLayout>
@@ -192,6 +192,7 @@ export function QuestionContent({
   proposedAnswers = false,
   showStatement = true,
   differences,
+  markedAnswerLabel,
 }: {
   content?: string;
   images?: string[];
@@ -200,12 +201,14 @@ export function QuestionContent({
   proposedAnswers?: boolean;
   showStatement?: boolean;
   differences?: { statement?: boolean; images?: boolean; options?: boolean[] };
+  markedAnswerLabel?: string;
 }) {
   const answers = options?.map((option, index) => (
     <div
       className={`question-option ${reveal && option.is_correct ? "option-correct" : ""}`}
       key={`${option.key}-${index}`}
       data-proposed={proposedAnswers && option.is_correct === true ? true : undefined}
+      data-marked-answer={reveal && option.is_correct === true && !!markedAnswerLabel || undefined}
       data-difference={differences?.options?.[index] || undefined}
     >
       <span className="option-key">{option.key || index + 1}</span>
@@ -222,12 +225,9 @@ export function QuestionContent({
           />
         )}
       </div>
-      {reveal && option.is_correct && (
-        <CheckCircle2
-          size={18}
-          aria-label="Đáp án đúng do tác giả cung cấp"
-        />
-      )}
+      {reveal && option.is_correct && (markedAnswerLabel
+        ? <span className="question-marked-answer">{markedAnswerLabel}</span>
+        : <CheckCircle2 size={18} aria-label="Đáp án đúng do tác giả cung cấp" />)}
     </div>
   ));
   const compact = options?.every(({ text, media_url }) =>

@@ -1,42 +1,48 @@
-/* X-Inspired 3-Column Shell & Responsive Navigation */
+/* Shared shell. Routes select the content tracks and keep the same navigation track. */
 
 .x-shell {
-  display: flex;
-  justify-content: center;
-  min-height: 100vh;
+  --x-shell-max: 95rem;
+  --x-sidebar-size: 0px;
+  --x-workspace-max: 75rem;
+  --x-workspace-gutter: var(--space-4);
+  --x-context-panel: 16rem;
+  --x-toolbar-control: 2.5rem;
+  --x-mobile-dock-height: 3.3125rem;
+  --x-page-gutter: var(--x-workspace-gutter);
+  --x-social-main: 40rem;
+  --x-social-rail: 22rem;
+  --x-social-column-gap: var(--space-5);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  inline-size: 100%;
+  max-inline-size: var(--x-shell-max);
+  min-block-size: 100dvh;
+  margin-inline: auto;
   background-color: var(--x-bg);
   color: var(--x-text);
 }
 
 @media (min-width: 700px) {
-  .x-shell.x-social-shell {
-    --x-rail-width: 16.25rem;
-    --x-center-width: 40rem;
-    --x-social-rail-max: 22rem;
-    --x-social-column-gap: var(--space-5);
-    max-width: calc(var(--x-rail-width) + var(--x-center-width) + var(--x-social-rail-max) + var(--x-social-column-gap));
-    margin-inline: auto;
-  }
-
-  .x-shell.x-workspace-shell {
-    --x-rail-width: 16.25rem;
+  .x-shell {
+    --x-sidebar-size: var(--x-rail-compact-width);
     --x-workspace-gutter: var(--space-5);
-    max-width: 95rem;
-    margin-inline: auto;
+    grid-template-columns: var(--x-sidebar-size) minmax(0, var(--x-workspace-max));
   }
-
-  .x-workspace-shell .x-main-column.x-main-workspace {
-    flex: 1 1 0;
-    width: auto;
-    max-width: 75rem;
+  .x-shell[data-layout="social"] {
+    --x-page-gutter: clamp(var(--space-4), 2vw, var(--space-5));
+    grid-template-columns: var(--x-sidebar-size) minmax(0, var(--x-social-main));
   }
 }
 
 @media (min-width: 1024px) {
-  .x-social-shell .x-right-rail {
-    width: clamp(18rem, 28vw, var(--x-social-rail-max));
-    margin-inline: var(--x-social-column-gap) 0;
+  .x-shell[data-layout="social"] {
+    grid-template-columns: var(--x-sidebar-size) var(--x-social-main)
+      minmax(0, calc(var(--x-social-rail) + var(--x-social-column-gap)));
   }
+}
+
+@media (min-width: 1280px) {
+  .x-shell { --x-sidebar-size: var(--x-rail-width); }
 }
 
 .x-skip-link {
@@ -59,8 +65,7 @@
   position: sticky;
   top: 0;
   height: 100vh;
-  width: var(--x-rail-width);
-  flex-shrink: 0;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -94,7 +99,7 @@
   background-color: var(--x-nav-hover);
 }
 
-.x-nav-list {
+.x-nav-list, .x-lecturer-nav-group {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -124,6 +129,8 @@
 }
 .x-nav-item-active {
   font-weight: 700;
+  background: var(--x-accent-tint);
+  color: var(--x-accent-ink, var(--x-accent));
 }
 .x-nav-icon-wrap {
   position: relative;
@@ -272,8 +279,6 @@
 
 /* Center Main Column */
 .x-main-column {
-  width: 100%;
-  max-width: var(--x-center-width);
   min-height: 100vh;
   border-left: 1px solid var(--x-border);
   border-right: 1px solid var(--x-border);
@@ -281,15 +286,12 @@
   flex-direction: column;
   min-width: 0;
 }
-.x-main-column.x-main-wide {
-  max-width: 980px;
-}
 .x-main {
   flex: 1;
   min-width: 0;
   margin: 0;
   padding: 0;
-  min-height: 100%;
+  min-height: 0;
   outline: none;
 }
 
@@ -325,10 +327,9 @@
 
 /* Right Rail */
 .x-right-rail {
-  width: var(--x-right-width);
-  flex-shrink: 0;
-  margin-left: 28px;
-  padding-bottom: 32px;
+  min-width: 0;
+  margin-inline-start: var(--x-social-column-gap);
+  padding-block-end: var(--space-6);
 }
 .x-right-rail-sticky {
   position: sticky;
@@ -454,7 +455,6 @@
 /* Breakpoint 1: Compact Icon-Only Left Rail (1024px - 1279px) */
 @media (max-width: 1279px) {
   .x-left-rail {
-    width: var(--x-rail-compact-width);
     align-items: center;
     padding: 4px 8px 12px;
   }
@@ -490,10 +490,6 @@
     padding: 6px;
     justify-content: center;
   }
-  .x-right-rail {
-    width: 290px;
-    margin-left: 20px;
-  }
 }
 
 /* Breakpoint 2: Hide Right Rail (< 1024px) */
@@ -505,12 +501,11 @@
 
 /* Breakpoint 3: Mobile Layout (< 700px) */
 @media (max-width: 699px) {
+  .x-shell { --x-shell-viewport-insets: calc(var(--x-header-height) + var(--x-mobile-dock-height)); }
   .x-left-rail {
     display: none;
   }
-  .x-main-column,
-  .x-main-column.x-main-wide {
-    max-width: 100%;
+  .x-main-column {
     border-left: none;
     border-right: none;
     padding-bottom: 64px;
@@ -542,7 +537,7 @@
     z-index: 35;
     display: grid;
     grid-template-columns: repeat(5, 1fr);
-    height: 53px;
+    height: var(--x-mobile-dock-height);
     background-color: var(--x-bg);
     border-top: 1px solid var(--x-border);
   }

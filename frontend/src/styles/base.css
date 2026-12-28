@@ -62,7 +62,6 @@
 label:has(> input.sr-only:focus-visible),
 .question-rating-options label:has(input:focus-visible),
 .x-switch-control input:focus-visible + .x-switch-track,
-.moderation-report-trigger:focus-visible .moderation-report-action,
 .x-select-menu[data-keyboard] .x-select-option-active {
   outline: var(--focus-width) solid var(--focus-color, var(--x-accent));
   outline-offset: var(--focus-offset, 2px);
@@ -73,8 +72,7 @@ dialog:focus-visible,
 [role="dialog"]:focus-visible,
 :where(label, .x-switch-control) > input.sr-only:focus-visible,
 :where(.x-search-pill, .search-form-field, .x-chat-compose) input:focus-visible,
-.x-select-trigger[data-keyboard][aria-activedescendant]:focus-visible,
-.moderation-report-trigger:focus-visible {
+.x-select-trigger[data-keyboard][aria-activedescendant]:focus-visible {
   outline: none;
 }
 

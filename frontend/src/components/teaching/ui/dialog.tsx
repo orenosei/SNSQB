@@ -3,8 +3,9 @@ import { X } from "lucide-react";
 import { useRef, type ReactNode } from "react";
 import { restoreFocus } from "../../../lib/focus";
 
-export function TeachingDialog({ title, children, onClose, pending, reviewClassName, className }: {
+export function TeachingDialog({ title, titleIcon, children, onClose, pending, reviewClassName, className }: {
   title: string;
+  titleIcon?: ReactNode;
   children: ReactNode;
   onClose: () => void;
   pending?: boolean;
@@ -27,7 +28,7 @@ export function TeachingDialog({ title, children, onClose, pending, reviewClassN
             if (restoreFocus(returnFocus.current)) event.preventDefault();
           }}>
           <header className={reviewClassName ? "modal-title" : "teaching-dialog-header"}>
-            <DialogPrimitive.Title>{title}</DialogPrimitive.Title>
+            <DialogPrimitive.Title>{titleIcon}{title}</DialogPrimitive.Title>
             <DialogPrimitive.Close className="x-icon-btn" aria-label="Đóng hộp thoại" disabled={pending}>
               <X size={19} aria-hidden="true" />
             </DialogPrimitive.Close>

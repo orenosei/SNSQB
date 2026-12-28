@@ -10,7 +10,6 @@ import {
   Video,
 } from "lucide-react";
 import { Link, useLocation } from "react-router";
-import { LearningSubjects } from "../../features/academic/LearningSubjects";
 import { StudentFeedRail } from "../../features/feed/StudentFeedRail";
 import { useTheme } from "../../lib/theme";
 import { SearchTypeahead } from "./SearchTypeahead";
@@ -23,7 +22,6 @@ export function RightRail({ lecturer = false, showStudyHighlights = false, explo
 }) {
   const { isDark, toggleTheme } = useTheme();
   const { pathname } = useLocation();
-  const learningContext = ["/question-bank", "/practice-catalog", "/submissions"].includes(pathname.replace(/\/$/, ""));
   const communityContext = /^\/(friends|users|me|rewards|badges|cosmetics)(\/|$)/.test(pathname);
 
   return (
@@ -33,9 +31,7 @@ export function RightRail({ lecturer = false, showStudyHighlights = false, explo
 
         {showStudyHighlights && <StudentFeedRail />}
 
-        {!lecturer && learningContext && <LearningSubjects />}
-
-        {!lecturer && !showStudyHighlights && !learningContext && !communityContext && <section className="x-widget-card" aria-label="Không gian học tập">
+        {!lecturer && !showStudyHighlights && !communityContext && <section className="x-widget-card" aria-label="Không gian học tập">
           <h2 className="x-widget-title">Học tập nổi bật</h2>
           <Link to="/question-bank" className="x-widget-row">
             <span className="x-widget-icon">

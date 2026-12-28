@@ -4,6 +4,7 @@ import {
   academicState,
   academicCourseClasses,
   installAcademicMock,
+  openMockReview,
 } from "./academic-fixture";
 
 async function fillQuestion(
@@ -892,19 +893,10 @@ test("review opens only by explicit action and approve/reject never reopen it au
   await installAcademicMock(page, state, "LECTURER");
   await signIn(page);
   await goTo(page, "/lecturer/reviews/70");
-  await expect(
-    page.getByRole("button", {
-      name: "Mở phiên và bắt đầu duyệt",
-      exact: true,
-    }),
-  ).toBeVisible();
+  await expect(page.getByRole("alert")).toHaveText("Hãy mở phiên từ danh sách kiểm duyệt.");
   expect(state.reviewOpens).toBe(0);
-  await page
-    .getByRole("button", { name: "Mở phiên và bắt đầu duyệt", exact: true })
-    .click();
-  await expect(
-    page.getByText(/Phát hiện 1 cảnh báo trùng lặp/),
-  ).toBeVisible();
+  await openMockReview(page);
+  await expect(page.getByText("1 cảnh báo trên 1 câu")).toBeVisible();
   expect(state.reviewOpens).toBe(1);
   await page.getByLabel("Chọn câu 1 để duyệt").check();
   await page
@@ -945,15 +937,12 @@ test("complete review warns that remaining pending questions will be rejected", 
   const state = academicState();
   await installAcademicMock(page, state, "LECTURER");
   await signIn(page);
-  await goTo(page, "/lecturer/reviews/70");
-  await page
-    .getByRole("button", { name: "Mở phiên và bắt đầu duyệt", exact: true })
-    .click();
+  await openMockReview(page);
   await page
     .getByRole("button", { name: "Chốt hoàn tất duyệt", exact: true })
     .click();
   await expect(page.getByRole("dialog")).toContainText(
-    "Tất cả câu hỏi còn PENDING",
+    "Các câu còn chờ sẽ tự động bị từ chối",
   );
   await page
     .getByRole("dialog")
@@ -986,10 +975,7 @@ test("lecturer edits through the supported question endpoint without auto-approv
   const state = academicState();
   await installAcademicMock(page, state, "LECTURER");
   await signIn(page);
-  await goTo(page, "/lecturer/reviews/70");
-  await page
-    .getByRole("button", { name: "Mở phiên và bắt đầu duyệt", exact: true })
-    .click();
+  await openMockReview(page);
   await page
     .getByRole("button", { name: "Biên tập câu 1", exact: true })
     .click();

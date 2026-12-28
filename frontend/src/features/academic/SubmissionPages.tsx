@@ -284,7 +284,7 @@ export function SubmissionDetailPage() {
             {actions}
           </div>
           <div className="surface submission-summary">
-            <p>{query.data.content}</p>
+            {query.data.content?.trim() && query.data.content.trim() !== query.data.title?.trim() && <p>{query.data.content}</p>}
             <p className="muted text-sm">
               {context && <>{context} · </>}
               <StatusBadge value={query.data.status} inline />

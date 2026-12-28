@@ -2,7 +2,7 @@
   --management-gutter: var(--teaching-gutter, var(--space-5));
   --management-line: color-mix(in srgb, var(--x-border-strong) 60%, var(--x-border));
   --management-accent: color-mix(in srgb, var(--x-accent) 62%, var(--x-text));
-  --management-control: calc(var(--space-5) + var(--space-4));
+  --management-control: var(--x-toolbar-control, 2.5rem);
   font-size: var(--text-sm, 0.875rem);
   line-height: 1.5;
 }
@@ -13,11 +13,6 @@
   background: var(--x-surface);
 }
 
-.management-page .x-sticky-header .x-sticky-header-row {
-  padding: var(--space-3) var(--management-gutter);
-}
-
-.management-page .x-sticky-header .x-sticky-header-titles h1,
 .management-class-title h1 {
   margin: 0;
   font-size: var(--text-2xl, 1.5rem);
@@ -120,7 +115,7 @@
 }
 
 .subject-workspace {
-  grid-template-columns: clamp(18.75rem, 29%, 20rem) minmax(0, 1fr);
+  grid-template-columns: var(--x-context-panel) minmax(0, 1fr);
   align-items: start;
   gap: calc(var(--space-4) + var(--space-2) / 2);
 }

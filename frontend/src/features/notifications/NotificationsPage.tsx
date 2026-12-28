@@ -82,13 +82,6 @@ export function NotificationsPage() {
     <div className="x-feed-page">
       <StickyHeader
         title="Thông báo"
-        subtitle={
-          unread
-            ? `${unread} thông báo chưa đọc`
-            : items.length
-              ? "Bạn đã xem hết thông báo"
-              : undefined
-        }
         rightAction={
           <div className="inline-actions">
             <button

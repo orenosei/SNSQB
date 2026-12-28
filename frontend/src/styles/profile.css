@@ -354,7 +354,7 @@
 }
 .x-settings-layout {
   display: grid;
-  grid-template-columns: 300px minmax(0, 1fr);
+  grid-template-columns: var(--x-context-panel) minmax(0, 1fr);
   min-height: 100vh;
 }
 .x-settings-nav {

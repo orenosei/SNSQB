@@ -1,9 +1,8 @@
 .explore-page {
-  --explore-gutter: clamp(var(--space-4), 2vw, var(--space-5));
+  --explore-gutter: var(--x-page-gutter, var(--space-4));
   background: var(--x-bg);
 }
 
-.explore-page .x-sticky-header .x-sticky-header-row,
 .explore-page :is(.x-search-result, .x-user-row, .x-post, .x-search-summary) {
   padding-inline: var(--explore-gutter);
 }

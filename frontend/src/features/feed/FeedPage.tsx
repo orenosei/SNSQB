@@ -11,7 +11,7 @@ import {
 import { StickyHeader } from "../../components/ui/StickyHeader";
 import { TabBar } from "../../components/ui/TabBar";
 import { isAccessDenied } from "../../lib/api";
-import { formatTime, validId } from "../../lib/cursor";
+import { validId } from "../../lib/cursor";
 import { usePractice } from "../academic/api";
 import { usePost } from "../posts/api";
 import { PostCard } from "../posts/PostCard";
@@ -40,9 +40,9 @@ function activityText(item: ActivityFeedItemDto, key: string) {
   return typeof value === "string" && value.trim() ? value : undefined;
 }
 
-function SessionAttachment({ item }: { item: ActivityFeedItemDto }) {
+function SessionAttachment({ item, includeSessionDetail }: { item: ActivityFeedItemDto; includeSessionDetail: boolean }) {
   const id = item.target_id;
-  const session = usePractice(id);
+  const session = usePractice(includeSessionDetail ? id : undefined);
   const title = session.data?.title || activityText(item, "title");
   const description = session.data?.content || activityText(item, "description");
   const subject = session.data?.subject_code || activityText(item, "subject_code") || session.data?.subject_name || activityText(item, "subject_name");
@@ -66,7 +66,7 @@ function SessionAttachment({ item }: { item: ActivityFeedItemDto }) {
   );
 }
 
-function LearningActivity({ item }: { item: ActivityFeedItemDto }) {
+function LearningActivity({ item, includeSessionDetail }: { item: ActivityFeedItemDto; includeSessionDetail: boolean }) {
   const approved = item.action_type === "SESSION_RESOLVED_APPROVED";
   const achievement = achievementActions.has(item.action_type);
   const system = item.actor?.role === "SYSTEM";
@@ -94,7 +94,7 @@ function LearningActivity({ item }: { item: ActivityFeedItemDto }) {
         </header>
         {approved ? <p className="home-event-status" data-tone="approved">Đã duyệt vào ngân hàng</p>
           : <p className="x-post-text">{item.action_type ? activityLabels[item.action_type] : "Có hoạt động mới"}.</p>}
-        {isSession ? <SessionAttachment item={item} /> : <>
+        {isSession ? <SessionAttachment item={item} includeSessionDetail={includeSessionDetail} /> : <>
           {subject && <span className="x-subject-pill">{subject}</span>}
           {title && <strong className="home-activity-title">{title}</strong>}
           {description && description !== title && <p className="x-post-text">{description}</p>}
@@ -106,7 +106,7 @@ function LearningActivity({ item }: { item: ActivityFeedItemDto }) {
   );
 }
 
-function FeedItem({ item, homeFeed }: { item: ActivityFeedItemDto; homeFeed: boolean }) {
+function FeedItem({ item, includeSessionDetail }: { item: ActivityFeedItemDto; includeSessionDetail: boolean }) {
   const post = usePost(
     item.target_type === "POST" ? item.target_id : undefined,
   );
@@ -126,42 +126,10 @@ function FeedItem({ item, homeFeed }: { item: ActivityFeedItemDto; homeFeed: boo
           </div>
         </div>
       );
-    return <PostCard post={post.data} homeFeed={homeFeed} feedTitle={activityText(item, "title")} />;
+    return <PostCard post={post.data} homeFeed feedTitle={activityText(item, "title")} />;
   }
 
-  if (homeFeed) return <LearningActivity item={item} />;
-
-  const authorName = item.actor?.full_name || (item.actor?.role === "SYSTEM" ? "Hệ thống" : "Một thành viên");
-
-  return (
-    <div className="x-activity-row">
-      <Avatar name={authorName} url={item.actor?.avatar_url} />
-      <div className="x-activity-content">
-        <p>
-          <strong>{authorName}</strong>{" "}
-          {item.action_type ? activityLabels[item.action_type] : "có hoạt động mới"}.
-        </p>
-        <time className="x-post-meta">{formatTime(item.created_at)}</time>
-        {item.action_type === "LEADERBOARD_HONOR_PUBLISHED" ? (
-          <Link className="x-activity-link" to="/rewards?tab=leaderboard">Xem bảng xếp hạng →</Link>
-        ) : validId(item.target_id) && item.target_type === "BADGE" ? (
-          <Link className="x-activity-link" to={`/badges/${item.target_id}`}>Xem huy hiệu →</Link>
-        ) : validId(item.target_id) && item.target_type === "SESSION" ? (
-          <Link className="x-activity-link" to={`/practice/${item.target_id}`}>
-            Khám phá bộ câu hỏi →
-          </Link>
-        ) : validId(item.target_id) && item.target_type === "USER" ? (
-          <Link className="x-activity-link" to={`/users/${item.target_id}`}>
-            Xem thành viên →
-          </Link>
-        ) : (
-          <span className="x-post-meta">
-            Chi tiết hoạt động này chưa khả dụng.
-          </span>
-        )}
-      </div>
-    </div>
-  );
+  return <LearningActivity item={item} includeSessionDetail={includeSessionDetail} />;
 }
 
 const feedTabs = [
@@ -178,7 +146,7 @@ const studentFeedTabs = [
 
 export function FeedPage() {
   const profile = useProfile();
-  const homeFeed = profile.data?.role === "STUDENT";
+  const student = profile.data?.role === "STUDENT";
   const query = useFeed();
   const [since, setSince] = useState(Date.now);
   const [filter, setFilter] = useState("ALL");
@@ -214,7 +182,7 @@ export function FeedPage() {
   const items = (
     isAccessDenied(query.error) ? [] : query.data?.pages.flatMap((page) => page.items || []) || []
   ).filter((item) => {
-    if (homeFeed && validId(item.feed_id)) {
+    if (student && validId(item.feed_id)) {
       if (seenActivity.has(item.feed_id)) return false;
       seenActivity.add(item.feed_id);
     }
@@ -235,7 +203,7 @@ export function FeedPage() {
   );
 
   return (
-    <div className={`x-feed-page${homeFeed ? " home-feed" : ""}`}>
+    <div className="x-feed-page home-feed">
       <StickyHeader
         title="Trang chủ"
         rightAction={
@@ -251,14 +219,14 @@ export function FeedPage() {
         }
       >
         <TabBar
-          tabs={homeFeed ? studentFeedTabs : feedTabs}
+          tabs={student ? studentFeedTabs : feedTabs}
           activeId={filter}
           onChange={setFilter}
           ariaLabel="Lọc bảng tin"
         />
       </StickyHeader>
 
-      <PostForm onSaved={setCreated} homeFeed={homeFeed} />
+      <PostForm onSaved={setCreated} homeFeed />
 
       {!!newFeed.data?.new_count && (
         <button
@@ -306,7 +274,7 @@ export function FeedPage() {
               action={
                 filter === "ALL" ? (
                   <Link className="button button-primary" to="/search">
-                    Tìm bạn học
+                    Tìm thành viên
                   </Link>
                 ) : (
                   <button
@@ -323,7 +291,7 @@ export function FeedPage() {
 
           <div className="x-post-list">
             {visibleItems.map((item, index) => (
-              <FeedItem key={validId(item.feed_id) ? `feed-${item.feed_id}` : `row-${index}`} item={item} homeFeed={homeFeed} />
+              <FeedItem key={validId(item.feed_id) ? `feed-${item.feed_id}` : `row-${index}`} item={item} includeSessionDetail={student} />
             ))}
           </div>
 

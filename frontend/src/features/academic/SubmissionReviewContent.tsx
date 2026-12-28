@@ -34,7 +34,9 @@ export function SubmissionOverview({ submission, personalPractice }: {
   return (
     <section className="learning-submission-overview" aria-labelledby="submission-overview">
       <h2 id="submission-overview">Thông tin bộ câu hỏi</h2>
-      {submission.content?.trim() && <p className="learning-submission-description">{submission.content}</p>}
+      {submission.content?.trim() && submission.content.trim() !== submission.title?.trim() && (
+        <p className="learning-submission-description">{submission.content}</p>
+      )}
       {details.some(([, value]) => value) && <dl className="learning-submission-details">
         {details.map(([label, value]) => value && <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
       </dl>}

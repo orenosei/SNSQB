@@ -301,7 +301,11 @@ function warningPercent(warning: ReviewWarning) {
   return new Intl.NumberFormat("vi-VN", { style: "percent" }).format(score);
 }
 
-function WarningItem({ warning, match }: { warning: ReviewWarning; match?: ReviewQuestion }) {
+function WarningItem({ warning, match, showMetadata = true }: {
+  warning: ReviewWarning;
+  match?: ReviewQuestion;
+  showMetadata?: boolean;
+}) {
   const matchId = warning.similar_question_id;
   const snippet = (warning.matched_snippet || warning.matched_snipet)?.trim();
   const matchText = [match?.content, match?.explanation, ...(match?.options ?? []).map(option => option.text)];
@@ -309,10 +313,10 @@ function WarningItem({ warning, match }: { warning: ReviewWarning; match?: Revie
   const href = imageUrl(warning.media_url);
   const matchImages = [...(match?.image_urls ?? []), ...(match?.options ?? []).map(option => option.media_url)];
   const showImage = href && !matchImages.some(url => imageUrl(url) === href);
-  if (match && !showSnippet && !showImage) return null;
+  if (!showMetadata && !showSnippet && !showImage) return null;
   return (
     <div className="x-inline-warning-item">
-      {!match && <div className="x-inline-warning-meta">
+      {showMetadata && <div className="x-inline-warning-meta">
         <span>Câu đối sánh {validId(matchId) ? `#${matchId}` : ""}{warningPercent(warning) && ` · ${warningPercent(warning)}`}</span>
         {warning.kind && <span className="academic-badge" data-warning-kind={warning.kind}>
           {duplicateKindLabels[warning.kind] || "Cần đối chiếu"}
@@ -348,7 +352,7 @@ function groupWarningsByQuestion(
       targetIndex = items.findIndex((item) => item.question_id === warning.question_id);
     }
     if (
-      targetIndex === -1 &&
+      !validId(warning.question_id) &&
       typeof warning.question_index === "number" &&
       warning.question_index >= 0 &&
       warning.question_index < items.length
@@ -622,7 +626,7 @@ function ReviewSession({ id }: { id: number }) {
                   </div>
                 </div>
                 <QuestionRejectionReason code={question.rejection_code} reason={question.rejection_reason} />
-                <ReviewQuestionPreview question={question} pairedOptions />
+                <ReviewQuestionPreview question={question} pairedOptions markedAnswerLabel="Đề xuất" />
                 {question.edit_log && (
                   <p className="academic-help">
                     Chỉnh sửa gần nhất:{" "}
@@ -679,6 +683,7 @@ function ReviewSession({ id }: { id: number }) {
           </div>
           {id && questionTool?.type === "matches" && (
             <DuplicateMatches
+              key={questionTool.id}
               readOnly={completed}
               canRetry={
                 !completed &&
@@ -689,7 +694,9 @@ function ReviewSession({ id }: { id: number }) {
               sessionId={id}
               original={review.items?.find(item => item.question_id === questionTool.id)}
               warnings={matchWarnings}
-              renderWarningEvidence={(warning, match, index) => <WarningItem key={index} warning={warning} match={match} />}
+              renderWarningEvidence={(warning, match, index) => (
+                <WarningItem key={index} warning={warning} match={match} showMetadata={!validId(warning.similar_question_id)} />
+              )}
               questionId={questionTool.id}
               onClose={() => setQuestionTool(undefined)}
             />

@@ -2,19 +2,19 @@ import type { AiApplyRequest, AiApplyResponse, AiRefineRequest, AiRefineResponse
 import { useRef, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
-import { Flag, Sparkles } from "lucide-react";
+import { Database, FilePenLine, Flag, GitCompareArrows, Lightbulb, Sparkles } from "lucide-react";
 import { TeachingDialog } from "@/components/teaching/ui/dialog";
 import { Badge } from "@/components/teaching/ui/badge";
 import { Modal } from "../../components/Modal";
-import { SelectMenu } from "../../components/ui/SelectMenu";
 import { OverflowActions } from "../../components/ui/OverflowActions";
 import { useToast } from "../../components/ui/Toast";
 import { ErrorNotice, Loading } from "../../components/Feedback";
 import { QueryError } from "../../components/SocialFeedback";
 import { api, ApiError, type ApiEnvelope, errorMessage, unwrap } from "../../lib/api";
 import { validId } from "../../lib/cursor";
-import { errorReportsKey, getAcademic, refreshQuestionViews, resolveBankConflict } from "./api";
+import { errorReportsKey, getDuplicateMatches, refreshQuestionViews, resolveBankConflict } from "./api";
 import type { DuplicateWarning } from "./types";
+import { QuestionContent } from "./components";
 import { ReviewQuestionPreview, type ReviewQuestion } from "./ReviewQuestionPreview";
 
 export const duplicateKindLabels: Record<string, string> = {
@@ -113,6 +113,34 @@ function availableBankAction(match?: DuplicateMatchResponse) {
   return match.bank_action;
 }
 
+const percent = new Intl.NumberFormat("vi-VN", { style: "percent" });
+
+function warningScore(warning: DuplicateWarning) {
+  const score = warning.similarity_score;
+  if (score == null || !Number.isFinite(score) || score < 0 || score > 1 ||
+    warning.tier === "RULE_BASED" || warning.tier === "P_HASH") return undefined;
+  return score;
+}
+
+function ComparisonQuestion({ question, original = false }: { question: ReviewQuestion; original?: boolean }) {
+  const answerKey = question.correct_answer?.trim();
+  const options = answerKey && !question.options?.some(option => option.is_correct === true)
+    ? question.options?.map(option => option.key === answerKey ? { ...option, is_correct: true } : option)
+    : question.options;
+  return (
+    <div className="moderation-preview comparison-preview">
+      <QuestionContent content={question.content} images={question.image_urls} options={options} reveal markedAnswerLabel={original ? "Đề xuất" : "Đã lưu"} />
+      {!options?.length && <p className="comparison-missing">Chưa có phương án trả lời.</p>}
+      {question.explanation?.trim() ? (
+        <div className="moderation-explanation comparison-explanation">
+          <h4><Lightbulb size={17} aria-hidden="true" /> Lời giải</h4>
+          <p>{question.explanation}</p>
+        </div>
+      ) : <p className="comparison-missing">Chưa có lời giải.</p>}
+    </div>
+  );
+}
+
 export function DuplicateMatches({
   sessionId,
   original,
@@ -136,15 +164,10 @@ export function DuplicateMatches({
   const toast = useToast();
   const [target, setTarget] = useState<{ matchId: number; action: BankConflictRequest["action"] }>();
   const [reason, setReason] = useState("");
-  const [matchIndex, setMatchIndex] = useState(0);
+  const [matchId, setMatchId] = useState<number>();
   const matches = useQuery({
     queryKey: ["academic", "duplicate-matches", sessionId, questionId],
-    queryFn: ({ signal }) =>
-      getAcademic<DuplicateMatchResponse[]>(
-        `/lecturer/sessions/${sessionId}/questions/${questionId}/duplicate-matches`,
-        undefined,
-        signal,
-      ),
+    queryFn: ({ signal }) => getDuplicateMatches(sessionId, questionId, signal),
   });
   const retry = useMutation({
     mutationFn: async () =>
@@ -153,9 +176,7 @@ export function DuplicateMatches({
           `/lecturer/questions/${questionId}/retry-duplicate-check`,
         ),
       ),
-    onSuccess: async () => {
-      await Promise.allSettled([matches.refetch(), refreshQuestionViews(client)]);
-    },
+    onSuccess: () => refreshQuestionViews(client),
   });
   const resolve = useMutation({
     mutationFn: ({ matchId, action, reason }: BankConflictRequest & { matchId: number }) =>
@@ -196,102 +217,126 @@ export function DuplicateMatches({
     );
   }
 
-  const results = matches.data ?? [];
-  const selectedMatch = Math.min(matchIndex, results.length - 1);
-  const item = results[selectedMatch];
-  const itemWarnings = validId(item?.question_id)
-    ? (warnings ?? []).filter(warning => warning.similar_question_id === item.question_id)
-    : [];
+  const detailsById = new Map((matches.isError ? [] : matches.data ?? []).map(match => [match.question_id, match]));
+  const warningsById = new Map<number, DuplicateWarning[]>();
+  for (const warning of warnings ?? []) {
+    const id = warning.similar_question_id;
+    if (!validId(id)) continue;
+    const entries = warningsById.get(id) ?? [];
+    entries.push(warning);
+    warningsById.set(id, entries);
+  }
+  const resultIds = [...new Set([...detailsById.keys(), ...warningsById.keys()])];
+  const selectedId = matchId !== undefined && resultIds.includes(matchId) ? matchId : resultIds.at(0);
+  const item = selectedId === undefined ? undefined : detailsById.get(selectedId);
+  const itemWarnings = selectedId === undefined ? [] : warningsById.get(selectedId) ?? [];
+  const hasPreview = !!(item?.content?.trim() || item?.image_urls?.length || item?.options?.length || item?.explanation?.trim());
   const kinds = [...new Set(itemWarnings.flatMap(warning => warning.kind ? [warning.kind] : []))];
   const scopes = [...new Set(itemWarnings.flatMap(warning => warning.scope ? [warning.scope] : []))];
-  const similarities = [...new Set(itemWarnings.flatMap(warning => {
-    const score = warning.similarity_score;
-    return score != null && Number.isFinite(score) && score >= 0 && score <= 1 &&
-      !(warning.kind === "EXACT" && score === 0)
-      ? [new Intl.NumberFormat("vi-VN", { style: "percent" }).format(score)]
-      : [];
-  }))];
-  const warningsWithoutResult = matches.isSuccess || matches.isError
-    ? (warnings ?? []).filter(warning => !results.some(result =>
-      validId(result.question_id) && result.question_id === warning.similar_question_id))
-    : [];
-  const retryButton = canRetry && (
-    <button className="button button-secondary moderation-match-retry" disabled={retry.isPending || retry.isSuccess}
-      onClick={() => retry.mutate()}>
-      Yêu cầu dò trùng lại
-    </button>
-  );
+  const scores = [...new Set(itemWarnings.map(warningScore).filter(score => score !== undefined))];
+  const tone = kinds.includes("EXACT") ? "exact" : kinds.some(kind => kind === "SIMILAR" || kind === "ANSWER_CONFLICT") ? "warning" : undefined;
+  const warningsWithoutId = (warnings ?? []).filter(warning => !validId(warning.similar_question_id));
+  const bankAction = readOnly ? undefined : availableBankAction(item);
   return (
-    <TeachingDialog key="matches" title="Đối sánh câu hỏi" reviewClassName="moderation-dialog-wide" onClose={onClose} pending={retry.isPending}>
-      <div className="moderation-dialog-body">
-        {results.length > 1 && (
-          <div className="moderation-match-toolbar">
-            <div className="moderation-match-picker">
-              <SelectMenu
-                variant="compact"
-                ariaLabel="Kết quả đối sánh"
-                value={String(selectedMatch)}
-                onChange={value => setMatchIndex(Number(value))}
-                options={results.map((match, index) => ({
-                  value: String(index),
-                  label: `Kết quả ${index + 1}/${results.length}${validId(match.question_id) ? ` · Câu #${match.question_id}` : ""}`,
-                }))}
-              />
-            </div>
-            {retryButton}
+    <TeachingDialog key="matches" title="Đối sánh câu hỏi"
+      titleIcon={<span className="comparison-title-icon"><GitCompareArrows size={20} aria-hidden="true" /></span>}
+      reviewClassName="comparison-dialog" onClose={onClose} pending={retry.isPending}>
+      <div className="moderation-dialog-body comparison-body">
+        {(resultIds.length > 1 || kinds.length > 0 || scores.length > 0) && (
+          <div className="comparison-toolbar">
+            {resultIds.length > 1 && <div className="comparison-navigation">
+              {resultIds.length > 3 && <span className="comparison-result-count">{resultIds.length} kết quả</span>}
+              <div role="tablist" aria-label={`Kết quả đối sánh (${resultIds.length})`} className="comparison-tabs">
+              {resultIds.map((id, index) => {
+                const tabScore = (warningsById.get(id) ?? []).map(warningScore).find(value => value !== undefined);
+                return (
+                  <button key={id} id={`comparison-tab-${id}`} type="button" role="tab"
+                    aria-selected={id === selectedId} aria-controls="review-match-panel" tabIndex={id === selectedId ? 0 : -1}
+                    onClick={() => setMatchId(id)}
+                    onKeyDown={event => {
+                      let next: number;
+                      switch (event.key) {
+                        case "ArrowLeft": next = (index + resultIds.length - 1) % resultIds.length; break;
+                        case "ArrowRight": next = (index + 1) % resultIds.length; break;
+                        case "Home": next = 0; break;
+                        case "End": next = resultIds.length - 1; break;
+                        default: return;
+                      }
+                      event.preventDefault();
+                      setMatchId(resultIds[next]);
+                      event.currentTarget.parentElement?.querySelectorAll("button")[next]?.focus();
+                    }}>
+                    #{id}{id !== selectedId && tabScore !== undefined && <span> · {percent.format(tabScore)}</span>}
+                  </button>
+                );
+              })}
+              </div>
+            </div>}
+            {(kinds.length > 0 || scores.length > 0) && (
+              <div className="comparison-summary" data-tone={tone} role="status">
+                {kinds.map(kind => <Badge key={kind} className="comparison-kind" data-warning-kind={kind}>
+                  {duplicateKindLabels[kind] || "Cần đối chiếu"}
+                </Badge>)}
+                {scores.length > 0 && <strong className="comparison-score" title="Độ tương đồng">
+                  <span className="sr-only">Độ tương đồng </span>{scores.map(value => percent.format(value)).join(" · ")}
+                </strong>}
+              </div>
+            )}
           </div>
         )}
         {retry.isSuccess && <p role="status">Đã đưa yêu cầu vào hàng chờ. Tải lại phiên để kiểm tra trạng thái mới.</p>}
         {retry.isError && <ErrorNotice message={errorMessage(retry.error)} />}
-        {matches.isPending && <Loading label="Đang tải câu đối sánh…" />}
-        {matches.isError && (
-          <QueryError
-            error={matches.error}
-            retry={() => void matches.refetch()}
-          />
-        )}
-        {matches.isSuccess && !matches.data?.length && (
-          <p>Chưa có câu đối sánh.</p>
-        )}
-        {item && <div className="moderation-comparison">
-          {original && <section>
-            <h3>Câu hỏi đang duyệt <span>#{questionId}</span></h3>
-            <ReviewQuestionPreview question={original} compareTo={item} />
+        <div className="comparison-columns">
+          {original && <section aria-labelledby="review-match-original">
+            <header className="comparison-column-header">
+              <span className="comparison-column-icon"><FilePenLine size={17} aria-hidden="true" /></span>
+              <div><h3 id="review-match-original">Câu hỏi đang duyệt</h3><span>#{questionId}</span></div>
+            </header>
+            <ComparisonQuestion question={original} original />
           </section>}
-          <section>
-            <h3>Câu hỏi đối sánh {validId(item.question_id) && <span>#{item.question_id}</span>}</h3>
-            {!!(kinds.length || scopes.length || similarities.length) && (
-              <div className="moderation-match-meta" role="status">
-                {kinds.map(kind => <Badge key={kind} data-warning-kind={kind}>
-                  {duplicateKindLabels[kind] || "Cần đối chiếu"}
-                </Badge>)}
-                {scopes.map(scope => <span key={scope} className="moderation-meta">
-                  {duplicateScopeLabels[scope] || "Nguồn đối sánh"}
-                </span>)}
-                {!!similarities.length && <span className="moderation-meta">Độ tương đồng {similarities.join(" · ")}</span>}
+          <section id="review-match-panel" key={selectedId} role={resultIds.length > 1 ? "tabpanel" : undefined}
+            aria-labelledby={resultIds.length > 1 ? `comparison-tab-${selectedId}` : "review-match-selected"}>
+            <header className="comparison-column-header">
+              <span className="comparison-column-icon"><Database size={17} aria-hidden="true" /></span>
+              <div>
+                <h3 id="review-match-selected">Câu hỏi đối sánh</h3>
+                {selectedId !== undefined && <span>#{selectedId}{scopes.length > 0 && ` · ${scopes.map(scope => duplicateScopeLabels[scope] || scope).join(" · ")}`}</span>}
               </div>
+            </header>
+            {matches.isPending && <Loading label="Đang tải câu đối sánh…" />}
+            {matches.isError && (
+              <QueryError error={matches.error} retry={() => void matches.refetch()} pending={matches.isFetching} />
             )}
-            <ReviewQuestionPreview question={item} compareTo={original} />
+            {matches.isSuccess && selectedId === undefined && (
+              <p role="status">{warningsWithoutId.length ? "Cảnh báo đối sánh thiếu mã câu hỏi." : "Chưa có câu đối sánh."}</p>
+            )}
+            {matches.isSuccess && selectedId !== undefined && !hasPreview && (
+              <p role="status">Máy chủ chưa trả chi tiết câu đối sánh này.</p>
+            )}
+            {item && hasPreview && <ComparisonQuestion question={item} />}
             {itemWarnings.map((warning, idx) => renderWarningEvidence(warning, item, idx))}
-            {item.withdrawn && <p>Đã thu hồi khỏi ngân hàng</p>}
-            {item.review_requested && <p>Đã gửi đề nghị xem xét</p>}
-            {!readOnly && validId(item.question_id) && availableBankAction(item) && (
-              <button className="button button-secondary" disabled={matches.isFetching || matches.isError || resolve.isPending}
-                onClick={() => {
-                  const action = availableBankAction(item);
-                  if (!validId(item.question_id) || !action) return;
-                  setReason("");
-                  resolve.reset();
-                  setTarget({ matchId: item.question_id, action });
-                }}>
-                {item.bank_action === "WITHDRAW" ? "Thu hồi câu ngân hàng" : "Đề nghị xem xét câu ngân hàng"}
-              </button>
-            )}
+            {item?.withdrawn && <p>Đã thu hồi khỏi ngân hàng</p>}
+            {item?.review_requested && <p>Đã gửi đề nghị xem xét</p>}
           </section>
-        </div>}
-        {warningsWithoutResult.map((warning, idx) => renderWarningEvidence(warning, undefined, idx))}
-        {results.length <= 1 && retryButton}
+        </div>
+        {warningsWithoutId.map((warning, idx) => renderWarningEvidence(warning, undefined, idx))}
       </div>
+      {(canRetry || bankAction) && <footer className="moderation-dialog-footer comparison-footer">
+        {canRetry && (
+          <button type="button" className="button button-secondary" disabled={retry.isPending || retry.isSuccess}
+            onClick={() => retry.mutate()}>Yêu cầu dò trùng lại</button>
+        )}
+        {item && bankAction && (
+          <button type="button" className="button button-secondary" disabled={matches.isFetching || matches.isError || resolve.isPending}
+            onClick={() => {
+              setReason("");
+              resolve.reset();
+              setTarget({ matchId: item.question_id, action: bankAction });
+            }}>
+            {bankAction === "WITHDRAW" ? "Thu hồi câu ngân hàng" : "Đề nghị xem xét câu ngân hàng"}
+          </button>
+        )}
+      </footer>}
     </TeachingDialog>
   );
 }

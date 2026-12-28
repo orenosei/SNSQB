@@ -352,10 +352,6 @@
 }
 
 @media (min-width: 64rem) {
-  .learning-page:is(.learning-submission-detail, .learning-practice-workspace, .learning-submission-editor) .learning-workspace-body[data-context] {
-    grid-template-columns: minmax(0, 1fr) clamp(15rem, 22%, 16.25rem);
-    gap: var(--space-5);
-  }
   .learning-page:is(.learning-submission-detail, .learning-practice-workspace, .learning-submission-editor) .learning-workspace-panel {
     position: sticky;
     top: var(--learn-panel-top);

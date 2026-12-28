@@ -1,17 +1,16 @@
 /* The teaching workspace shares the existing SNSQB surfaces and controls. */
-@media (min-width: 700px) {
-  .x-teaching-shell { --teaching-gutter: var(--x-workspace-gutter); }
+.teaching-column {
+  --teaching-line: var(--x-border-strong);
+  --teaching-gutter: var(--x-page-gutter);
 }
-.teaching-column { --teaching-line: var(--x-border-strong); }
-.teaching-column .x-sticky-header-row { padding-inline:24px; }
 .teaching-column :is(.academic-filters,.x-academic-toolbar) {
-  padding:12px 24px; align-items:center; gap:8px 12px;
+  padding:var(--space-3) var(--teaching-gutter); align-items:center; gap:var(--space-2) var(--space-3);
 }
 .teaching-column .x-academic-toolbar .search-form { flex:0 1 340px; }
 .teaching-column .x-academic-filter { max-width:min(230px,100%); }
-.teaching-column .x-select-trigger { min-height:36px; }
+.teaching-column .x-select-trigger { min-height:var(--x-toolbar-control); }
 .teaching-column .teaching-list,.teaching-column .teaching-panel,.teaching-column .x-report-list {
-  margin:12px 24px 20px; padding:0; list-style:none;
+  margin:var(--space-3) var(--teaching-gutter) var(--space-5); padding:0; list-style:none;
   border:1px solid var(--teaching-line); border-radius:12px; background:var(--x-bg);
 }
 .teaching-column .teaching-list small,.teaching-column .teaching-row small {
@@ -72,10 +71,6 @@
 .teaching-dialog-content { position:fixed; top:50%; left:50%; transform:translate(-50%,-50%); z-index:101; width:min(94vw,560px); max-height:88dvh; overflow:auto; padding:0 20px 20px; background:var(--x-surface-elevated); color:var(--x-text); border:1px solid var(--x-border); border-radius:var(--x-radius-card); box-shadow:var(--x-shadow-float); }
 .teaching-dialog-header { display:flex; align-items:center; justify-content:space-between; margin:0 -20px 14px; padding:8px 16px; border-bottom:1px solid var(--x-border); }
 .teaching-dialog-header h2 { margin:0; font-size:18px; }
-
-.x-lecturer-nav-group { display:grid; gap:2px; width:100%; }
-
-.x-lecturer-nav-group .x-nav-item-active { background:var(--x-accent-tint); color:var(--x-accent-ink,var(--x-accent)); }
 
 .x-lecturer-account-menu {
   z-index:60;

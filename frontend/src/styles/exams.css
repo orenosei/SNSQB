@@ -14,11 +14,6 @@
   background: var(--x-surface);
 }
 
-.exam-page .x-sticky-header .x-sticky-header-row {
-  padding: var(--space-3) var(--exam-gutter);
-}
-
-.exam-page .x-sticky-header .x-sticky-header-titles h1,
 .exam-ui .teaching-dialog-header h2 {
   font-size: var(--text-2xl, 1.5rem);
   line-height: 1.3;
@@ -34,7 +29,7 @@
 }
 
 .exam-ui :is(.button, .x-select-trigger, .teaching-input) {
-  min-height: calc(var(--space-4) * 2.5);
+  min-height: var(--x-toolbar-control, 2.5rem);
   border-radius: var(--x-radius-control);
   font-size: var(--text-sm, 0.875rem);
   font-weight: 500;
@@ -329,7 +324,7 @@
 
 .exam-review-layout {
   display: grid;
-  grid-template-columns: 14.5rem minmax(0, 1fr);
+  grid-template-columns: var(--x-context-panel) minmax(0, 1fr);
   gap: var(--space-4);
   align-items: start;
 }

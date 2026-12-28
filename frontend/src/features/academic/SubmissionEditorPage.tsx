@@ -389,7 +389,7 @@ function SubmissionForm({
             <legend className="sr-only">Thông tin bộ câu hỏi</legend>
             <div className="field" data-info-field="title">
               <label htmlFor="session-title">Tiêu đề bộ câu hỏi <span aria-hidden="true">*</span></label>
-              <Input id="session-title" value={title} required placeholder="Ví dụ: Ôn tập tuần 3"
+              <Input id="session-title" value={title} required
                 aria-invalid={formIssue === "title" && !title.trim() || undefined}
                 aria-describedby={formIssue === "title" && !title.trim() ? "submission-title-error" : undefined}
                 onChange={event => setTitle(event.target.value)} />

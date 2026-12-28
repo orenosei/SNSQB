@@ -800,7 +800,6 @@ export function ChatPage() {
               <MessageCircle size={32} />
             </span>
             <h2>Chọn một hội thoại</h2>
-            <p>Nhắn tin trực tiếp với bạn học hoặc tạo nhóm học tập để trao đổi bài tập.</p>
           </div>
         ) : (
           <>

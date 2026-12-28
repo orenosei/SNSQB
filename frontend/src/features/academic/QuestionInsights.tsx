@@ -184,7 +184,6 @@ export function QuestionInsights({
               Nhận xét (tùy chọn)
               <textarea
                 rows={compact ? 2 : 3}
-                placeholder="Bạn nghĩ gì về câu hỏi này?"
                 maxLength={500}
                 value={comment}
                 onChange={(event) => setComment(event.target.value)}

@@ -35,6 +35,7 @@ const attachmentActions = [
   { label: "Thêm video", Icon: Video, accept: "video/*" },
   { label: "Đính kèm tệp", Icon: Paperclip, accept: "" },
 ];
+const lectureAttachmentAction = { label: "Thêm video bài giảng", Icon: Video, accept: "video/mp4,video/webm" };
 
 export function PostForm({
   initial,
@@ -367,7 +368,7 @@ export function PostForm({
                 void upload.upload(files);
               }}
             />
-            {homeFeed ? attachmentActions.map(({ label, Icon, accept }) => (
+            {homeFeed ? (isVideo ? [lectureAttachmentAction] : attachmentActions).map(({ label, Icon, accept }) => (
               <Tooltip key={label} label={label}>
                 <button type="button" className="x-tool-btn home-attachment-action" aria-label={label}
                   disabled={attachmentsDisabled}
@@ -376,7 +377,8 @@ export function PostForm({
                     fileInput.current.accept = accept;
                     fileInput.current.click();
                   }}>
-                  {upload.pending && Icon === Paperclip ? <LoaderCircle size={20} className="animate-spin" aria-hidden="true" />
+                  {(upload.pending && Icon === Paperclip) || (isVideo && publishVideo.isPending)
+                    ? <LoaderCircle size={20} className="animate-spin" aria-hidden="true" />
                     : <Icon size={20} aria-hidden="true" />}
                 </button>
               </Tooltip>

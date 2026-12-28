@@ -150,7 +150,6 @@ export function LoginPage() {
                   id="password"
                   type={visible ? "text" : "password"}
                   autoComplete="current-password"
-                  placeholder="Nhập mật khẩu của bạn"
                   value={password}
                   onChange={(event) => setPassword(event.target.value)}
                   aria-invalid={!!errors.password}

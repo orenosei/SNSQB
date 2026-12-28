@@ -1,6 +1,6 @@
 import { nextSearchOffset } from "../search/api";
 import { useAssignedClasses } from "../course-classes/api";
-import type { BankConflictRequest, Game5Counts, Game5Detail, PageGroup, PageSubmission, Report, ReviewErrorRequest } from "../../lib/contracts/v2";
+import type { BankConflictRequest, DuplicateMatchResponse, Game5Counts, Game5Detail, PageGroup, PageSubmission, Report, ReviewErrorRequest } from "../../lib/contracts/v2";
 import {
   useInfiniteQuery,
   useQuery,
@@ -60,6 +60,20 @@ export const getErrorReportCounts = (signal: AbortSignal) =>
 
 export const getMyErrorReports = (page: number, signal: AbortSignal) =>
   getAcademic<PageSubmission>("/games/error-reports/mine", { page }, signal).then(requireResult);
+
+export async function getDuplicateMatches(sessionId: number, questionId: number, signal: AbortSignal) {
+  const matches = await getAcademic<DuplicateMatchResponse[]>(
+    `/lecturer/sessions/${sessionId}/questions/${questionId}/duplicate-matches`,
+    undefined,
+    signal,
+  );
+  if (!Array.isArray(matches) || !matches.every(
+    (match): match is DuplicateMatchResponse & { question_id: number } => validId(match?.question_id),
+  )) {
+    throw new ApiError("Máy chủ trả về danh sách đối sánh thiếu dữ liệu. Vui lòng tải lại.");
+  }
+  return matches;
+}
 
 export const resolveBankConflict = (
   sessionId: number, questionId: number, matchId: number, body: BankConflictRequest,

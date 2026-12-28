@@ -31,11 +31,20 @@ npm run test:api     # Chạy kiểm thử kết nối API backend thật
 
 ## Cấu trúc mã nguồn
 
-- `src/app/`: Điều hướng (routing), AppShell responsive và animation chuyển trang.
-- `src/components/`: Các component dùng chung (Modal, ConfirmDialog, PageHeader, Avatar, ErrorBoundary,...).
+- `src/app/`: Điều hướng và App Shell responsive.
+- `src/components/`: Các component dùng chung như StickyHeader, TabBar, Modal và Avatar.
 - `src/features/`: Các module tính năng (auth, profile, social posts, academic, chat, course-classes, devices, notifications,...).
 - `src/lib/`: Khởi tạo Axios client, xử lý token và API boundary.
-- `src/tokens.css` & `src/workspace.css`: Design tokens và layout workspace.
+- `src/styles/tokens.css`, `src/styles/shell.css`: Token giao diện và bố cục dùng chung.
+
+## Quy chuẩn giao diện
+
+- App Shell giữ cùng đường biên trái và thanh điều hướng giữa các route. Desktop dùng sidebar 260 px và shell tối đa 1520 px. Giữ breakpoint thu gọn ở 1280 px và chuyển sang điều hướng mobile dưới 700 px.
+- Dùng bố cục Social cho các trang cộng đồng. Giữ cột chính tối đa 640 px và chỉ đưa vào cột phụ những widget phù hợp với vai trò. Dùng Workspace tối đa 1200 px cho học tập, quản lý và cài đặt. Các màn hình theo ngữ cảnh dùng panel khoảng 256 px trên desktop. Tin nhắn dùng bố cục hai vùng trong cùng App Shell.
+- Hai vai trò dùng chung các trang và component mạng xã hội. Điều kiện về quyền, hành động, loại nội dung và dữ liệu được xử lý tại các điểm kiểm tra hiện có.
+- Dùng StickyHeader và các token hiện có cho căn lề, typography và kích thước control. Tab cấp module dùng chỉ báo gạch chân. Bộ chuyển chế độ dùng nền active. Giới hạn chiều rộng văn bản trong component khi cần đọc dễ hơn và giữ đường biên workspace theo App Shell.
+- Giữ nội dung trợ giúp khi nó giải thích một thao tác, dữ liệu hoặc hệ quả mà giao diện chưa thể hiện. Tránh lặp tiêu đề, trạng thái, nhãn trường và nút thao tác. Giữ nhãn truy cập, cảnh báo, lỗi, phản hồi xét duyệt và phân biệt rõ đáp án đề xuất với đáp án đã xác nhận.
+- Đo vị trí sidebar, logo và cột chính khi chuyển route ở cùng viewport. Kiểm tra trang ít và nhiều nội dung, trạng thái mở dialog, nội dung dài và màn hình hẹp để phát hiện tràn ngang.
 
 ## Web Push
 

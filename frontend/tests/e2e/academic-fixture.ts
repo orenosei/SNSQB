@@ -5,8 +5,16 @@ import type {
   ExamDetailResponse,
 } from "../../src/features/academic/types";
 import { profile } from "./fixtures";
+import { goTo } from "./social-fixture";
 
 const timestamp = "2026-10-27T03:00:00Z";
+
+export async function openMockReview(page: Page) {
+  await goTo(page, "/lecturer/reviews");
+  await page.getByRole("listitem").filter({
+    has: page.getByRole("heading", { name: "Bộ câu hỏi chờ giảng viên", exact: true }),
+  }).getByRole("button", { name: /^(Bắt đầu|Tiếp tục) duyệt$/ }).click();
+}
 export const academicSubjects = [
   { subject_id: 10, code: "IT3070", name: "Hệ điều hành" },
   { subject_id: 20, code: "IT3010", name: "Cấu trúc dữ liệu" },
@@ -619,6 +627,7 @@ export async function installAcademicMock(
         pagination: { has_next: offset + 1 < items.length, after: offset + 1 },
       });
     }
+    if (path === "/games/error-reports/counts") return reply({ pending: 0, confirmed: 0, rejected: 0 });
     if (path === "/lecturer/sessions/reviewable") {
       if (role !== "LECTURER") return deny(route);
       const items = [...state.sessions.values()]

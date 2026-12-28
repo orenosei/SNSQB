@@ -81,14 +81,10 @@ const drawerAccount = [
   { label: "Cài đặt thông báo", icon: Settings, to: "/settings/notifications" },
 ];
 
-function isWideRoute(pathname: string) {
-  return (
-    pathname === "/chat" ||
-    pathname.startsWith("/settings/") ||
-    pathname.startsWith("/practice/") ||
-    pathname.startsWith("/lecturer/reviews/") ||
-    pathname.startsWith("/lecturer/course-classes")
-  );
+function routeLayout(pathname: string) {
+  if (pathname === "/chat") return "messaging";
+  if (isLearningRoute(pathname) || /^\/(lecturer|settings|rewards|badges|cosmetics)(\/|$)/.test(pathname)) return "workspace";
+  return "social";
 }
 
 export function AppShell() {
@@ -136,9 +132,7 @@ export function AppShell() {
   const unreadCount = isAccessDenied(notifications.error) ? 0 : notifications.data?.unread_count ?? 0;
   const teaching = path.startsWith("/lecturer/");
   const learningRoute = isLearningRoute(path);
-  const learning = profile.data?.role === "STUDENT" && learningRoute;
-  const workspace = teaching || learning;
-  const wide = workspace || isWideRoute(path);
+  const layout = routeLayout(path.replace(/\/$/, "") || "/");
   const confirmedSearch = useRef("");
   useEffect(() => {
     if (exploring) confirmedSearch.current = new URLSearchParams(location.search).get("query") ?? "";
@@ -270,9 +264,32 @@ export function AppShell() {
 
   const roleHandle = isLecturer ? "@giangvien" : "@sinhvien";
 
+  function renderNavItem({ label, icon: Icon, to, active, badge }: {
+    label: string;
+    icon: typeof House;
+    to: string;
+    active?: boolean;
+    badge?: number;
+  }) {
+    return (
+      <NavLink key={to} to={to + (teachingSearch.current[to] || "")} end={to === "/"}
+        onClick={() => {
+          if (to === "/" && path === "/") window.scrollTo({ top: 0, behavior: "smooth" });
+        }}
+        aria-label={badge ? `${label}, ${badge} chưa đọc` : label}
+        className={({ isActive }) => `x-nav-item ${(active ?? isActive) ? "x-nav-item-active" : ""}`}>
+        <span className="x-nav-icon-wrap">
+          <Icon size={25} aria-hidden="true" />
+          {!!badge && <span className="x-nav-badge">{badge > 99 ? "99+" : badge}</span>}
+        </span>
+        <span className="x-nav-label">{label}</span>
+      </NavLink>
+    );
+  }
+
   return (
     <ChatConnectionProvider>
-      <div className={`x-shell${workspace ? " x-workspace-shell" : ""}${teaching ? " x-teaching-shell" : ""}${!wide ? " x-social-shell" : ""}${studentHome || exploring ? " x-social-context" : ""}`}>
+      <div className="x-shell" data-layout={layout}>
         <a className="x-skip-link" href="#main-content">
           Đến nội dung chính
         </a>
@@ -285,51 +302,11 @@ export function AppShell() {
             </Link>
 
             <nav className="x-nav-list" aria-label="Menu điều hướng">
-              {isLecturer && lecturerGroups.map(group => (
+              {isLecturer ? lecturerGroups.map(group => (
                 <div className="x-lecturer-nav-group" role="group" aria-label={group.label} key={group.label}>
-                  {group.items.map(({ label, icon: Icon, to }) => (
-                    <NavLink key={to} to={to + (teachingSearch.current[to] || "")} end={to === "/"}
-                      className={({ isActive }) => `x-nav-item ${isActive ? "x-nav-item-active" : ""}`}
-                      aria-label={to === "/notifications" && unreadCount ? `${label}, ${unreadCount} chưa đọc` : label}>
-                      <span className="x-nav-icon-wrap"><Icon size={21} aria-hidden="true" />
-                        {to === "/notifications" && !!unreadCount && <span className="x-nav-badge">{unreadCount > 99 ? "99+" : unreadCount}</span>}
-                      </span>
-                      <span className="x-nav-label">{label}</span>
-                    </NavLink>
-                  ))}
+                  {group.items.map(item => renderNavItem({ ...item, badge: item.to === "/notifications" ? unreadCount : undefined }))}
                 </div>
-              ))}
-              {!isLecturer && primaryNav.map((item) => {
-                const Icon = item.icon;
-                return (
-                  <NavLink
-                    key={item.to}
-                    to={item.to}
-                    end={item.to === "/"}
-                    onClick={() => {
-                      if (item.to === "/" && path === "/") {
-                        window.scrollTo({ top: 0, behavior: "smooth" });
-                      }
-                    }}
-                    aria-label={
-                      item.badge
-                        ? `${item.label}, ${item.badge} chưa đọc`
-                        : item.label
-                    }
-                    className={`x-nav-item ${item.active ? "x-nav-item-active" : ""}`}
-                  >
-                    <span className="x-nav-icon-wrap">
-                      <Icon size={25} strokeWidth={item.active ? 2.5 : 1.9} />
-                      {!!item.badge && (
-                        <span className="x-nav-badge">
-                          {item.badge > 99 ? "99+" : item.badge}
-                        </span>
-                      )}
-                    </span>
-                    <span className="x-nav-label">{item.label}</span>
-                  </NavLink>
-                );
-              })}
+              )) : primaryNav.map(renderNavItem)}
 
               {!isLecturer && (
               <div className="x-more-wrap" ref={moreRef}>
@@ -483,7 +460,7 @@ export function AppShell() {
         </aside>
 
         {/* Center Main Column */}
-        <div className={`x-main-column ${wide ? "x-main-wide" : ""}${workspace ? " x-main-workspace" : ""}${teaching ? " teaching-column" : ""}`}>
+        <div className={`x-main-column${teaching ? " teaching-column" : ""}`}>
           {/* Mobile Top Sticky Bar */}
           <header className="x-mobile-bar">
             <button
@@ -512,7 +489,7 @@ export function AppShell() {
           </header>
 
           <main ref={surfaceRef} className="x-main" id="main-content" tabIndex={-1}>
-            <Suspense fallback={<Loading label="Đang mở không gian học tập…" />}>
+            <Suspense fallback={<Loading label="Đang tải trang…" />}>
               {!online && <p className="notice" role="status">
                 Bạn đang ngoại tuyến. Kết nối lại trước khi gửi thay đổi.
               </p>}
@@ -522,7 +499,7 @@ export function AppShell() {
         </div>
 
         {/* Right Context Rail (Hidden on Wide Workspaces & < 1024px) */}
-        {!wide && <RightRail lecturer={isLecturer} showStudyHighlights={studentHome || (exploring && !isLecturer)}
+        {layout === "social" && <RightRail lecturer={isLecturer} showStudyHighlights={studentHome || (exploring && isStudent)}
           exploring={exploring} searchQuery={confirmedSearch.current} />}
 
         {/* Mobile Bottom Dock & FAB */}

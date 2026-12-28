@@ -13,14 +13,14 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--space-3);
   min-height: var(--x-header-height);
-  padding: 0 16px;
+  padding-inline: var(--x-page-gutter, var(--space-4));
 }
 .x-sticky-header-start {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: var(--space-3);
   min-width: 0;
 }
 .x-sticky-header-titles {
@@ -28,9 +28,9 @@
 }
 .x-sticky-header-titles h1 {
   margin: 0;
-  font-size: 20px;
-  font-weight: 700;
-  line-height: 24px;
+  font-size: var(--text-2xl, 1.5rem);
+  font-weight: 600;
+  line-height: 1.3;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;

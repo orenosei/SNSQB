@@ -1,6 +1,6 @@
 import { test, expect, ok, profile, chooseOption, signIn } from "./fixtures";
 import { goTo } from "./social-fixture";
-import { academicState, installAcademicMock } from "./academic-fixture";
+import { academicState, installAcademicMock, openMockReview } from "./academic-fixture";
 
 test("lecturer filters error reports and pages by server has_more", async ({ page }) => {
   await page.route("**/api/v1/users/me", route =>
@@ -76,23 +76,17 @@ for (const action of ["WITHDRAW", "REQUEST_REVIEW"] as const) {
       }, { question_id: 502, content: "Câu chỉ được xem" }]) });
     });
     await signIn(page);
-    await goTo(page, "/lecturer/reviews/70");
-    await page.getByRole("button", { name: "Mở phiên và bắt đầu duyệt" }).click();
+    await openMockReview(page);
     await page.getByRole("button", { name: "Xem đối sánh" }).first().click();
     const comparison = page.getByRole("dialog", { name: "Đối sánh câu hỏi" });
-    const selector = comparison.getByRole("combobox", { name: "Kết quả đối sánh" });
-    await selector.click();
-    await expect(comparison.getByRole("listbox")).toBeVisible();
-    await selector.press("Escape");
-    await expect(selector).toBeFocused();
-    await expect(comparison).toBeVisible();
-    await selector.press("ArrowDown");
-    await comparison.getByRole("option", { name: /Câu #502/ }).click();
+    const firstMatch = comparison.getByRole("tab", { name: "#501" });
+    const secondMatch = comparison.getByRole("tab", { name: "#502" });
+    await firstMatch.focus();
+    await firstMatch.press("ArrowRight");
     await expect(comparison.getByText("Câu chỉ được xem")).toBeVisible();
-    await expect(selector).toBeFocused();
-    await selector.press("ArrowUp");
-    await selector.press("ArrowUp");
-    await selector.press("Enter");
+    await expect(secondMatch).toBeFocused();
+    await secondMatch.press("ArrowLeft");
+    await expect(firstMatch).toBeFocused();
     await expect(comparison.getByText("Câu trong ngân hàng")).toBeVisible();
     const trigger = action === "WITHDRAW" ? "Thu hồi câu ngân hàng" : "Đề nghị xem xét câu ngân hàng";
     await expect(page.getByRole("button", { name: trigger })).toHaveCount(1);

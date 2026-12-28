@@ -20,12 +20,12 @@ export function DiscussionToggle({
         aria-controls={region}
         onClick={() => setOpen(!open)}
       >
-        <MessageCircle size={17} />
-        {open ? "Ẩn thảo luận" : "Thảo luận cùng cộng đồng"}
+        <MessageCircle size={17} aria-hidden="true" />
+        Thảo luận
       </button>
       {open && (
         <div id={region}>
-          <CommentSection postId={id} targetType={type} />
+          <CommentSection postId={id} targetType={type} embedded />
         </div>
       )}
     </div>
