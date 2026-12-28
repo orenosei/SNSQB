@@ -170,7 +170,7 @@ test("comment, reply, edit and delete use owner rules", async ({
   ).toBeVisible();
 });
 
-test("reactions toggle with authoritative counts from one picker", async ({
+test("one click toggles like with authoritative counts", async ({
   page,
   hasTouch,
 }) => {
@@ -178,7 +178,7 @@ test("reactions toggle with authoritative counts from one picker", async ({
   await installSocialMock(page, state);
   await signIn(page);
   await goTo(page, "/posts/10");
-  const trigger = page.getByRole("button", { expanded: false, name: "Cảm xúc", exact: true });
+  const trigger = page.getByRole("button", { name: "Thích", exact: true });
   const report = page.getByRole("button", { name: "Báo cáo", exact: true });
   const actionCenters = await Promise.all(
     [
@@ -198,30 +198,15 @@ test("reactions toggle with authoritative counts from one picker", async ({
   expect(reportX - shareX).toBeCloseTo(reactionX - commentX, 1);
   await expect(report).toHaveText("");
 
-  const options = page.getByRole("group", { name: "Chọn cảm xúc" });
-  await expect(options).toBeHidden();
+  if (!hasTouch) await trigger.hover();
+  await expect(page.getByRole("group", { name: "Chọn cảm xúc" })).toHaveCount(0);
   if (hasTouch) await trigger.tap();
-  else await trigger.hover();
-  const like = options.getByRole("button", { name: /^Thích/ });
-  await expect(like).toBeVisible();
-  await expect(options).toHaveText("");
-  if (hasTouch) await like.tap();
-  else await like.click();
-
-  const liked = page.getByRole("button", { name: "Thích", exact: true, expanded: false });
-  await expect(liked.getByText("Thích", { exact: true })).toHaveCount(0);
-  await expect(liked).toHaveAccessibleDescription("Tổng số cảm xúc 1");
-  await liked.click();
-  await expect(like).toHaveAttribute("aria-pressed", "true");
-  const love = options.getByRole("button", { name: /^Yêu thích/ });
-  await love.click();
-
-  const loved = page.getByRole("button", { name: "Yêu thích", exact: true, expanded: false });
-  await expect(loved).toHaveAccessibleDescription("Tổng số cảm xúc 1");
-  await loved.click();
-  await expect(love).toHaveAttribute("aria-pressed", "true");
-  await love.click();
+  else await trigger.click();
+  await expect(trigger).toHaveAccessibleDescription("Tổng số cảm xúc 1");
+  await expect(trigger).toHaveAttribute("aria-pressed", "true");
+  await trigger.click();
   await expect(trigger).toHaveAccessibleDescription("Tổng số cảm xúc 0");
+  await expect(trigger).toHaveAttribute("aria-pressed", "false");
   await report.click();
   const reportDialog = page.getByRole("dialog", { name: "Báo cáo vi phạm" });
   await expect(reportDialog).toBeVisible();
@@ -591,20 +576,10 @@ test("does not guess initial reaction type and prevents cross-role friend reques
   await installSocialMock(page, state);
   await signIn(page);
   await goTo(page, "/posts/10");
-  const trigger = page.getByRole("button", { name: "Đã bày tỏ", exact: true });
+  const trigger = page.getByRole("button", { name: "Thích", exact: true });
   await expect(trigger).toHaveAccessibleDescription("Tổng số cảm xúc 1");
   await trigger.press("Enter");
-  await expect(trigger).toHaveAttribute("aria-expanded", "true");
-  const options = page.getByRole("group", { name: "Chọn cảm xúc" });
-  for (const label of ["Thích", "Yêu thích", "Wow"])
-    await expect(
-      options.getByRole("button", { name: label, exact: true }),
-    ).toHaveAttribute("aria-pressed", "false");
-  await page.keyboard.press("Tab");
-  await expect(options.getByRole("button", { name: "Thích", exact: true })).toBeFocused();
-  await page.keyboard.press("Escape");
-  await expect(options).toBeHidden();
-  await expect(trigger).toBeFocused();
+  await expect.poll(() => state.reactions.get("10:101")).toBe("LIKE");
   await page.route("**/api/v1/users/202", (route) =>
     route.fulfill({
       json: { code: "1000", data: { ...peer, role: "LECTURER" } },
