@@ -1,14 +1,14 @@
 import type { ReactNode } from "react";
-import { ChevronRight } from "lucide-react";
+import { Bell, ChevronRight, KeyRound, MonitorSmartphone, Trash2, UserRound } from "lucide-react";
 import { NavLink } from "react-router";
 import { StickyHeader } from "./StickyHeader";
 
 const settingsNav = [
-  { label: "Chỉnh sửa hồ sơ", to: "/settings/profile" },
-  { label: "Thông báo & Đẩy", to: "/settings/notifications" },
-  { label: "Đổi mật khẩu", to: "/settings/password" },
-  { label: "Thiết bị đăng nhập", to: "/settings/devices" },
-  { label: "Xóa tài khoản", to: "/settings/account-deletion" },
+  { label: "Chỉnh sửa hồ sơ", to: "/settings/profile", icon: UserRound },
+  { label: "Thông báo", to: "/settings/notifications", icon: Bell },
+  { label: "Đổi mật khẩu", to: "/settings/password", icon: KeyRound },
+  { label: "Thiết bị đăng nhập", to: "/settings/devices", icon: MonitorSmartphone },
+  { label: "Xóa tài khoản", to: "/settings/account-deletion", icon: Trash2 },
 ];
 
 export function SettingsShell({
@@ -24,19 +24,22 @@ export function SettingsShell({
     <div className="x-settings-shell">
       <div className="x-settings-layout">
         <nav className="x-settings-nav" aria-label="Danh mục cài đặt">
-          <StickyHeader title="Cài đặt" backTo="/me" />
-          {settingsNav.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              className={({ isActive }) =>
-                `x-settings-link ${isActive ? "x-settings-link-active" : ""}`
-              }
-            >
-              <span>{item.label}</span>
-              <ChevronRight size={18} aria-hidden="true" />
-            </NavLink>
-          ))}
+          <div className="x-settings-nav-inner">
+            <StickyHeader title="Cài đặt" backTo="/me" />
+            {settingsNav.map((item) => (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                className={({ isActive }) =>
+                  `x-settings-link ${isActive ? "x-settings-link-active" : ""}`
+                }
+              >
+                <item.icon size={18} aria-hidden="true" />
+                <span>{item.label}</span>
+                <ChevronRight size={18} aria-hidden="true" />
+              </NavLink>
+            ))}
+          </div>
         </nav>
         <div className="x-settings-content">
           <StickyHeader title={title} rightAction={rightAction} />

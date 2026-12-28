@@ -598,6 +598,7 @@ export function CommentSection({
   embedded = false,
   count,
   composerHost,
+  focusCommentId,
 }: {
   postId: number;
   targetType?: DiscussionTarget;
@@ -605,16 +606,17 @@ export function CommentSection({
   embedded?: boolean;
   count?: number;
   composerHost?: HTMLElement | null;
+  focusCommentId?: number;
 }) {
   return (
     <TargetContext.Provider value={targetType}>
-      <DiscussionContent key={`${targetType}:${postId}`} postId={postId} collapsible={collapsible} embedded={embedded} count={count} composerHost={composerHost} />
+      <DiscussionContent key={`${targetType}:${postId}`} postId={postId} collapsible={collapsible} embedded={embedded} count={count} composerHost={composerHost} focusCommentId={focusCommentId} />
     </TargetContext.Provider>
   );
 }
 
-function DiscussionContent({ postId, collapsible, embedded, count, composerHost }: {
-  postId: number; collapsible: boolean; embedded: boolean; count?: number; composerHost?: HTMLElement | null;
+function DiscussionContent({ postId, collapsible, embedded, count, composerHost, focusCommentId }: {
+  postId: number; collapsible: boolean; embedded: boolean; count?: number; composerHost?: HTMLElement | null; focusCommentId?: number;
 }) {
   const compact = collapsible || embedded;
   const targetType = useContext(TargetContext);
@@ -647,18 +649,37 @@ function DiscussionContent({ postId, collapsible, embedded, count, composerHost 
   const region = useId();
   const query = useComments(postId, undefined, undefined, expanded, targetType);
 
+  const roots = query.data?.pages.flatMap(page => page.items ?? []) ?? [];
+  const visibleTarget = focusCommentId !== undefined && roots.some(root =>
+    root.comment_id === focusCommentId || previewThread(root).replies.some(reply => reply.comment_id === focusCommentId));
+  const context = useCommentContext(query.isSuccess && !visibleTarget ? focusCommentId : undefined);
+  const result = focusCommentId && context.data ? buildCommentContext(context.data, focusCommentId) : undefined;
+  const linked = result?.target.target_type === targetType && result.target.target_id === postId ? result.thread : undefined;
+  const existingRoot = linked && roots.find(root => root.comment_id === linked.comment_id);
+  const merged = linked && existingRoot && focusCommentId
+    ? buildCommentContext([linked, existingRoot], focusCommentId)?.thread ?? linked
+    : linked;
+  const listed = merged ? [merged, ...roots.filter(root => root.comment_id !== merged.comment_id)] : roots;
+
   const comments = opened && (
     <>
       {composerHost === undefined && <CommentEditor postId={postId} compact={compact} />}
       {query.isPending ? <Loading label="Đang tải bình luận…" /> : (
         <>
-          {!query.isError && !query.data?.pages.some((page) => page.items?.length) && (
+          {!query.isError && !listed.length && !context.isFetching && (
             <p className={compact ? "x-post-meta x-discussion-empty" : "x-post-meta"}
               style={compact ? undefined : { padding: "24px 16px" }}>Chưa có bình luận</p>
           )}
-          {query.data?.pages.flatMap((page) => page.items || []).map((comment, index) => (
-            <CommentThread key={comment.comment_id || index} comment={comment} postId={postId} />
-          ))}
+          <FocusComment.Provider value={focusCommentId}>
+            {listed.map((comment, index) => (
+              <CommentThread key={comment === merged ? `linked-${focusCommentId}` : comment.comment_id || index}
+                comment={comment} postId={postId} />
+            ))}
+          </FocusComment.Provider>
+          {focusCommentId && context.isFetching && <Loading label="Đang tìm bình luận…" />}
+          {focusCommentId && !visibleTarget && (context.isError || (context.isSuccess && !linked)) && (
+            <ErrorNotice message="Bình luận này hiện không khả dụng." />
+          )}
           {query.isError && <QueryError error={query.error} retry={() => void query.refetch()} />}
           <LoadMore hasNext={!!query.hasNextPage} pending={query.isFetchingNextPage}
             load={() => void query.fetchNextPage()} />

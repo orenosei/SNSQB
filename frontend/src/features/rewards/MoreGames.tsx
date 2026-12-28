@@ -292,7 +292,6 @@ function IdentifyAI() {
             <p className="challenge-session-status">
               <strong>{record.status === "RESOLVED" ? "Đã có kết quả" : "Đã tham gia"}</strong>
               {record.status === "RESOLVED" && <span>{predictionOutcome(record).label}</span>}
-              <Link to="/rewards?tab=challenges&view=history">Lịch sử</Link>
             </p>
           ) : !isClosed(now) && <p className="x-post-meta">Đang có phiên thử thách. Chọn các câu do AI tạo.</p>}
           <p className="x-post-meta">
@@ -378,7 +377,6 @@ function ConfidenceStatus() {
   return (
     <div className="challenge-session-status">
       <span>Lượt gần nhất <strong className={`academic-badge ${outcome.tone}`}>{outcome.label}</strong></span>
-      <Link to="/rewards?tab=challenges&view=history">Xem lịch sử</Link>
     </div>
   );
 }

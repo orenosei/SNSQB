@@ -1,7 +1,7 @@
-import { useRef, useState, type FormEvent } from "react";
+import { useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useParams, useSearchParams } from "react-router";
-import { ArrowLeft, ArrowRight, Check, CircleMinus, RefreshCw, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, ChevronDown, CircleCheck, CircleMinus, CircleX, RefreshCw, X } from "lucide-react";
 import axios from "axios";
 import { imageUrl } from "../../components/Avatar";
 import { ErrorNotice, Loading } from "../../components/Feedback";
@@ -32,43 +32,36 @@ function answerResult(question: PracticeQuestionDto, answer?: SavedAnswer) {
 function AnswerFeedback({
   question,
   answer,
+  showStatus = true,
 }: {
   question: PracticeQuestionDto;
   answer?: SavedAnswer;
+  showStatus?: boolean;
 }) {
   const correct = answerResult(question, answer);
   const fields = question.hidden_fields;
   const choices = answer?.selected ?? fields?.selected_options?.map(option => option.key || option.text).filter(Boolean);
   const solution = answer?.response.correct_answer || fields?.correct_answer;
   const explanation = answer?.response.explanation || fields?.explanation;
+  const canMarkOptions = !fields?.question_updated_since_answer || !!answer;
+  const { correctKeys, chosenKeys } = reviewAnswers(question, answer);
   return (
     <div
       className={`answer-feedback ${correct === true ? "answer-correct" : correct === false ? "answer-incorrect" : ""}`}
       role="status"
     >
-      <strong>
-        {correct === true
-          ? "Chính xác!"
-          : correct === false
-            ? "Chưa chính xác."
-            : "Bạn đã trả lời câu hỏi này."}
-      </strong>
-      {choices?.length ? <p>Bạn đã chọn {choices.join(", ")}</p>
-        : correct == null && <p>Chưa có chi tiết kết quả của lượt trước.</p>}
+      {showStatus && <strong className="learning-feedback-status">
+        {correct === true ? <Check size={18} aria-hidden="true" /> : correct === false ? <X size={18} aria-hidden="true" /> : null}
+        {correct === true ? "Chính xác!" : correct === false ? "Chưa chính xác." : "Bạn đã trả lời câu hỏi này."}
+      </strong>}
+      {(!canMarkOptions || !chosenKeys?.every(key => question.options?.some(option => option.key === key))) && choices?.length ? <p>Bạn đã chọn {choices.join(", ")}</p> : null}
+      {correct == null && !choices?.length && <p>Chưa có chi tiết kết quả của lượt trước.</p>}
       {fields?.question_updated_since_answer && !answer && <p>Câu hỏi đã thay đổi kể từ lần trả lời này.</p>}
-      {solution && (
-        <p>
-          Đáp án đúng:{" "}
-          <strong>
-            {solution}
-          </strong>
-        </p>
-      )}
-      {explanation && (
-        <p className="answer-explanation">
-          {explanation}
-        </p>
-      )}
+      {!correctKeys && solution && <p>Đáp án đúng: <strong>{solution}</strong></p>}
+      {explanation && <section className="answer-explanation" aria-label="Giải thích đáp án">
+        <h3 className="learning-result-heading">Giải thích đáp án</h3>
+        <p>{explanation}</p>
+      </section>}
     </div>
   );
 }
@@ -77,7 +70,7 @@ export function PracticePage() {
   const id = routeId(sessionId);
   const [params] = useSearchParams();
   const initialQuestionId = routeId(params.get("question_id") ?? undefined);
-  const backTo = useBackTarget("/question-bank", ["/practice-catalog", "/search"]);
+  const backTo = useBackTarget("/practice-catalog", ["/question-bank", "/search", "/submissions", /^\/submissions\/\d+$/]);
   if (!id) return <AcademicPage backTo={backTo}><ErrorNotice message="Mã bộ câu hỏi không hợp lệ." /></AcademicPage>;
   return <PracticeSession key={`${id}:${initialQuestionId ?? ""}`} id={id} initialQuestionId={initialQuestionId} backTo={backTo} />;
 }
@@ -85,6 +78,8 @@ export function PracticePage() {
 function PracticeSession({ id, initialQuestionId, backTo }: { id: number; initialQuestionId?: number; backTo: string }) {
   const student = useProfile().data?.role === "STUDENT";
   const taskStart = useRef<HTMLElement>(null);
+  const resultsStart = useRef<HTMLElement>(null);
+  const [indexOpen, setIndexOpen] = useState(() => window.matchMedia("(min-width: 64rem)").matches);
   const query = usePractice(id);
   const client = useQueryClient();
   const answerKey = ["academic", "answers", id] as const;
@@ -94,6 +89,11 @@ function PracticeSession({ id, initialQuestionId, backTo }: { id: number; initia
   const [position, setIndex] = useState<number>();
   const [selected, setSelected] = useState<string[]>([]);
   const [results, setResults] = useState(false);
+  useLayoutEffect(() => {
+    if (!results) return;
+    resultsStart.current?.focus({ preventScroll: true });
+    resultsStart.current?.scrollIntoView({ block: "start" });
+  }, [results]);
   const [validation, setValidation] = useState("");
   const [reloadRequired, setReloadRequired] = useState(new Set<number>());
   const questions = query.data?.questions || [];
@@ -227,13 +227,16 @@ function PracticeSession({ id, initialQuestionId, backTo }: { id: number; initia
     }
   }
 
+  const finalAnswered = index === questions.length - 1 && !!question?.my_interaction?.answered;
   const panel = (
     <div className="learning-practice-panel">
-      <h2>Tiến độ luyện tập</h2>
-      <p className="learning-review-ratio"><strong>{completed}/{questions.length}</strong> câu đã trả lời</p>
-      <progress value={completed} max={questions.length} aria-label="Tiến độ trả lời" />
-      <nav className="learning-review-index" aria-label="Chuyển câu hỏi">
-        <h3>Mục lục câu hỏi</h3>
+      {!results && <>
+        <p className="learning-review-ratio"><strong>{completed}/{questions.length}</strong> câu đã trả lời</p>
+        <progress value={completed} max={questions.length} aria-label="Tiến độ trả lời" />
+      </>}
+      <details className="learning-practice-index" open={indexOpen} onToggle={event => setIndexOpen(event.currentTarget.open)}>
+        <summary>Mục lục câu hỏi <ChevronDown size={16} aria-hidden="true" /></summary>
+        <nav className="learning-review-index" aria-label="Chuyển câu hỏi">
         <div className="learning-question-index-links">
           {questions.map((item, order) => {
             const state = graded[order] === true ? "correct" : graded[order] === false ? "incorrect"
@@ -252,9 +255,13 @@ function PracticeSession({ id, initialQuestionId, backTo }: { id: number; initia
             );
           })}
         </div>
-      </nav>
-      <button type="button" className="button button-secondary" disabled={mutation.isPending}
-        onClick={() => setResults(!results)}>{results ? "Trở lại câu hỏi" : "Xem kết quả"}</button>
+        </nav>
+      </details>
+      {(results || !finalAnswered) && <button type="button" className="button button-secondary" disabled={mutation.isPending}
+        onClick={() => setResults(!results)}>
+          {results ? <ArrowLeft size={16} aria-hidden="true" /> : null}
+          {results ? "Trở lại câu hỏi" : "Xem kết quả"}
+        </button>}
     </div>
   );
 
@@ -263,16 +270,29 @@ function PracticeSession({ id, initialQuestionId, backTo }: { id: number; initia
       className="learning-practice-workspace" learningPanel={panel}>
       {!student && panel}
       {results ? (
-        <section className="learning-practice-results" aria-labelledby="practice-results-title">
-          <header className="learning-practice-card">
-            <h2 id="practice-results-title">Kết quả luyện tập</h2>
+        <section className="learning-practice-results" ref={resultsStart} tabIndex={-1} aria-labelledby="practice-results-title">
+          <header className="learning-practice-card learning-result-summary">
+            <h2 id="practice-results-title" className="learning-result-heading">
+              Kết quả luyện tập
+            </h2>
+            <p className="learning-list-meta">{completed === questions.length ? "Đã trả lời toàn bộ" : `Kết quả hiện tại · Còn ${questions.length - completed} câu chưa trả lời`}</p>
             <dl className="learning-result-totals">
               <div><dt>Đã trả lời</dt><dd>{completed}/{questions.length}</dd></div>
               {correctCount + incorrectCount > 0 && <>
-                <div data-practice-state="correct"><dt>Đúng</dt><dd>{correctCount}</dd></div>
-                <div data-practice-state="incorrect"><dt>Sai</dt><dd>{incorrectCount}</dd></div>
+                <div data-practice-state="correct"><dt><CircleCheck size={17} aria-hidden="true" /> Đúng</dt><dd>{correctCount}</dd></div>
+                <div data-practice-state="incorrect"><dt><CircleX size={17} aria-hidden="true" /> Sai</dt><dd>{incorrectCount}</dd></div>
               </>}
             </dl>
+            <div className="learning-result-meter" aria-hidden="true">
+              {[
+                { state: "correct", count: correctCount },
+                { state: "incorrect", count: incorrectCount },
+                { state: "answered", count: completed - correctCount - incorrectCount },
+                { state: "unanswered", count: questions.length - completed },
+              ].filter(segment => segment.count > 0).map(segment => (
+                <span key={segment.state} data-practice-state={segment.state} style={{ flexGrow: segment.count }} />
+              ))}
+            </div>
             {completed > correctCount + incorrectCount && (
               <p className="learning-list-meta">{completed - correctCount - incorrectCount} câu đã trả lời chưa có kết quả đúng/sai.</p>
             )}
@@ -280,14 +300,19 @@ function PracticeSession({ id, initialQuestionId, backTo }: { id: number; initia
           {questions.map((item, order) => (
             <article className="learning-practice-card" key={item.question_id ?? order}>
               <header className="learning-submission-section-title">
-                <h3>Câu {order + 1}</h3>
+                <div className="learning-result-question-label">
+                  <h3>Câu {order + 1}</h3>
+                  {graded[order] === true && <span data-practice-state="correct"><CircleCheck size={15} aria-hidden="true" /> Đúng</span>}
+                  {graded[order] === false && <span data-practice-state="incorrect"><CircleX size={15} aria-hidden="true" /> Sai</span>}
+                </div>
                 <button type="button" className="text-button" onClick={() => { move(order); setResults(false); }}>
                   Xem lại câu {order + 1} <ArrowRight size={15} aria-hidden="true" />
                 </button>
               </header>
-              <QuestionContent content={item.content} images={item.image_urls} options={item.options} />
+              <QuestionContent content={item.content} images={item.image_urls} />
+              <PracticeChoices question={item} answer={saved(item)} />
               {item.confirmed_error && <p>Đã thu hồi do sai sót</p>}
-              {item.my_interaction?.answered ? <AnswerFeedback question={item} answer={saved(item)} />
+              {item.my_interaction?.answered ? <AnswerFeedback question={item} answer={saved(item)} showStatus={graded[order] == null} />
                 : <p className="learning-list-meta">Bạn chưa trả lời câu này.</p>}
             </article>
           ))}
@@ -296,13 +321,16 @@ function PracticeSession({ id, initialQuestionId, backTo }: { id: number; initia
         <>
           <section className="learning-practice-card learning-practice-question" ref={taskStart} tabIndex={-1}
             aria-labelledby="practice-question-number">
-            <h2 id="practice-question-number">Câu {index + 1} <span>/ {questions.length}</span></h2>
+            <header className="learning-task-heading">
+              <h2 id="practice-question-number">Câu {index + 1} <span>/ {questions.length}</span></h2>
+              {index === questions.length - 1 && <span className="learning-list-meta">Câu cuối</span>}
+            </header>
             <QuestionContent content={question.content} images={question.image_urls} />
             {question.confirmed_error && <p role="status">Câu hỏi đã bị thu hồi do sai sót.</p>}
             <form id="learning-practice-answer" onSubmit={submit} aria-label="Trả lời câu hỏi">
               <fieldset disabled={mutation.isPending || question.confirmed_error || !!question.my_interaction?.answered ||
                 (validId(question.question_id) && reloadRequired.has(question.question_id))}>
-                <legend className="practice-instruction">Chọn một hoặc nhiều đáp án</legend>
+                <legend className="practice-instruction">{question.my_interaction?.answered ? "Các phương án" : "Chọn một hoặc nhiều đáp án"}</legend>
                 <PracticeChoices question={question} answer={saved(question)} selected={selected}
                   onSelect={(key, checked) => setSelected(current => checked ? [...current, key] : current.filter(value => value !== key))} />
               </fieldset>
@@ -322,28 +350,26 @@ function PracticeSession({ id, initialQuestionId, backTo }: { id: number; initia
                 </button>
               )}
             </form>
-            {question.my_interaction?.answered ? <AnswerFeedback question={question} answer={saved(question)} />
-              : !question.confirmed_error && <p className="learning-list-meta">Mỗi câu chỉ được gửi đáp án một lần.</p>}
+            {question.my_interaction?.answered && <AnswerFeedback question={question} answer={saved(question)} />}
             <footer className="learning-practice-actions">
               <button type="button" className="button button-ghost" disabled={index === 0 || mutation.isPending} onClick={() => jump(index - 1)}>
                 <ArrowLeft size={16} /> Câu trước
               </button>
-              <button type="button" className={question.my_interaction?.answered && index < questions.length - 1 ? "button button-primary" : "button button-secondary"}
-                disabled={index >= questions.length - 1 || mutation.isPending} onClick={() => jump(index + 1)}>
+              {index < questions.length - 1 && <button type="button"
+                className={question.my_interaction?.answered ? "button button-primary" : "button button-secondary"}
+                disabled={mutation.isPending} onClick={() => jump(index + 1)}>
                 Câu tiếp <ArrowRight size={16} />
-              </button>
+              </button>}
+              {finalAnswered && <button type="button" className="button button-primary" onClick={() => setResults(true)}>
+                Xem kết quả <ArrowRight size={16} aria-hidden="true" />
+              </button>}
               {!question.confirmed_error && !question.my_interaction?.answered && (
                 <button type="submit" form="learning-practice-answer" className="button button-primary"
-                  disabled={mutation.isPending || !validId(question.question_id) || reloadRequired.has(question.question_id!)}>
+                  disabled={!selected.length || mutation.isPending || !validId(question.question_id) || reloadRequired.has(question.question_id!)}>
                   {mutation.isPending ? "Đang chấm…" : "Gửi đáp án"}
                 </button>
               )}
             </footer>
-            {(query.data.session_code || question.question_code) && <details className="learning-submission-code">
-              <summary>Mã bộ và câu hỏi</summary>
-              {query.data.session_code && <div>Mã bộ <code>{query.data.session_code}</code></div>}
-              {question.question_code && <div>Mã câu hỏi <code>{question.question_code}</code></div>}
-            </details>}
           </section>
           {validId(question.question_id) && (
             <QuestionInsights key={question.question_id} questionId={question.question_id}
@@ -356,39 +382,49 @@ function PracticeSession({ id, initialQuestionId, backTo }: { id: number; initia
   );
 }
 
-function PracticeChoices({ question, answer, selected, onSelect }: {
+function reviewAnswers(question: PracticeQuestionDto, answer?: SavedAnswer) {
+  if (!question.my_interaction?.answered || (!answer && question.hidden_fields?.question_updated_since_answer)) return {};
+  const history = question.hidden_fields;
+  const keys = (answer?.response.correct_answer ?? history?.correct_answer)?.trim().split(/[,;\s]+/).filter(Boolean);
+  return {
+    correctKeys: keys?.length && keys.every(key => question.options?.some(option => option.key === key)) ? keys : undefined,
+    chosenKeys: answer?.selected ?? history?.selected_options?.map(option => option.key),
+  };
+}
+
+function PracticeChoices({ question, answer, selected = [], onSelect }: {
   question: PracticeQuestionDto;
   answer?: SavedAnswer;
-  selected: string[];
-  onSelect: (key: string, checked: boolean) => void;
+  selected?: string[];
+  onSelect?: (key: string, checked: boolean) => void;
 }) {
-  const answered = !!question.my_interaction?.answered;
-  const history = question.hidden_fields;
-  const comparable = answered && (answer || history?.question_updated_since_answer !== true);
-  const options = question.options ?? [];
-  const correct = comparable ? (answer?.response.correct_answer ?? history?.correct_answer)?.trim().split(/[,;\s]+/) : undefined;
-  const confirmed = correct?.every(key => options.some(option => option.key === key)) ? correct : undefined;
-  const submitted = comparable ? answer?.selected ?? history?.selected_options?.map(option => option.key) : undefined;
+  const interactive = !!onSelect && !question.my_interaction?.answered;
+  const { correctKeys, chosenKeys } = reviewAnswers(question, answer);
+  const Row = interactive ? "label" : "div";
 
   return (
-    <div className="learning-practice-choices">
-      {options.map((option, order) => {
+    <div className="learning-practice-choices" data-review={!interactive || undefined}>
+      {question.options?.map((option, order) => {
         const key = option.key;
-        const chosen = !!key && (answered ? submitted?.includes(key) === true : selected.includes(key));
-        const right = !!key && confirmed?.includes(key);
-        const wrong = answered && chosen && !!confirmed && !right;
+        const chosen = !!key && (interactive ? selected.includes(key) : chosenKeys?.includes(key));
+        const right = !!key && correctKeys?.includes(key);
+        const wrong = !!correctKeys && chosen && !right;
+        const image = imageUrl(option.media_url);
         return (
-          <label key={`${key}-${order}`} className="practice-choice" data-selected={chosen || undefined}
+          <Row key={`${key}-${order}`} className="practice-choice" data-selected={interactive && chosen || undefined}
             data-practice-state={right ? "correct" : wrong ? "incorrect" : undefined}>
-            <input type="checkbox" disabled={!key} checked={chosen} onChange={event => key && onSelect(key, event.target.checked)} />
+            {interactive && <input type="checkbox" disabled={!key} checked={!!chosen}
+              onChange={event => key && onSelect(key, event.target.checked)} />}
             <span className="option-key">{key || order + 1}</span>
             <span>
               {option.text}
-              {imageUrl(option.media_url) && <img className="practice-option-image" src={imageUrl(option.media_url)}
-                alt={`Hình phương án ${key || order + 1}`} />}
-              {answered && (right || chosen) && <small>{[chosen ? "Bạn đã chọn" : undefined, right ? "Đáp án đúng" : wrong ? "Không đúng" : undefined].filter(Boolean).join(" · ")}</small>}
+              {image && <img className="practice-option-image" src={image} alt={`Hình phương án ${key || order + 1}`} />}
+              {!interactive && (right || chosen) && <small>
+                {right ? <Check size={15} aria-hidden="true" /> : wrong ? <X size={15} aria-hidden="true" /> : null}
+                {[right ? "Đáp án đúng" : wrong ? "Không đúng" : undefined, chosen ? "Bạn đã chọn" : undefined].filter(Boolean).join(" · ")}
+              </small>}
             </span>
-          </label>
+          </Row>
         );
       })}
     </div>

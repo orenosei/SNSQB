@@ -1,3 +1,8 @@
+import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
+import { Modal } from "../../components/Modal";
+import { TabBar } from "../../components/ui/TabBar";
+import { ChatAttachmentPreview, ChatMedia, messageCaption } from "./ChatMedia";
+import { PageHeader } from "../../components/PageHeader";
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import {
   type InfiniteData,
@@ -13,18 +18,24 @@ import {
   EyeOff,
   ImagePlus,
   Lock,
+  MoreHorizontal,
+  Info,
+  Reply,
+  ArrowDown,
+  Check,
+  Search,
   Mail,
   MessageCircle,
   PenSquare,
   Send,
   Settings2,
   Trash2,
-  Undo2,
+  MessageSquareX,
   Users,
   X,
 } from "lucide-react";
 import { useSearchParams } from "react-router";
-import { Avatar, imageUrl } from "../../components/Avatar";
+import { Avatar } from "../../components/Avatar";
 import { ConfirmDialog, useConfirmAction } from "../../components/ConfirmDialog";
 import { ErrorNotice, Loading } from "../../components/Feedback";
 import { LoadMore, QueryError } from "../../components/SocialFeedback";
@@ -45,13 +56,14 @@ import {
   type Conversation,
   type MessageDeleteScope,
   type MessageList,
+  type Message,
 } from "./api";
 import { useChatConnection } from "./ChatConnection";
 import { CreateChatGroup, ManageChatGroup } from "./GroupEditor";
 import { GroupInvitations } from "./GroupInvitations";
 import { HiddenChats, hiddenKey } from "./HiddenChats";
 
-type PendingSends = Record<number, { content: string; knownIds: number[]; mediaUrls: string[] }>;
+type PendingSends = Record<number, { content: string; knownIds: number[]; mediaUrls: string[]; startedAt?: number; messageType?: Message["message_type"]; replyId?: number }>;
 type ChatAttachment = { file: File; url?: string };
 type DeleteTarget = { id: number; conversationId: number; scope: MessageDeleteScope };
 
@@ -126,6 +138,16 @@ function sameMessageGroup(a?: MessageList["messages"] extends (infer U)[] | unde
   return Math.abs(tb - ta) <= GROUP_WINDOW_MS;
 }
 
+function conversationPreview(message: Message | undefined, viewer?: number) {
+  if (!message) return "Chưa có tin nhắn";
+  if (message.revoked) return "Tin nhắn đã được thu hồi";
+  const actor = validId(viewer) && message.sender_id === viewer ? "Bạn" : message.sender_name;
+  const media = message.message_type === "IMAGE" || message.message_type === "GIF" ? "ảnh" :
+    message.message_type === "VIDEO" ? "video" : undefined;
+  if (media) return actor ? `${actor} đã gửi một ${media}` : `Đã gửi một ${media}`;
+  return message.content || "Tin nhắn";
+}
+
 export function ChatPage() {
   const client = useQueryClient();
   const sessionRevision = useRef(getSession().revision);
@@ -147,13 +169,39 @@ export function ChatPage() {
   const lastTyping = useRef(0);
   const typingIdle = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [uploadingChat, setUploadingChat] = useState(false);
-  const [activeError, setActiveError] = useState("");
+  const [uploadErrors, setUploadErrors] = useState<Record<number, string>>({});
+  const [filter, setFilter] = useState("all");
+  const [inboxSearch, setInboxSearch] = useState("");
+  const [lightbox, setLightbox] = useState<{ url: string; id: number }>();
+  const [infoThread, setInfoThread] = useState<number>();
+  const [replies, setReplies] = useState<Record<number, Message>>({});
+  const [awayFromBottom, setAwayFromBottom] = useState(false);
+  const [clock, setClock] = useState(0);
+  const [uploadProgress, setUploadProgress] = useState<number>();
+  const composer = useRef<HTMLTextAreaElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
 
   const hiddenId = hiddenThread?.conversation_id;
   const showingHidden = hiddenExpiry > Date.now() && validId(hiddenId);
   const activeId = showingHidden ? hiddenId : Number(params.get("id"));
   const attachment = attachments[activeId];
+  const reply = replies[activeId];
+  function chooseAttachment(file?: File) {
+    if (!file || pendingSends.current.has(activeId) || historyDenied) return;
+    if (!/^(image|video)\//.test(file.type) || !file.size) {
+      setUploadErrors(current => ({ ...current, [activeId]: "Chọn một tệp ảnh hoặc video hợp lệ." }));
+      return;
+    }
+    setUploadErrors(current => ({ ...current, [activeId]: "" }));
+    setAttachments(current => ({ ...current, [activeId]: { file } }));
+  }
+  function clearReply(id: number) {
+    setReplies(current => {
+      const next = { ...current };
+      delete next[id];
+      return next;
+    });
+  }
 
   function clearAttachment(id: number) {
     setAttachments((current) => {
@@ -181,7 +229,12 @@ export function ChatPage() {
         setHiddenExpiry(0);
         setHiddenThread(undefined);
         setGroupDialog(undefined);
-        if (hiddenId) clearAttachment(hiddenId);
+        setLightbox(undefined);
+        setInfoThread(undefined);
+        if (hiddenId) {
+          clearAttachment(hiddenId);
+          clearReply(hiddenId);
+        }
         client.removeQueries({ queryKey: hiddenKey });
         if (hiddenId)
           client.removeQueries({ queryKey: ["chat-messages", hiddenId] });
@@ -228,6 +281,20 @@ export function ChatPage() {
   const [sent, setSent] = useState<PendingSends>(
     () => client.getQueryData(["chat-pending"]) || {},
   );
+  const currentPending = sent[activeId];
+  const unconfirmed = !!currentPending && (!currentPending.startedAt || clock >= currentPending.startedAt + 5000);
+  useEffect(() => {
+    if (!currentPending?.startedAt) return;
+    const end = currentPending.startedAt + 5000;
+    const timer = setTimeout(() => setClock(end), Math.max(0, end - Date.now()));
+    return () => clearTimeout(timer);
+  }, [currentPending]);
+  useLayoutEffect(() => {
+    const input = composer.current;
+    if (!input) return;
+    input.style.height = "auto";
+    input.style.height = `${input.scrollHeight}px`;
+  }, [activeId, draft]);
   const pendingSends = useRef(new Set(Object.keys(sent).map(Number)));
   const [editPending, setEditPending] = useState<number>();
   const timers = useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
@@ -283,11 +350,15 @@ export function ChatPage() {
     );
   }, [client, drafts, sent]);
 
-  const entries = uniqueConversations(conversations.data?.pages);
+  const allEntries = uniqueConversations(conversations.data?.pages);
+  const entries = allEntries.filter(item =>
+    (filter !== "unread" || !!item.unread_count) &&
+    (filter !== "groups" || item.type === "GROUP") &&
+    (!inboxSearch.trim() || item.display_name?.toLocaleLowerCase("vi").includes(inboxSearch.trim().toLocaleLowerCase("vi"))));
   const firstPage = messages.data?.pages[0];
   const current =
     (showingHidden ? hiddenThread : undefined) ||
-    entries.find((entry) => entry.conversation_id === activeId) ||
+    allEntries.find((entry) => entry.conversation_id === activeId) ||
     (firstPage && {
       conversation_id: activeId,
       type: firstPage.conversation_type,
@@ -298,7 +369,7 @@ export function ChatPage() {
     [401, 403, 404].includes(messages.error.response?.status ?? 0);
   const directIds = [
     ...new Set(
-      entries
+      allEntries
         .filter((entry) => entry.type === "DIRECT")
         .map((entry) => entry.conversation_id)
         .filter(validId),
@@ -342,7 +413,7 @@ export function ChatPage() {
       pane.scrollTop = pane.scrollHeight;
     }
     atBottom.current = pane.scrollHeight - pane.clientHeight - pane.scrollTop < 64;
-  }, [activeId, newestId, messages.isFetchingNextPage, messages.data]);
+  }, [activeId, newestId, messages.isFetchingNextPage, messages.data, currentPending, unconfirmed]);
 
   useEffect(() => {
     if (!firstPage || historyDenied) return;
@@ -395,19 +466,21 @@ export function ChatPage() {
     setTyping(false);
   }, [connected]);
 
+  const echoed = currentPending && firstPage?.messages?.some(message =>
+    validId(profile.data?.user_id) && message.sender_id === profile.data.user_id &&
+    !message.revoked && (message.content || "") === currentPending.content &&
+    (!currentPending.messageType || message.message_type === currentPending.messageType) &&
+    (message.media_urls ?? []).length === currentPending.mediaUrls.length &&
+    currentPending.mediaUrls.every((url, index) => message.media_urls?.[index] === url) &&
+    validId(message.message_id) && !currentPending.knownIds.includes(message.message_id) &&
+    (!currentPending.replyId || message.reply_to_message?.message_id === currentPending.replyId),
+  );
   useEffect(() => {
-    const pending = sent[activeId];
+    const pending = currentPending;
     if (!pending) return;
-    const echoed = messages.data?.pages[0]?.messages?.some(
-        (message) =>
-          message.sender_id === profile.data?.user_id &&
-          !message.revoked && message.content === pending.content &&
-          JSON.stringify(message.media_urls || []) === JSON.stringify(pending.mediaUrls || []) &&
-          validId(message.message_id) &&
-          !pending.knownIds.includes(message.message_id),
-      );
     if (echoed) {
       clearAttachment(activeId);
+      clearReply(activeId);
       pendingSends.current.delete(activeId);
       setDrafts((current) =>
         current[activeId]?.trim() === pending.content
@@ -421,7 +494,7 @@ export function ChatPage() {
       });
       setSendErrors((current) => ({ ...current, [activeId]: "" }));
     }
-  }, [messages.data, activeId, profile.data?.user_id, sent]);
+  }, [activeId, currentPending, echoed]);
 
   const create = useMutation({
     mutationFn: createDirectConversation,
@@ -467,20 +540,22 @@ export function ChatPage() {
     const file = attachment?.file;
     const content = draft.trim() || file?.name || "";
     if (
-      !content ||
+      !content || !connected ||
       !validId(activeId) ||
       pendingSends.current.has(activeId) ||
       !messages.data || historyDenied
     )
       return;
     pendingSends.current.add(activeId);
-    setActiveError("");
+    setUploadErrors(current => ({ ...current, [activeId]: "" }));
+    setSendErrors(current => ({ ...current, [activeId]: "" }));
     let mediaUrls: string[] = [];
     let messageType: "TEXT" | "IMAGE" | "GIF" | "VIDEO" = "TEXT";
     if (file) {
       setUploadingChat(true);
+      setUploadProgress(undefined);
       try {
-        const url = attachment?.url || (await uploadMedia(file, "CHAT")).url!;
+        const url = attachment?.url || (await uploadMedia(file, "CHAT", { onProgress: setUploadProgress })).url!;
         mediaUrls = [url];
         setAttachments((current) => current[activeId]?.file === file
           ? { ...current, [activeId]: { file, url } }
@@ -494,7 +569,7 @@ export function ChatPage() {
       } catch (cause) {
         pendingSends.current.delete(activeId);
         if (activeConversation.current === activeId)
-          setActiveError(errorMessage(cause));
+          setUploadErrors(current => ({ ...current, [activeId]: errorMessage(cause) }));
         return;
       } finally {
         setUploadingChat(false);
@@ -514,6 +589,7 @@ export function ChatPage() {
         content,
         message_type: messageType,
         media_urls: mediaUrls,
+        ...(validId(reply?.message_id) ? { reply_to_message_id: reply.message_id } : {}),
       })
     ) {
       pendingSends.current.delete(activeId);
@@ -529,13 +605,8 @@ export function ChatPage() {
       [activeId]: {
         content,
         knownIds: unique.map((message) => message.message_id!),
-        mediaUrls,
+        mediaUrls, messageType, startedAt: Date.now(), replyId: reply?.message_id,
       },
-    }));
-    setSendErrors((current) => ({
-      ...current,
-      [activeId]:
-        "Đang xác nhận tin nhắn đã gửi. Bản soạn vẫn được giữ.",
     }));
     atBottom.current = true;
     clearTimeout(typingIdle.current);
@@ -571,53 +642,28 @@ export function ChatPage() {
     >
       {/* Left Pane: Conversation List */}
       <aside className="x-chat-list" aria-label="Danh sách hội thoại">
-        <div className="x-chat-list-header">
-          <h1>Tin nhắn</h1>
-          <div className="x-chat-list-actions">
-            <button
-              type="button"
-              className="x-icon-btn"
-              aria-label="Soạn mới"
-              title="Soạn mới"
-              onClick={() => setFinding(!finding)}
-            >
-              <PenSquare size={19} />
-            </button>
-          </div>
-        </div>
+        <PageHeader title="Tin nhắn" rightAction={
+          <><ChatMenu label="Tùy chọn hộp thư" items={[
+            { label: "Lời mời vào nhóm", Icon: Mail, action: () => setInvitationsOpen(true) },
+            { label: "Chat ẩn", Icon: Lock, action: () => setHiddenOpen(true) },
+          ]} /><button type="button" className="x-icon-btn x-chat-new" aria-label="Soạn mới" title="Soạn mới"
+            onClick={() => setFinding(!finding)}>
+            <PenSquare size={19} />
+          </button></>
+        } />
 
-        <div className="x-chat-quick-bar">
-          <button
-            type="button"
-            className="x-chat-quick-btn"
-            title="Lời mời vào nhóm"
-            onClick={() => setInvitationsOpen(true)}
-          >
-            <Mail size={14} aria-hidden="true" />
-            <span>Lời mời</span>
-          </button>
-          <button
-            type="button"
-            className="x-chat-quick-btn"
-            title="Tạo nhóm chat mới"
-            onClick={() => setGroupDialog("create")}
-          >
-            <Users size={14} aria-hidden="true" />
-            <span>Tạo nhóm</span>
-          </button>
-          <button
-            type="button"
-            className="x-chat-quick-btn"
-            title="Kho chat ẩn"
-            onClick={() => setHiddenOpen(true)}
-          >
-            <Lock size={14} aria-hidden="true" />
-            <span>Chat ẩn</span>
-          </button>
+        <div className="x-chat-inbox-tools">
+          <label className="x-search-pill"><Search size={17} aria-hidden="true" />
+            <input aria-label="Tìm hội thoại đã tải" placeholder="Tìm hội thoại đã tải" value={inboxSearch}
+              onChange={event => setInboxSearch(event.target.value)} />
+          </label>
+          <TabBar variant="pill" ariaLabel="Lọc hội thoại đã tải" activeId={filter} onChange={setFilter}
+            tabs={[{ id: "all", label: "Tất cả" }, { id: "unread", label: "Chưa đọc" }, { id: "groups", label: "Nhóm" }]} />
         </div>
 
         {finding && (
           <div className="x-chat-find">
+            <button className="button button-secondary" type="button" onClick={() => { setFinding(false); setGroupDialog("create"); }}><Users size={16} /> Tạo nhóm</button>
             <input
               aria-label="Tìm người để nhắn tin"
               placeholder="Tìm người dùng…"
@@ -665,10 +711,12 @@ export function ChatPage() {
         )}
 
         {conversations.isPending ? (
-          <Loading label="Đang tải hội thoại…" />
+          <div className="x-chat-inbox-skeleton" role="status" aria-label="Đang tải hội thoại">
+            {[1, 2, 3, 4].map(item => <div key={item} aria-hidden="true"><i /><span /><span /></div>)}
+          </div>
         ) : !entries.length && !conversations.isError ? (
           <p className="x-post-meta" style={{ padding: "24px 16px" }}>
-            Chưa có hội thoại
+            {filter !== "all" || inboxSearch ? "Không có hội thoại phù hợp trong danh sách đã tải." : "Chưa có hội thoại"}
           </p>
         ) : (
           entries.map((c) => {
@@ -682,6 +730,7 @@ export function ChatPage() {
               <button
                 type="button"
                 key={c.conversation_id}
+                aria-current={c.conversation_id === activeId ? "true" : undefined}
                 className={`x-chat-row ${c.conversation_id === activeId ? "x-chat-row-active" : ""}`}
                 onClick={() => {
                   if (validId(c.conversation_id)) {
@@ -691,7 +740,9 @@ export function ChatPage() {
                 }}
               >
                 <span className="x-chat-avatar-wrap">
-                  <Avatar name={c.display_name} url={c.display_avatar_url} />
+                  {c.type === "GROUP" && !c.display_avatar_url
+                    ? <span className="avatar x-chat-group-avatar"><Users size={21} aria-hidden="true" /></span>
+                    : <Avatar name={c.display_name} url={c.display_avatar_url} />}
                   {isOnline && (
                     <span className="x-chat-online-dot" aria-label="Đang hoạt động" />
                   )}
@@ -707,9 +758,7 @@ export function ChatPage() {
                         c.unread_count ? "x-chat-row-preview-unread" : ""
                       }`}
                     >
-                      {c.last_message?.revoked
-                        ? "Tin nhắn đã được thu hồi"
-                        : c.last_message?.content || "Chưa có tin nhắn"}
+                      {conversationPreview(c.last_message, profile.data?.user_id)}
                     </small>
                     {!!c.unread_count && (
                       <b className="x-chat-unread">{c.unread_count}</b>
@@ -835,7 +884,7 @@ export function ChatPage() {
                   {!connected ? (
                     <span className="x-chat-conn" role="status">Đang kết nối lại…</span>
                   ) : current?.type === "GROUP" ? (
-                    <span className="x-chat-main-subtitle">Cuộc trò chuyện nhóm</span>
+                    <span className="x-chat-main-subtitle">{current.member_count != null ? `${current.member_count} thành viên` : "Cuộc trò chuyện nhóm"}</span>
                   ) : !presence.isError && presence.data?.[activeId] != null ? (
                     <span
                       className={`x-chat-main-subtitle ${
@@ -859,19 +908,17 @@ export function ChatPage() {
                     <Settings2 size={18} aria-hidden="true" />
                   </button>
                 )}
-                <button
-                  type="button"
-                  className="x-icon-btn"
-                  aria-label={hiddenThread ? "Bỏ ẩn" : "Ẩn hội thoại"}
-                  title={hiddenThread ? "Bỏ ẩn" : "Ẩn hội thoại"}
-                  disabled={visibility.isPending || historyDenied}
-                  onClick={() => {
+                <button type="button" className="x-icon-btn" aria-label="Thông tin hội thoại" title="Thông tin hội thoại"
+                  onClick={() => setInfoThread(activeId)}><Info size={20} /></button>
+                <ChatMenu label="Tùy chọn hội thoại" items={[{
+                  label: hiddenThread ? "Bỏ ẩn" : "Ẩn hội thoại",
+                  Icon: hiddenThread ? Eye : EyeOff,
+                  disabled: visibility.isPending || historyDenied,
+                  action: () => {
                     visibility.reset();
                     setVisibilityTarget({ id: activeId, hide: !hiddenThread });
-                  }}
-                >
-                  {hiddenThread ? <Eye size={18} aria-hidden="true" /> : <EyeOff size={18} aria-hidden="true" />}
-                </button>
+                  },
+                }]} />
               </div>
             </header>
 
@@ -882,6 +929,7 @@ export function ChatPage() {
               onScroll={(event) => {
                 const pane = event.currentTarget;
                 atBottom.current = pane.scrollHeight - pane.clientHeight - pane.scrollTop < 64;
+                setAwayFromBottom(!atBottom.current);
               }}
             >
               {messages.isPending ? (
@@ -994,40 +1042,25 @@ export function ChatPage() {
                                   m.revoked ? "x-chat-revoked" : ""
                                 } ${hasMedia ? "x-chat-bubble-media" : ""} ${shapeClass}`}
                               >
-                                {hasMedia &&
-                                  m.media_urls?.map((url, index) => {
-                                    const src = imageUrl(url);
-                                    if (!src) return null;
-                                    return m.message_type === "VIDEO" ? (
-                                      <video
-                                        key={index}
-                                        src={src}
-                                        controls
-                                        preload="metadata"
-                                      />
-                                    ) : (
-                                      <a
-                                        key={index}
-                                        href={src}
-                                        target="_blank"
-                                        rel="noreferrer"
-                                      >
-                                        <img
-                                          src={src}
-                                          alt="Ảnh đính kèm"
-                                          loading="lazy"
-                                          referrerPolicy="no-referrer"
-                                        />
-                                      </a>
-                                    );
-                                  })}
-                                {(m.revoked || !hasMedia || m.content) && (
-                                  <p>
-                                    {m.revoked ? "Tin nhắn đã được thu hồi" : m.content}
+                                {m.reply_to_message && !m.revoked && <div className="x-chat-quote">
+                                  <strong>{m.reply_to_message.sender_name || "Tin nhắn gốc"}</strong>
+                                  <span>{m.reply_to_message.unavailable ? "Tin nhắn không còn hiển thị" : m.reply_to_message.content_preview}</span>
+                                </div>}
+                                {hasMedia && m.media_urls?.map((url, index) => (
+                                  <ChatMedia key={index} url={url} type={m.message_type} name={m.content} onOpen={url => setLightbox({ url, id: activeId })} />
+                                ))}
+                                {(m.revoked || messageCaption(m)) && (
+                                  <p className={hasMedia ? "x-chat-media-caption" : undefined}>
+                                    {m.revoked ? "Tin nhắn đã được thu hồi" : messageCaption(m)}
                                   </p>
                                 )}
                               </div>
                               <div className="x-chat-msg-actions-float">
+                                {!m.revoked && <button type="button" className="x-chat-revoke" aria-label="Trả lời tin nhắn" title="Trả lời"
+                                  onClick={() => {
+                                    setReplies(current => ({ ...current, [activeId]: m }));
+                                    composer.current?.focus();
+                                  }}><Reply size={15} /></button>}
                                 <button
                                   type="button"
                                   className="x-chat-revoke x-chat-revoke-danger"
@@ -1063,7 +1096,7 @@ export function ChatPage() {
                                         });
                                       }}
                                     >
-                                      <Undo2 size={14} />
+                                      <MessageSquareX size={15} aria-hidden="true" />
                                     </button>
                                   )}
                               </div>
@@ -1071,7 +1104,7 @@ export function ChatPage() {
                             {showMeta && (
                               <span className="x-chat-msg-meta">
                                 <span>{formatClock(m.created_at)}</span>
-                                {isRead && <span className="x-chat-read-flag">Đã đọc</span>}
+                                {isRead ? <span className="x-chat-read-flag">Đã đọc</span> : isMine && !m.revoked && <Check size={13} aria-label="Đã gửi" />}
                               </span>
                             )}
                           </div>
@@ -1080,6 +1113,20 @@ export function ChatPage() {
                     );
                   })}
 
+                  {currentPending && !echoed && !historyDenied && <div className="x-chat-msg-row x-chat-msg-row-mine x-chat-msg-row-new-group">
+                    <div className="x-chat-msg-col">
+                      {currentPending.mediaUrls.map(url => <ChatMedia key={url} url={url} type={currentPending.messageType} onOpen={url => setLightbox({ url, id: activeId })} />)}
+                      {messageCaption({ content: currentPending.content, media_urls: currentPending.mediaUrls, message_type: currentPending.messageType }) &&
+                        <div className="x-chat-bubble x-chat-mine"><p>{currentPending.content}</p></div>}
+                      <div className="x-chat-pending-bar" role="status" data-unconfirmed={unconfirmed || undefined}>
+                        {unconfirmed ? "Chưa xác nhận được" : "Đang gửi…"}
+                        {unconfirmed && <>
+                          <button type="button" className="text-button" disabled={messages.isFetching} onClick={() => void messages.refetch()}>Kiểm tra tin nhắn</button>
+                          <button type="button" className="text-button" onClick={() => setEditPending(activeId)}>Giữ bản soạn để chỉnh sửa</button>
+                        </>}
+                      </div>
+                    </div>
+                  </div>}
                   {typing && (
                     <div className="x-chat-msg-row x-chat-msg-row-new-group" aria-label="Đang soạn tin">
                       <span className="x-chat-msg-avatar-slot">
@@ -1112,19 +1159,26 @@ export function ChatPage() {
               )}
             </div>
 
-            <footer className="x-chat-footer">
+            <footer className="x-chat-footer" onDragOver={event => { if (event.dataTransfer.types.includes("Files")) event.preventDefault(); }}
+              onDrop={event => { if (event.dataTransfer.files.length) { event.preventDefault(); chooseAttachment(event.dataTransfer.files[0]); } }}>
+              {awayFromBottom && <button className="x-icon-btn x-chat-jump" aria-label="Tới tin nhắn mới nhất" title="Tới tin nhắn mới nhất"
+                onClick={() => { const pane = messagePane.current; if (pane) pane.scrollTop = pane.scrollHeight; }}><ArrowDown size={18} /></button>}
+              {reply && <div className="x-chat-quote x-chat-reply-composer">
+                <strong>{reply.sender_name || (reply.sender_id === profile.data?.user_id ? "Bạn" : current?.display_name || "Thành viên")}</strong>
+                <span>{conversationPreview(reply, profile.data?.user_id)}</span>
+                <button type="button" className="x-icon-btn" aria-label="Hủy trả lời" disabled={uploadingChat || !!currentPending} onClick={() => clearReply(activeId)}><X size={16} /></button>
+              </div>}
               {visibility.isError && !visibilityTarget && (
                 <ErrorNotice message={errorMessage(visibility.error)} />
               )}
-              {activeError && <ErrorNotice message={activeError} />}
+              {uploadErrors[activeId] && <ErrorNotice message={uploadErrors[activeId]} />}
 
               {attachment && (
-                <div className="x-chat-attach-chip">
-                  <span>{attachment.file.name}</span>
+                <div className="x-chat-attachment">
+                  <ChatAttachmentPreview file={attachment.file} />
                   <button
                     type="button"
                     className="x-icon-btn"
-                    style={{ width: 22, height: 22 }}
                     aria-label={`Bỏ tệp ${attachment.file.name}`}
                     disabled={uploadingChat || !!sent[activeId] || historyDenied}
                     onClick={() => removeAttachment.request({
@@ -1151,9 +1205,7 @@ export function ChatPage() {
                   aria-label="Đính kèm ảnh hoặc video"
                   disabled={uploadingChat || !!sent[activeId] || historyDenied}
                   onChange={(event) => {
-                    const file = event.target.files?.[0];
-                    if (file && /^(image|video)\//.test(file.type))
-                      setAttachments((current) => ({ ...current, [activeId]: { file } }));
+                    chooseAttachment(event.target.files?.[0]);
                     event.target.value = "";
                   }}
                 />
@@ -1166,7 +1218,19 @@ export function ChatPage() {
                 >
                   <ImagePlus size={19} />
                 </button>
-                <input
+                <textarea
+                  ref={composer}
+                  rows={1}
+                  onKeyDown={event => {
+                    if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing && event.keyCode !== 229) {
+                      event.preventDefault();
+                      if (connected && !uploadingChat) event.currentTarget.form?.requestSubmit();
+                    }
+                  }}
+                  onPaste={event => {
+                    const file = Array.from(event.clipboardData.files).find(item => item.type.startsWith("image/"));
+                    if (file) { event.preventDefault(); chooseAttachment(file); }
+                  }}
                   aria-label="Nội dung tin nhắn"
                   placeholder="Viết tin nhắn…"
                   value={draft}
@@ -1206,39 +1270,33 @@ export function ChatPage() {
                   }
                 >
                   <Send size={16} aria-hidden="true" />
-                  <span>{uploadingChat ? "Đang tải…" : "Gửi"}</span>
+
                 </button>
               </form>
 
               {sendError && (
                 <p className="x-post-meta" role="status">
-                  {sendError}
+                  <strong>Chưa gửi được.</strong> {sendError}
                 </p>
               )}
-              {sent[activeId] && (
-                <div className="x-chat-pending-bar">
-                  <button
-                    type="button"
-                    className="text-button"
-                    disabled={messages.isFetching}
-                    onClick={() => void messages.refetch()}
-                  >
-                    Kiểm tra tin nhắn
-                  </button>
-                  <button
-                    type="button"
-                    className="text-button"
-                    onClick={() => setEditPending(activeId)}
-                  >
-                    Giữ bản soạn để chỉnh sửa
-                  </button>
-                </div>
-              )}
+              {uploadingChat && <div className="x-post-meta" role="status">
+                Đang tải tệp… {uploadProgress !== undefined && <progress max={1} value={uploadProgress} aria-label="Tiến độ tải tệp" />}
+              </div>}
             </footer>
           </>
         )}
       </section>
 
+      {lightbox?.id === activeId && !historyDenied && <Modal title="Ảnh đính kèm" className="x-chat-lightbox" dismissOnBackdrop onClose={() => setLightbox(undefined)}>
+        <img src={lightbox.url} alt="Ảnh đính kèm" referrerPolicy="no-referrer" />
+      </Modal>}
+      {infoThread === activeId && !historyDenied && <Modal title="Thông tin hội thoại" onClose={() => setInfoThread(undefined)}>
+        <div className="x-chat-info">
+          <Avatar name={current?.display_name} url={current?.display_avatar_url} />
+          <strong>{current?.display_name || "Hội thoại"}</strong>
+          {current?.type === "GROUP" && current.member_count != null && <span>{current.member_count} thành viên</span>}
+        </div>
+      </Modal>}
       {deleteTarget && (
         <ConfirmDialog
           title={deleteTarget.scope === "ME" ? "Xóa tin nhắn phía tôi?" : "Thu hồi tin nhắn?"}
@@ -1292,4 +1350,19 @@ export function ChatPage() {
       {removeAttachment.dialog}
     </div>
   );
+}
+
+
+function ChatMenu({ label, items }: {
+  label: string;
+  items: { label: string; Icon: typeof Info; action: () => void; disabled?: boolean }[];
+}) {
+  return <DropdownMenu.Root modal={false}>
+    <DropdownMenu.Trigger asChild><button className="x-icon-btn" type="button" aria-label={label} title={label}><MoreHorizontal size={20} /></button></DropdownMenu.Trigger>
+    <DropdownMenu.Portal><DropdownMenu.Content className="home-feed-menu" align="end" sideOffset={6} collisionPadding={8}>
+      {items.map(({ label, Icon, action, disabled }) => <DropdownMenu.Item key={label} className="home-feed-menu-item" disabled={disabled} onSelect={action}>
+        <Icon size={17} />{label}
+      </DropdownMenu.Item>)}
+    </DropdownMenu.Content></DropdownMenu.Portal>
+  </DropdownMenu.Root>;
 }

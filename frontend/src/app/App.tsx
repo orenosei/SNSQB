@@ -171,10 +171,10 @@ export const appRoutes = (
           <Route path="/friends" element={<PeoplePage />} />
           <Route path="/users/:userId" element={<UserPage />} />
           <Route path="/search" handle={{ layout: "workspace" }} element={<SearchPage />} />
-          <Route path="/chat" handle={{ layout: "messaging" }} element={<ChatPage />} />
+          <Route path="/chat" handle={{ layout: "split-pane" }} element={<ChatPage />} />
           <Route path="/comments/:commentId" element={<CommentContextPage />} />
           <Route path="/notifications/:notificationId" handle={{ layout: "workspace" }} element={<NotificationDetailPage />} />
-          <Route path="/notifications" handle={{ layout: "workspace" }} element={<NotificationsPage />} />
+          <Route path="/notifications" element={<NotificationsPage />} />
           <Route path="/settings/notifications" handle={{ layout: "workspace" }} element={<NotificationSettingsPage />} />
           <Route path="/settings/password" handle={{ layout: "workspace" }} element={<ChangePasswordPage />} />
           <Route path="/settings/devices" handle={{ layout: "workspace" }} element={<DevicesPage />} />

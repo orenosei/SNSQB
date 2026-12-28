@@ -12,16 +12,15 @@ import { SelectMenu } from "../../components/ui/SelectMenu";
 import { errorMessage } from "../../lib/api";
 import { uploadMedia } from "../media/api";
 import { imageLines, type QuestionDraft, type questionIssue } from "./QuestionEditor";
+import { LearningScorePicker } from "./LearningScorePicker";
 import type { QuestionOption } from "./types";
 
-export function SubmissionQuestionEditor({ value, disabled, confidenceRequired, invalidConfidenceInput, issue, onChange, onConfidenceChange, onUploading }: {
+export function SubmissionQuestionEditor({ value, disabled, confidenceRequired, issue, onChange, onUploading }: {
   value: QuestionDraft;
   disabled: boolean;
   confidenceRequired: boolean;
-  invalidConfidenceInput: boolean;
   issue?: ReturnType<typeof questionIssue>;
   onChange: (update: (draft: QuestionDraft) => QuestionDraft) => void;
-  onConfidenceChange: (value: string, badInput: boolean) => void;
   onUploading: (pending: boolean) => void;
 }) {
   const id = useId();
@@ -65,7 +64,7 @@ export function SubmissionQuestionEditor({ value, disabled, confidenceRequired, 
     <fieldset className="submission-editor-fields" disabled={pending}>
       <legend className="sr-only">Nội dung và phương án</legend>
       <div className="field">
-        <label htmlFor={`${id}-content`}>Nội dung câu hỏi <span aria-hidden="true">*</span></label>
+        <label className="submission-field-heading" htmlFor={`${id}-content`}>Nội dung câu hỏi <span aria-hidden="true">*</span></label>
         <textarea id={`${id}-content`} data-editor-field="content" rows={3} required
           className="submission-editor-statement" placeholder="Viết một câu hỏi rõ ràng, có ý nghĩa…"
           aria-invalid={issue?.field === "content" || undefined}
@@ -119,7 +118,7 @@ export function SubmissionQuestionEditor({ value, disabled, confidenceRequired, 
         </div>}
       </div>
       <section className="submission-editor-answer-section" aria-labelledby={`${id}-answers`}>
-        <h3 id={`${id}-answers`} data-editor-field="options" tabIndex={-1}>Phương án trả lời</h3>
+        <h3 id={`${id}-answers`} data-editor-field="options" tabIndex={-1} className="submission-field-heading">Phương án trả lời</h3>
         <p className="learning-list-meta">Đánh dấu một hoặc nhiều đáp án đúng theo đề xuất của bạn.</p>
         {fieldError("options")}
         <div className="submission-editor-options">
@@ -203,7 +202,7 @@ export function SubmissionQuestionEditor({ value, disabled, confidenceRequired, 
         </Button>
       </section>
       <div className="field">
-        <label htmlFor={`${id}-explanation`}>Giải thích đáp án <small>Tùy chọn</small></label>
+        <label className="submission-field-heading" htmlFor={`${id}-explanation`}>Giải thích đáp án <small>Tùy chọn</small></label>
         <textarea id={`${id}-explanation`} value={value.explanation} rows={2}
           placeholder="Giải thích vì sao đáp án được chọn là đúng"
           onChange={event => {
@@ -213,21 +212,17 @@ export function SubmissionQuestionEditor({ value, disabled, confidenceRequired, 
       </div>
       <div className="submission-editor-grid">
         <div className="field">
-          <span>Nguồn câu hỏi</span>
+          <span className="submission-field-heading">Nguồn câu hỏi</span>
           <SelectMenu ariaLabel="Nguồn câu hỏi" variant="compact" disabled={pending} value={value.source}
             options={[{ value: "HOMO_SAPIENS", label: "Tự biên soạn" }, { value: "LLM", label: "Do AI tạo" }]}
             onChange={source => onChange(draft => ({ ...draft, source: source as QuestionDraft["source"] }))} />
         </div>
         <div className="field">
-          <label htmlFor={`${id}-confidence`}>Mức tự tin {confidenceRequired ? <span aria-hidden="true">*</span> : <small>Tùy chọn</small>}</label>
-          <div className="submission-confidence">
-            <Input id={`${id}-confidence`} data-editor-field="confidence" type="number" min={0} max={4} step="any"
-              required={confidenceRequired} value={value.confidence} placeholder="0–4"
-              aria-invalid={invalidConfidenceInput || issue?.field === "confidence" || undefined}
-              aria-describedby={issue?.field === "confidence" ? `${id}-confidence-field` : undefined}
-              onChange={event => onConfidenceChange(event.target.value, event.target.validity.badInput)} />
-            <span aria-hidden="true">/ 4</span>
-          </div>
+          <LearningScorePicker label="Mức tự tin" editor value={value.confidence}
+            disabled={pending} required={confidenceRequired}
+            errorId={issue?.field === "confidence" ? `${id}-confidence-field` : undefined}
+            meanings={["Quá tệ hoặc sai hoàn toàn", "LLM bịa ra", "Chưa nắm vững", "Cơ bản", "Câu hỏi hay"]}
+            onChange={confidence => onChange(draft => ({ ...draft, confidence }))} />
           {fieldError("confidence")}
         </div>
       </div>

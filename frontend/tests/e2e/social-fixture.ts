@@ -125,6 +125,8 @@ export async function installSocialMock(
     const method = request.method();
     if (path.startsWith("/ws"))
       return route.fulfill({ status: 503, body: "Offline UI mock" });
+    if (path === "/sessions/my-enrolled-course-classes" && method === "GET") return route.fulfill({ json: success([]) });
+    if (path === "/games/leaderboard" && method === "GET") return route.fulfill({ json: success({ entries: [] }) });
     if (path === "/notifications")
       return route.fulfill({
         json: success({
@@ -409,6 +411,8 @@ export async function installSocialMock(
       state.blocked.delete(viewer);
       return reply({ unblocked_user_id: other, blocked: false });
     }
+    if (path === "/subjects") return reply([]);
+    if (path === "/sessions/practice-catalog") return reply({ contents: [] });
     if (path === "/search") {
       const type = url.searchParams.get("type");
       const term = (url.searchParams.get("query") || "").toLocaleLowerCase(
@@ -419,7 +423,7 @@ export async function installSocialMock(
           ? person.full_name.toLocaleLowerCase("vi").includes(term)
             ? [{ type: "USER", user: person }]
             : []
-          : [...state.posts.values()]
+          : type !== "POST" && type !== "ALL" ? [] : [...state.posts.values()]
               .filter(
                 (post) =>
                   allowed(post) &&

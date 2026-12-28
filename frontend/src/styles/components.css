@@ -28,9 +28,11 @@
 }
 .x-sticky-header-titles h1 {
   margin: 0;
-  font-size: var(--text-2xl, 1.5rem);
-  font-weight: 600;
-  line-height: 1.3;
+  font-size: var(--x-page-title-size);
+  font-weight: var(--x-page-title-weight);
+  font-family: var(--x-font-display);
+  line-height: 1.2;
+  letter-spacing: -.02em;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -42,16 +44,13 @@
   display: grid;
   gap: 6px;
 }
-.x-sticky-header-titles:has(.x-sticky-header-sub) h1 {
-  line-height: 1.3;
-  letter-spacing: normal;
-}
 .x-sticky-header-sub {
   margin: 0;
-  font-size: 14px;
+  font-size: var(--x-metadata-size);
   color: var(--x-text-muted);
   line-height: 1.5;
 }
+.x-sticky-header-row .x-icon-btn > svg { inline-size: var(--x-action-icon-size); block-size: var(--x-action-icon-size); }
 .x-sticky-header-end {
   display: flex;
   align-items: center;
@@ -63,6 +62,7 @@
 .x-tabs {
   display: flex;
   width: 100%;
+  padding-inline: calc(var(--x-page-gutter, var(--space-4)) - var(--space-2));
   overflow-x: auto;
   scrollbar-width: none;
 }
@@ -70,29 +70,26 @@
   display: none;
 }
 .x-tab {
-  flex: 1 1 0;
+  flex: 0 0 auto;
   min-width: max-content;
   display: flex;
   justify-content: center;
   align-items: center;
-  height: 50px;
-  padding: 0 8px;
+  height: var(--x-tab-height);
+  padding-inline: var(--space-2);
   border: none;
   background: transparent;
   color: var(--x-text-muted);
-  font-size: 14px;
-  font-weight: 500;
+  font-size: .875rem;
+  font-weight: 600;
   white-space: nowrap;
-  transition: background-color var(--x-motion-fast) var(--x-motion-ease);
+  transition: background-color var(--x-motion-fast) var(--x-motion-ease), color var(--x-motion-fast) var(--x-motion-ease);
 }
 .x-tab { --focus-offset: -2px; }
 .x-tab:hover {
   background-color: var(--x-surface-hover);
 }
-.x-tab-active {
-  color: var(--x-text);
-  font-weight: 700;
-}
+.x-tab:is(.x-tab-active, [data-state="active"]) { color: var(--x-accent-ink); }
 .x-tab-inner {
   position: relative;
   display: inline-flex;
@@ -101,12 +98,18 @@
   height: 100%;
 }
 .x-tab-badge {
-  padding: 1px 6px;
+  display: inline-grid;
+  place-items: center;
+  min-inline-size: 20px;
+  min-block-size: 20px;
+  padding-inline: 4px;
   border-radius: var(--x-radius-pill);
   background: var(--x-accent-tint);
-  color: var(--x-accent);
-  font-size: 12px;
+  color: var(--x-accent-ink);
+  font-size: .75rem;
+  line-height: 1;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 .x-tab-indicator {
   display: none;
@@ -114,11 +117,11 @@
   left: 0;
   right: 0;
   bottom: 0;
-  height: 4px;
+  height: var(--x-tab-indicator-height);
   border-radius: var(--x-radius-pill);
   background-color: var(--x-accent);
 }
-.x-tab-active .x-tab-indicator {
+.x-tab:is(.x-tab-active, [data-state="active"]) .x-tab-indicator {
   display: block;
 }
 
@@ -145,7 +148,27 @@
   box-shadow: 0 0 0 1px var(--x-border);
 }
 
-/* Buttons & Icon Buttons */
+.x-tabs-pill {
+  align-items: center;
+  gap: 6px;
+  padding: 4px var(--x-page-gutter, var(--space-4)) var(--space-3);
+}
+.x-tabs-pill .x-tab {
+  height: 36px;
+  padding-inline: var(--space-3);
+  border-radius: var(--x-radius-pill);
+}
+.x-tabs-pill .x-tab-active { background: var(--x-nav-active); }
+
+/* Shared surfaces and controls */
+.surface {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  overflow: hidden;
+}
+
+
 .x-icon-btn {
   display: inline-flex;
   align-items: center;
@@ -346,7 +369,6 @@ dialog.confirm-dialog h2 {
   gap: var(--space-2);
   margin-top: var(--space-4);
 }
-.confirm-dialog-actions .button { min-height: 2.5rem; }
 .confirm-dialog-actions .button-danger {
   background: color-mix(in srgb, var(--x-danger) 80%, black);
 }
@@ -364,8 +386,8 @@ dialog.confirm-dialog h2 {
   align-items: center;
   justify-content: center;
   border: 2px solid var(--x-avatar-border);
-  width: 40px;
-  height: 40px;
+  width: var(--x-avatar-size);
+  height: var(--x-avatar-size);
   border-radius: var(--x-radius-pill);
   background-color: var(--x-surface-input);
   color: var(--x-text);
@@ -431,8 +453,9 @@ dialog.confirm-dialog h2 {
 
 .load-more {
   display: flex;
-  width: calc(100% - 32px);
-  margin: 16px auto;
+  width: calc(100% - 2 * var(--space-4));
+  min-width: 150px;
+  margin: var(--space-4) auto;
 }
 
 .x-not-found {
@@ -453,7 +476,7 @@ dialog.confirm-dialog h2 {
 
 @media (max-width: 699px) {
   .x-sticky-header {
-    top: var(--x-header-height);
+    top: var(--x-chrome-height);
   }
 }
 
@@ -913,8 +936,8 @@ dialog.confirm-dialog h2 {
   width: 100%;
   min-width: 0;
   max-width: 100%;
-  min-height: 40px;
-  padding: 0 12px;
+  min-height: var(--x-input-height);
+  padding-inline: var(--space-3);
   border-radius: var(--x-radius-control);
   border: 1px solid var(--x-border-strong);
   background-color: var(--x-bg);

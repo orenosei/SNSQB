@@ -8,6 +8,7 @@ export interface Conversation {
   display_name?: string;
   display_avatar_url?: string;
   unread_count?: number;
+  member_count?: number;
   last_message?: Pick<Message, "message_id" | "content" | "created_at" | "message_type" | "revoked">;
   updated_at?: string;
 }
@@ -20,6 +21,7 @@ export interface Message {
   media_urls?: string[];
   created_at?: string;
   revoked?: boolean;
+  reply_to_message?: { message_id?: number; sender_id?: number; sender_name?: string; content_preview?: string; unavailable?: boolean };
 }
 export interface ConversationList {
   items?: Conversation[];

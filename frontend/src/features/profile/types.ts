@@ -1,5 +1,14 @@
 import type { Role } from "../auth/types";
 
+export const profileGenderLabels = {
+  MALE: "Nam",
+  FEMALE: "Nữ",
+  OTHER: "Khác",
+  PREFER_NOT_TO_SAY: "Không muốn tiết lộ",
+} as const;
+
+export type ProfileGender = keyof typeof profileGenderLabels;
+
 export interface Profile {
   user_id?: number;
   email?: string;
@@ -7,7 +16,7 @@ export interface Profile {
   avatar_url?: string;
   cover_url?: string;
   frame_url?: string;
-  gender?: "MALE" | "FEMALE";
+  gender?: ProfileGender;
   date_of_birth?: string;
   bio?: string;
   school_faculty?: string;
@@ -33,6 +42,6 @@ export interface UpdateProfileRequest {
   cover_url?: string;
   bio?: string;
   timezone?: string;
-  gender?: "MALE" | "FEMALE";
+  gender?: ProfileGender;
   date_of_birth?: string;
 }

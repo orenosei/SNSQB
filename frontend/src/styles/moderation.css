@@ -32,22 +32,7 @@
   text-wrap: wrap;
 }
 
-.moderation-workspace .teaching-subtabs {
-  gap: var(--space-5);
-  padding-inline: var(--review-gutter);
-  overflow-x: auto;
-}
-
-.moderation-workspace .teaching-subtab {
-  flex: none;
-  padding-inline: 0;
-}
-
-.moderation-workspace .teaching-subtab[data-state="active"] {
-  color: var(--x-accent-ink, var(--x-text));
-}
-
-.moderation-workspace :is(.button, .teaching-subtab, .x-select-trigger, .search-form-input, .text-button),
+.moderation-workspace :is(.button, .x-select-trigger, .search-form-input, .text-button),
 .moderation-dialog :is(.button, .x-select-trigger, input, textarea, label, summary) {
   font-size: var(--text-sm);
   font-weight: 500;

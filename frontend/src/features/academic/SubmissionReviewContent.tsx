@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { AlertCircle, Check, Clock3, Info, X } from "lucide-react";
+import { AlertCircle, CalendarDays, Check, Clock3, GraduationCap, Info, UserRound, X } from "lucide-react";
 import { EmptyState } from "../../components/SocialFeedback";
 import { formatTime } from "../../lib/cursor";
 import { QuestionContent, rejectionLabels, StatusBadge } from "./components";
@@ -22,9 +22,9 @@ export function SubmissionOverview({ submission, personalPractice }: {
   personalPractice: boolean;
 }) {
   const details = [
-    ["Lớp học phần", submission.class_code],
-    ["Học kỳ", submission.semester_name],
-    ["Giảng viên xét duyệt", submission.reviewed_by_lecturer],
+    { label: "Lớp học phần", value: submission.class_code, Icon: GraduationCap },
+    { label: "Học kỳ", value: submission.semester_name, Icon: CalendarDays },
+    { label: "Giảng viên xét duyệt", value: submission.reviewed_by_lecturer, Icon: UserRound },
   ];
   const secondaryDetails = [
     ["Ngày tạo", submission.created_at && formatTime(submission.created_at)],
@@ -33,26 +33,25 @@ export function SubmissionOverview({ submission, personalPractice }: {
 
   return (
     <section className="learning-submission-overview" aria-labelledby="submission-overview">
-      <h2 id="submission-overview">Thông tin bộ câu hỏi</h2>
+      <h2 id="submission-overview" className="learning-result-heading">Thông tin bộ câu hỏi</h2>
       {submission.content?.trim() && submission.content.trim() !== submission.title?.trim() && (
         <p className="learning-submission-description">{submission.content}</p>
       )}
-      {details.some(([, value]) => value) && <dl className="learning-submission-details">
-        {details.map(([label, value]) => value && <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+      {details.some(({ value }) => value) && <dl className="learning-submission-details">
+        {details.map(({ label, value, Icon }) => value && <div key={label}><dt><Icon size={16} aria-hidden="true" /> {label}</dt><dd>{value}</dd></div>)}
       </dl>}
-      {(submission.session_code || secondaryDetails.some(([, value]) => value)) && (
-        <details className="learning-submission-code">
-          <summary>Thông tin bổ sung</summary>
+      {secondaryDetails.some(([, value]) => value) && (
+        <details className="learning-submission-extra">
+          <summary>Ngày tạo và xét duyệt</summary>
           <dl className="learning-submission-details">
             {secondaryDetails.map(([label, value]) => value && <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
-            {submission.session_code && <div><dt>Mã bộ câu hỏi</dt><dd><code>{submission.session_code}</code></dd></div>}
           </dl>
         </details>
       )}
       {personalPractice && (
         <p className="learning-personal-practice">
           <Info size={16} aria-hidden="true" />
-          <span>Bộ này có thể chứa câu chưa được duyệt hoặc đã bị từ chối. Hãy xem kết quả xét duyệt trước khi dùng để ôn tập.</span>
+          <span>Luyện tập cá nhân có thể bao gồm câu chưa được duyệt hoặc đã bị từ chối.</span>
         </p>
       )}
     </section>
@@ -62,12 +61,12 @@ export function SubmissionOverview({ submission, personalPractice }: {
 export function SubmissionQuestions({ questions }: { questions?: MySubmissionQuestionDto[] }) {
   return (
     <section className="learning-review-questions" aria-labelledby="submission-questions">
-      <h2 id="submission-questions">Câu hỏi trong bộ</h2>
+      <h2 id="submission-questions" className="learning-result-heading">Câu hỏi trong bộ</h2>
       {questions?.length ? questions.map((question, index) => {
         const rejectLabel = question.rejection_code && rejectionLabels[question.rejection_code];
         const metadata = [
           question.topic_name,
-          question.difficulty && difficultyLabels[question.difficulty],
+          question.difficulty && question.difficulty !== "UNCLASSIFIED" && difficultyLabels[question.difficulty],
           question.source === "LLM" ? "Do AI tạo" : question.source === "HOMO_SAPIENS" ? "Tự biên soạn" : undefined,
           question.confidence_score != null ? `Tự tin ${question.confidence_score}/4` : undefined,
         ].filter(Boolean);
@@ -75,7 +74,7 @@ export function SubmissionQuestions({ questions }: { questions?: MySubmissionQue
           <article key={question.question_id ?? index} id={questionAnchor(index)} tabIndex={-1} className="learning-review-question">
             <header>
               <div className="learning-submission-section-title">
-                <h3>Câu {index + 1}</h3>
+                <h3><span className="learning-review-number" aria-hidden="true">{index + 1}</span><span className="sr-only">Câu {index + 1}</span></h3>
                 {question.status && <StatusBadge value={question.status} inline />}
               </div>
             </header>
@@ -93,7 +92,7 @@ export function SubmissionQuestions({ questions }: { questions?: MySubmissionQue
             <QuestionContent content={question.content} images={question.image_urls} options={question.options} proposedAnswers />
             {question.explanation && (
               <div className="learning-review-explanation">
-                <strong>Lời giải của tác giả</strong>
+                <strong className="learning-result-heading">Lời giải của tác giả</strong>
                 <p>{question.explanation}</p>
               </div>
             )}
@@ -123,30 +122,32 @@ export function SubmissionQuestionIndex({ questions }: { questions?: MySubmissio
   for (const question of questions ?? []) {
     if (question.status && question.status in counts) counts[question.status]++;
   }
-  const complete = !!total &&
-    statuses.reduce((sum, status) => sum + counts[status], 0) === total;
+  const knownCount = statuses.reduce((sum, status) => sum + counts[status], 0);
+  const complete = !!total && knownCount === total;
 
   return (
     <div className="learning-question-index">
-      <h2>Kết quả xét duyệt</h2>
+      <h2 className="learning-result-heading">Kết quả xét duyệt</h2>
       {total === undefined ? <p className="learning-list-meta">Chưa có dữ liệu câu hỏi</p> : (
         <>
           <p className="learning-review-ratio">
-            {complete ? <><strong>{counts.APPROVED}/{total}</strong> câu được duyệt</> : <><strong>{total}</strong> câu hỏi</>}
+            <strong>{total}</strong> câu hỏi
           </p>
-          {complete && (
+          {knownCount > 0 && (
             <>
-              <div className="learning-review-meter" aria-hidden="true">
+              {complete && <div className="learning-review-meter" aria-hidden="true">
                 {statuses.map(status => counts[status] > 0 && (
                   <span key={status} data-review-state={status} style={{ flexGrow: counts[status] }} />
                 ))}
-              </div>
+              </div>}
               <dl className="learning-review-counts">
-                {statuses.map(status => (
-                  <div key={status} data-review-state={status}>
-                    <dt>{reviewStates[status].label}</dt><dd>{counts[status]}</dd>
-                  </div>
-                ))}
+                {statuses.filter(status => counts[status] > 0).map(status => {
+                  const { icon: Icon, label } = reviewStates[status];
+                  return <div key={status} data-review-state={status}>
+                    <dt><Icon size={16} aria-hidden="true" /> {label}</dt><dd>{counts[status]}</dd>
+                  </div>;
+                })}
+                {total > knownCount && <div><dt>Chưa rõ trạng thái</dt><dd>{total - knownCount}</dd></div>}
               </dl>
             </>
           )}
@@ -154,7 +155,7 @@ export function SubmissionQuestionIndex({ questions }: { questions?: MySubmissio
       )}
       {!!questions?.length && (
         <nav className="learning-review-index" aria-labelledby="submission-index">
-          <h3 id="submission-index">Mục lục câu hỏi</h3>
+          <h3 id="submission-index" className="learning-result-heading">Mục lục câu hỏi</h3>
           <div className="learning-question-index-links">
             {questions.map((question, index) => {
               const state = question.status && reviewStates[question.status];

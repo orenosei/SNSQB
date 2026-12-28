@@ -5,6 +5,7 @@ import { QueryError } from "../../components/SocialFeedback";
 import { SettingsShell } from "../../components/ui/SettingsShell";
 import { SwitchToggle } from "../../components/ui/SwitchToggle";
 import { api, errorMessage, type ApiEnvelope, unwrap } from "../../lib/api";
+import "../../styles/notifications.css";
 import { WebPushSettings } from "./WebPushSettings";
 
 import type { PushSettingsResponseDto as PushSettings, UpdatePushSettingsRequestDto } from "../../lib/contracts/v2";
@@ -88,9 +89,9 @@ function PushSettingsForm({ initial }: { initial: PushSettings }) {
         <form onSubmit={submit}>
           <fieldset
             disabled={save.isPending}
-            className="x-modal-stack"
-            style={{ border: "none", padding: 0, margin: 0 }}
+            className="x-modal-stack notification-settings-fields"
           >
+            <h2>Thông báo đẩy</h2>
             {(
               [
                 ["push_enabled", "Nhận thông báo đẩy"],
@@ -108,7 +109,7 @@ function PushSettingsForm({ initial }: { initial: PushSettings }) {
               />
             ))}
 
-            <h2>Thông báo đẩy cho tương tác xã hội</h2>
+            <h2>Tương tác</h2>
             {([
               ["replies", "Phản hồi bình luận"],
               ["invitations", "Lời mời kết bạn"],
@@ -121,10 +122,11 @@ function PushSettingsForm({ initial }: { initial: PushSettings }) {
               }} />
             ))}
 
+            {!!Object.keys(settings.categories ?? {}).length && <h2>Chủ đề thông báo</h2>}
             {Object.entries(settings.categories || {}).map(([key, value]) => (
               <SwitchToggle
                 key={key}
-                label={value.description || key}
+                label={value.description || "Thông báo khác"}
                 checked={!!value.enabled}
                 onChange={(checked) =>
                   setSettings({
@@ -138,9 +140,7 @@ function PushSettingsForm({ initial }: { initial: PushSettings }) {
               />
             ))}
 
-            <h2 style={{ fontSize: 16, fontWeight: 800, margin: "8px 0 0" }}>
-              Khung giờ yên tĩnh
-            </h2>
+            <h2>Khung giờ yên tĩnh</h2>
             <SwitchToggle
               label="Bật khung giờ yên tĩnh"
               checked={!!settings.quiet_hours?.enabled}
@@ -202,7 +202,6 @@ function PushSettingsForm({ initial }: { initial: PushSettings }) {
             )}
             <button
               className="button button-primary"
-              style={{ alignSelf: "flex-start" }}
               disabled={save.isPending}
             >
               {save.isPending ? "Đang lưu…" : "Lưu cài đặt"}

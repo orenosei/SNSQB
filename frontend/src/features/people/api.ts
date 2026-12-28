@@ -55,6 +55,9 @@ export interface PersonEntry {
   person: AuthorDto;
   status?: FriendshipResponseDto["status"];
   subtitle?: string;
+  createdAt?: string;
+  mutualFriends?: number;
+  followingBack?: boolean;
 }
 const paths: Record<PeopleKind, string> = {
   friends: "/friendships",
@@ -65,12 +68,14 @@ const paths: Record<PeopleKind, string> = {
   blocked: "/blocks",
 };
 
+type PeoplePage = CursorPage<PersonEntry> & { next_cursor?: string | null; pendingCount?: number };
+
 async function getPeople(
   kind: PeopleKind,
-  after: number | undefined,
+  cursor: string | number | undefined,
   signal: AbortSignal,
-): Promise<CursorPage<PersonEntry>> {
-  const config = { params: { after, limit: 20 }, signal };
+): Promise<PeoplePage> {
+  const config = { params: { ...(typeof cursor === "string" ? { cursor } : { after: cursor }), limit: 20 }, signal };
   // Normalize only at the UI boundary; DTO fields and request params remain Swagger's.
   if (kind === "received") {
     const data = unwrap(
@@ -81,9 +86,13 @@ async function getPeople(
     );
     return {
       pagination: data.pagination,
+      next_cursor: data.next_cursor,
+      pendingCount: data.total_pending,
       items: data.items?.map((item) => ({
         person: item.requester || {},
         status: item.status,
+        createdAt: item.created_at,
+        mutualFriends: item.mutual_friends_count,
       })),
     };
   }
@@ -96,9 +105,12 @@ async function getPeople(
     );
     return {
       pagination: data.pagination,
+      next_cursor: data.next_cursor,
       items: data.items?.map((item) => ({
         person: item.receiver || {},
         status: item.status,
+        createdAt: item.created_at,
+        mutualFriends: item.mutual_friends_count,
       })),
     };
   }
@@ -108,6 +120,7 @@ async function getPeople(
     );
     return {
       pagination: data.pagination,
+      next_cursor: data.next_cursor,
       items: data.items?.map((item) => ({
         person: item,
         subtitle: item.school_faculty,
@@ -120,9 +133,11 @@ async function getPeople(
     );
     return {
       pagination: data.pagination,
+      next_cursor: data.next_cursor,
       items: data.items?.map((item) => ({
         person: item,
         subtitle: item.school_faculty,
+        followingBack: item.following_back,
       })),
     };
   }
@@ -134,16 +149,23 @@ async function getPeople(
   );
   return {
     pagination: data.pagination,
-    items: data.items?.map((person) => ({ person })),
+    next_cursor: data.next_cursor,
+    items: data.items?.map((person) => ({ person, mutualFriends: "mutual_friends_count" in person ? person.mutual_friends_count : undefined })),
   };
 }
 
-export const usePeople = (kind: PeopleKind) =>
+export const usePeople = (kind: PeopleKind, enabled = true) =>
   useInfiniteQuery({
     queryKey: ["people", "list", kind],
-    initialPageParam: undefined as number | undefined,
+    initialPageParam: undefined as string | number | undefined,
+    enabled,
     queryFn: ({ pageParam, signal }) => getPeople(kind, pageParam, signal),
-    getNextPageParam: (last, _pages, cursor) => nextCursor(last, cursor),
+    getNextPageParam: (last, _pages, cursor, used) => {
+      const next = last.next_cursor === undefined
+        ? nextCursor(last, typeof cursor === "number" ? cursor : undefined)
+        : last.next_cursor || undefined;
+      return used.includes(next) ? undefined : next;
+    },
   });
 export const sendFriendRequest = async (id: number) =>
   unwrap(

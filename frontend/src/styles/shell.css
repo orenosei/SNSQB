@@ -1,12 +1,10 @@
 /* Shared shell. Routes select the content tracks and keep the same navigation track. */
 
 .x-shell {
-  --x-shell-max: 95rem;
   --x-sidebar-size: 0px;
-  --x-workspace-max: 75rem;
   --x-workspace-gutter: var(--space-4);
   --x-context-panel: 16rem;
-  --x-toolbar-control: 2.5rem;
+  --x-toolbar-control: var(--x-button-height);
   --x-mobile-dock-height: 3.3125rem;
   --x-page-gutter: var(--x-workspace-gutter);
   --x-social-main: 40rem;
@@ -15,7 +13,6 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   inline-size: 100%;
-  max-inline-size: var(--x-shell-max);
   min-block-size: 100dvh;
   margin-inline: auto;
   background-color: var(--x-bg);
@@ -26,17 +23,17 @@
   .x-shell {
     --x-sidebar-size: var(--x-rail-compact-width);
     --x-workspace-gutter: var(--space-5);
-    grid-template-columns: var(--x-sidebar-size) minmax(0, var(--x-workspace-max));
-  }
-  .x-shell[data-layout="social"] {
-    --x-page-gutter: clamp(var(--space-4), 2vw, var(--space-5));
-    grid-template-columns: var(--x-sidebar-size) minmax(0, var(--x-social-main));
+    grid-template-columns: var(--x-sidebar-size) minmax(0, 1fr);
   }
 }
 
 @media (min-width: 1024px) {
+  /* Keep the navigation and content start aligned across route layouts. */
+  .x-shell {
+    max-inline-size: calc(var(--x-sidebar-size) + var(--x-social-main) + var(--x-social-rail) + var(--x-social-column-gap));
+  }
   .x-shell[data-layout="social"] {
-    grid-template-columns: var(--x-sidebar-size) var(--x-social-main)
+    grid-template-columns: var(--x-sidebar-size) minmax(0, var(--x-social-main))
       minmax(0, calc(var(--x-social-rail) + var(--x-social-column-gap)));
   }
 }
@@ -44,6 +41,8 @@
 @media (min-width: 1280px) {
   .x-shell { --x-sidebar-size: var(--x-rail-width); }
 }
+
+.x-shell[data-layout="split-pane"] { --x-split-height: calc(100dvh - var(--x-shell-viewport-insets, 0px)); }
 
 .x-skip-link {
   position: absolute;
@@ -99,6 +98,24 @@
   background-color: var(--x-nav-hover);
 }
 
+@media (min-width: 1280px) {
+  .x-left-rail {
+    padding-inline: 24px;
+  }
+  .x-brand-pill {
+    width: auto;
+    max-width: 100%;
+    padding-inline: 12px;
+  }
+  .x-brand-pill .x-brand-cat-img {
+    width: 128px;
+    height: auto;
+  }
+  [data-theme="dark"] .x-brand-pill .x-brand-cat-img {
+    filter: none;
+  }
+}
+
 .x-nav-list, .x-lecturer-nav-group {
   display: flex;
   flex-direction: column;
@@ -124,23 +141,24 @@
   transition: background-color var(--x-motion-fast) var(--x-motion-ease);
   max-width: 100%;
 }
-.x-nav-item:hover {
+.x-nav-item:not(.x-nav-item-active):hover {
   background-color: var(--x-nav-hover);
 }
 .x-nav-item-active {
   font-weight: 700;
-  background: var(--x-accent-tint);
-  color: var(--x-accent-ink, var(--x-accent));
+  background: var(--x-nav-active);
+  color: var(--x-accent-ink);
 }
 .x-nav-icon-wrap {
   position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 26px;
-  height: 26px;
+  width: var(--x-nav-icon-size);
+  height: var(--x-nav-icon-size);
   flex-shrink: 0;
 }
+.x-nav-icon-wrap > svg { width: var(--x-nav-icon-size); height: var(--x-nav-icon-size); }
 .x-nav-badge {
   position: absolute;
   top: -5px;
@@ -163,7 +181,7 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  width: 90%;
+  width: 100%;
   min-height: 52px;
   margin-top: 14px;
   padding: 0 24px;
@@ -295,35 +313,6 @@
   outline: none;
 }
 
-/* Legacy Page Wrapper Compatibility inside X Center Column (Phase 2 -> 6) */
-.x-shell .feed-layout {
-  display: block !important;
-  max-width: 100% !important;
-  margin: 0 !important;
-  padding: 16px !important;
-}
-.x-shell .feed-aside {
-  display: none !important;
-}
-.x-shell .social-page,
-.x-shell .workspace-page,
-.x-shell .page-container {
-  max-width: 100% !important;
-  margin: 0 !important;
-  padding: 16px !important;
-}
-.x-shell .page-heading,
-.x-shell .academic-heading {
-  flex-wrap: wrap;
-  gap: 12px;
-  margin-bottom: 16px;
-}
-.x-shell .page-heading h1,
-.x-shell .academic-heading h1 {
-  font-size: 22px;
-  line-height: 1.25;
-}
-
 /* Right Rail */
 .x-right-rail {
   min-width: 0;
@@ -343,8 +332,8 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  height: 44px;
-  padding: 0 16px;
+  height: var(--x-input-height);
+  padding-inline: var(--space-4);
   border-radius: var(--x-radius-pill);
   background-color: var(--x-surface-input);
   border: 1px solid transparent;
@@ -424,14 +413,6 @@
   line-height: 16px;
 }
 
-.x-right-footer {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 0 12px;
-  font-size: 13px;
-  color: var(--x-text-muted);
-}
 .x-right-links {
   display: flex;
   flex-wrap: wrap;
@@ -467,8 +448,7 @@
     justify-content: center;
   }
   .x-nav-label,
-  .x-account-meta,
-  .x-account-more {
+  .x-account-meta {
     display: none;
   }
   .x-post-cta {
@@ -500,7 +480,7 @@
 
 /* Breakpoint 3: Mobile Layout (< 700px) */
 @media (max-width: 699px) {
-  .x-shell { --x-shell-viewport-insets: calc(var(--x-header-height) + var(--x-mobile-dock-height)); }
+  .x-shell { --x-shell-viewport-insets: calc(var(--x-chrome-height) + var(--x-mobile-dock-height)); }
   .x-left-rail {
     display: none;
   }
@@ -516,8 +496,8 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    height: var(--x-header-height);
-    padding: 0 16px;
+    height: var(--x-chrome-height);
+    padding-inline: var(--x-page-gutter);
     background-color: var(--x-header-glass);
     backdrop-filter: blur(12px);
     border-bottom: 1px solid var(--x-border);
@@ -548,7 +528,19 @@
     color: var(--x-text);
   }
   .x-mobile-dock a.x-dock-active {
-    color: var(--x-accent);
+    isolation: isolate;
+    color: var(--x-accent-ink);
+  }
+  .x-mobile-dock a.x-dock-active::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    width: 3.25rem;
+    height: 2.25rem;
+    margin: auto;
+    border-radius: var(--x-radius-pill);
+    background-color: var(--x-nav-active);
   }
   .x-mobile-fab {
     position: fixed;
@@ -603,12 +595,13 @@
   font-weight: 600;
   color: var(--x-text);
 }
-.x-drawer-link:hover {
+.x-drawer-link:not(.x-drawer-link-active):hover {
   background-color: var(--x-nav-hover);
 }
 .x-drawer-link-active {
-  font-weight: 800;
-  color: var(--x-accent);
+  font-weight: 700;
+  color: var(--x-accent-ink);
+  background-color: var(--x-nav-active);
 }
 .x-drawer-footer {
   display: flex;

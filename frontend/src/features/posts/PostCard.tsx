@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import {
@@ -35,15 +35,16 @@ import { ReportButton } from "../reports/ReportButton";
 import { postOverlayUrl } from "./postOverlayUrl";
 import { LecturerNoteEditor } from "./LecturerNoteEditor";
 
-function PostText({ content, detail }: { content: string; detail: boolean }) {
+function PostText({ content, detail, renderText }: { content: string; detail: boolean; renderText?: (text: string) => ReactNode }) {
   const [expanded, setExpanded] = useState(false);
   const lines = content.split("\n");
   const preview = Array.from(lines.slice(0, 5).join("\n")).slice(0, 320).join("");
   const collapsed = !detail && !expanded && preview.length < content.length;
+  const visible = collapsed ? `${preview.trimEnd()}…` : content;
 
   return (
     <div>
-      <p className="x-post-text">{collapsed ? `${preview.trimEnd()}…` : content}</p>
+      <p className="x-post-text">{renderText ? renderText(visible) : visible}</p>
       {collapsed && (
         <button type="button" className="x-post-read-more" onClick={() => setExpanded(true)}>
           Xem thêm
@@ -56,12 +57,16 @@ function PostText({ content, detail }: { content: string; detail: boolean }) {
 export function PostCard({
   post,
   detail = false,
+  renderText,
+  compactPreview = false,
   inOverlay = false,
   homeFeed = false,
   feedTitle,
 }: {
   post: PostResponseDto;
   detail?: boolean;
+  renderText?: (text: string) => ReactNode;
+  compactPreview?: boolean;
   inOverlay?: boolean;
   homeFeed?: boolean;
   feedTitle?: string;
@@ -159,7 +164,11 @@ export function PostCard({
             {roleLabel && roleLabel !== authorName && <span className="x-post-meta">{roleLabel}</span>}
             <span className="x-post-meta">
               {(!homeFeed || post.created_at) && <span aria-hidden="true">·</span>}
-              <FeedTimestamp value={post.created_at} />
+              {compactPreview && overlay ? (
+                <Link className="x-post-permalink" to={overlay} state={overlayState} aria-label="Mở bài viết đầy đủ">
+                  {post.created_at ? <FeedTimestamp value={post.created_at} /> : <span>Chi tiết</span>}
+                </Link>
+              ) : <FeedTimestamp value={post.created_at} />}
               {post.visibility && (
                 <>
                   <span>·</span>
@@ -215,9 +224,9 @@ export function PostCard({
 
         {videoTitle && <h2 className="home-video-title">{videoTitle}</h2>}
 
-        {post.content && <PostText key={id} content={post.content} detail={detail} />}
+        {post.content && <PostText key={id} content={post.content} detail={detail} renderText={renderText} />}
 
-        {!!post.media_urls?.length && (
+        {!compactPreview && !!post.media_urls?.length && (
           <div
             className={`x-post-media ${post.media_urls.length > 1 ? "x-post-media-multi" : ""}`}
           >

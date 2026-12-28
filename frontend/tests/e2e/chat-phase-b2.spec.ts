@@ -99,12 +99,12 @@ test("opaque conversation cursor, overlapping history and both delete scopes", a
   await expect(page.getByText("Tin người nhận", { exact: true })).toHaveCount(1);
   await expect.poll(() => page.locator(".x-chat-messages").evaluate(element => element.scrollTop)).toBeGreaterThan(0);
 
-  const received = page.locator(".x-chat-bubble").filter({ hasText: "Tin người nhận" });
+  const received = page.locator(".x-chat-msg-row").filter({ hasText: "Tin người nhận" });
   await expect(received.getByRole("button", { name: "Thu hồi tin nhắn" })).toHaveCount(0);
-  await received.getByRole("button", { name: "Xóa tin nhắn phía tôi" }).click();
+  await received.getByRole("button", { name: "Xóa tin nhắn phía tôi" }).press("Enter");
   await page.getByRole("dialog").getByRole("button", { name: "Xóa phía tôi" }).click();
   await expect(page.getByText("Tin người nhận", { exact: true })).toHaveCount(0);
-  await page.getByRole("button", { name: "Thu hồi tin nhắn" }).click();
+  await page.getByRole("button", { name: "Thu hồi tin nhắn" }).press("Enter");
   await page.getByRole("dialog").getByRole("button", { name: "Thu hồi", exact: true }).click();
   await expect(page.getByText("Tin nhắn đã được thu hồi", { exact: true })).toBeVisible();
   expect(scopes).toEqual(["ME", "EVERYONE"]);
@@ -132,15 +132,15 @@ test("STOMP reconnect refreshes credentials and restores exactly one subscriptio
   await signIn(page);
   await goTo(page, "/chat?id=7");
   const composer = page.getByLabel("Nội dung tin nhắn");
-  const send = page.getByRole("button", { name: "Gửi", exact: true });
+  const send = page.getByRole("button", { name: "Gửi tin nhắn", exact: true });
   const frameCount = (destination: string) =>
     frames.filter(frame => frame.includes(`destination:${destination}\n`)).length;
   await expect.poll(() => frameCount("/topic/conv.7.typing")).toBe(1);
   await expect.poll(() => frameCount("/app/chat.read")).toBe(1);
   broker.deliver("/topic/conv.7.typing", { event_type: "TYPING_STATUS", conversation_id: "7", user_id: "202", is_typing: true });
-  await expect(page.getByText("Đang soạn tin…")).toBeVisible();
+  await expect(page.getByLabel("Đang soạn tin", { exact: true })).toBeVisible();
   broker.deliver("/topic/conv.7.typing", { event_type: "TYPING_STATUS", conversation_id: "7", user_id: "202", is_typing: false });
-  await expect(page.getByText("Đang soạn tin…")).toBeHidden();
+  await expect(page.getByLabel("Đang soạn tin", { exact: true })).toBeHidden();
   await composer.fill("Nội dung fixture");
   await expect.poll(() => frameCount("/app/chat.typing")).toBe(1);
   await send.click();
@@ -227,19 +227,19 @@ test("two isolated chat clients reconcile send, ME, EVERYONE and block/unblock",
       await goTo(surface, "/chat?id=7");
       await expect(surface.getByText("Tin từ giảng viên", { exact: true })).toBeVisible();
     }
-    const send = page.getByRole("button", { name: "Gửi", exact: true });
+    const send = page.getByRole("button", { name: "Gửi tin nhắn", exact: true });
     await page.getByLabel("Nội dung tin nhắn").fill("Tin từ sinh viên");
     await send.click();
     await expect(peer.getByText("Tin từ sinh viên", { exact: true })).toBeVisible();
     await expect(page.getByLabel("Nội dung tin nhắn")).toHaveValue("");
-    await page.locator(".x-chat-bubble").filter({ hasText: "Tin từ sinh viên" })
-      .getByRole("button", { name: "Thu hồi tin nhắn" }).click();
+    await page.locator(".x-chat-msg-row").filter({ hasText: "Tin từ sinh viên" })
+      .getByRole("button", { name: "Thu hồi tin nhắn" }).press("Enter");
     await page.getByRole("dialog").getByRole("button", { name: "Thu hồi", exact: true }).click();
     await expect(peer.getByText("Tin nhắn đã được thu hồi", { exact: true })).toBeVisible();
     await expect(page.getByText("Tin nhắn đã được thu hồi", { exact: true })).toBeVisible();
 
-    await page.locator(".x-chat-bubble").filter({ hasText: "Tin từ giảng viên" })
-      .getByRole("button", { name: "Xóa tin nhắn phía tôi" }).click();
+    await page.locator(".x-chat-msg-row").filter({ hasText: "Tin từ giảng viên" })
+      .getByRole("button", { name: "Xóa tin nhắn phía tôi" }).press("Enter");
     await page.getByRole("dialog").getByRole("button", { name: "Xóa phía tôi" }).click();
     await expect(page.getByText("Tin từ giảng viên", { exact: true })).toHaveCount(0);
     await expect(peer.getByText("Tin từ giảng viên", { exact: true })).toBeVisible();
@@ -256,4 +256,76 @@ test("two isolated chat clients reconcile send, ME, EVERYONE and block/unblock",
   } finally {
     await peerContext.close();
   }
+});
+
+test("media stays separate and a reply timeout keeps the original draft without resending", async ({ page }, info) => {
+  const published: Record<string, unknown>[] = [];
+  const broker = installBroker(page, frame => {
+    if (frame.includes("destination:/app/chat.send\n"))
+      published.push(JSON.parse(frame.split("\n\n")[1].replace(/\0$/, "")));
+  });
+  await broker.ready;
+  for (const [shape, width, height] of [["portrait", 150, 300], ["landscape", 420, 200]] as const) {
+    await page.route(`**/${shape}.png`, route => route.fulfill({
+      contentType: "image/svg+xml",
+      body: `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" fill="#167fba"/><circle cx="50%" cy="50%" r="25" fill="#e5f4ff"/></svg>`,
+    }));
+  }
+  await page.addInitScript(() => localStorage.setItem("snsqb.theme", "dark"));
+  const pictures = ["portrait", "landscape"].map((shape, index) => ({
+    ...message(76 + index, index ? 202 : 101, `ten-rat-dai-cua-anh-${shape}.png`),
+    message_type: "IMAGE", media_urls: [`http://127.0.0.1:4173/${shape}.png`],
+  }));
+  await page.route("**/api/v1/conversations**", route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith("/presence")) return route.fulfill({ json: ok([]) });
+    if (path.endsWith("/messages")) return route.fulfill({ json: ok({ messages: [
+      message(71, 202, "Mình gửi tài liệu nhé"), ...pictures,
+    ] }) });
+    return route.fulfill({ json: ok({ items: [chat, { ...older, type: "GROUP", member_count: 3 }], next_cursor: null }) });
+  });
+  await signIn(page);
+  await goTo(page, "/chat?id=7");
+  const images = page.getByRole("button", { name: "Mở ảnh đính kèm" });
+  await expect(images).toHaveCount(2);
+  await expect(page.getByText(/ten-rat-dai-cua-anh/)).toHaveCount(0);
+  await expect(images.first().locator("img")).toHaveCSS("object-fit", "contain");
+  await expect.poll(async () => {
+    const sizes = await images.evaluateAll(items => items.map(item => item.getBoundingClientRect().width));
+    return sizes[0] < sizes[1];
+  }).toBe(true);
+  await images.first().click();
+  await expect(page.getByRole("dialog", { name: "Ảnh đính kèm" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.evaluate(() => {
+    const transfer = new DataTransfer();
+    transfer.items.add(new File(["image preview"], "preview.png", { type: "image/png" }));
+    document.querySelector(".x-chat-compose textarea")?.dispatchEvent(new ClipboardEvent("paste", { clipboardData: transfer, bubbles: true, cancelable: true }));
+  });
+  await expect(page.getByAltText("Ảnh sẽ gửi")).toHaveAttribute("src", /^blob:/);
+  await page.route("**/api/v1/medias/upload?purpose=CHAT", route => route.fulfill({ status: 413, json: { code: "FILE_TOO_LARGE" } }));
+  const send = page.getByRole("button", { name: "Gửi tin nhắn" });
+  await expect(send).toBeEnabled();
+  await send.click();
+  await expect(page.locator(".x-chat-footer").getByRole("alert")).toBeVisible();
+  await expect(page.getByAltText("Ảnh sẽ gửi")).toBeVisible();
+  expect(published).toHaveLength(0);
+  await page.getByRole("button", { name: "Bỏ tệp preview.png" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Bỏ tệp", exact: true }).click();
+  const row = page.locator(".x-chat-msg-row").filter({ hasText: "Mình gửi tài liệu nhé" });
+  await row.getByRole("button", { name: "Trả lời tin nhắn" }).press("Enter");
+  const composer = page.getByRole("textbox", { name: "Nội dung tin nhắn" });
+  await composer.fill("Cảm ơn bạn");
+  await composer.press("Shift+Enter");
+  await composer.press("End");
+  await composer.pressSequentially("Mình xem nhé");
+  await expect(page.getByRole("button", { name: "Gửi tin nhắn" })).toBeEnabled();
+  await composer.press("Enter");
+  await expect.poll(() => published).toMatchObject([{ reply_to_message_id: 71, content: "Cảm ơn bạn\nMình xem nhé" }]);
+  await expect(page.getByText("Chưa xác nhận được")).toBeVisible({ timeout: 8000 });
+  await expect(page.getByRole("button", { name: "Giữ bản soạn để chỉnh sửa" })).toBeInViewport();
+  await expect(composer).toHaveValue("Cảm ơn bạn\nMình xem nhé");
+  expect(published).toHaveLength(1);
+  if (process.env.SNSQB_CHAT_SCREENSHOTS)
+    await page.screenshot({ path: `/tmp/snsqb-chat-${info.project.name}.png`, animations: "disabled" });
 });

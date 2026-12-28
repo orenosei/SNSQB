@@ -1,12 +1,11 @@
 import { searchItems } from "../search/api";
 import { useEffect, useState, type FormEvent } from "react";
 import { BookOpen, Plus } from "lucide-react";
-import { Link, useSearchParams } from "react-router";
+import { Link, useLocation, useSearchParams } from "react-router";
 import { Loading } from "../../components/Feedback";
 import { SearchForm } from "../../components/SearchForm";
 import {
   EmptyState,
-  LoadMore,
   QueryError,
 } from "../../components/SocialFeedback";
 import { validId } from "../../lib/cursor";
@@ -15,7 +14,8 @@ import { DiscussionToggle } from "../posts/DiscussionToggle";
 import type { QuestionSearchResultDto } from "../social/types";
 import { useBankSearch, useSubjects } from "./api";
 import { AcademicPage, QuestionContent, questionStatus, sessionStatus, StatusBadge } from "./components";
-import { LearningQuestionSetCard } from "./LearningQuestionSetCard";
+import { LearningQuestionSetCard, LearningSetSkeletons } from "./LearningQuestionSetCard";
+import { LearningPagination, learningPageSize, useLearningPage } from "./LearningPagination";
 import { PracticeModeNav } from "./PracticeModeNav";
 import { QuestionSetRow } from "./QuestionSetRow";
 import { QuestionInsights } from "./QuestionInsights";
@@ -46,17 +46,19 @@ function LearningQuestionRow({ question, backTo, onOpen }: {
         <div className="learning-question-meta">
           {metadata.length > 0 && <span className="learning-list-meta">{metadata.join(" · ")}</span>}
           {question.confirmed_error ? <span className="learning-list-meta">Đã thu hồi do sai sót</span>
-            : question.status && <StatusBadge value={question.status} inline />}
+            : question.status && question.status !== "APPROVED" && <StatusBadge value={question.status} inline />}
         </div>
       )}
-      <QuestionContent content={question.content} images={question.image_urls} />
+      <button type="button" className="learning-question-open" onClick={onOpen}>
+        {question.content || "Xem chi tiết câu hỏi"}
+      </button>
       <div className="learning-question-actions">
         {canPractice && (
           <Link className="text-button" to={`/practice/${question.session_id}?question_id=${question.question_id}`} state={{ backTo }}>
-            Luyện tập câu hỏi
+            Mở bộ tại câu này
           </Link>
         )}
-        <button type="button" className="text-button" onClick={onOpen}>Xem chi tiết câu hỏi</button>
+
       </div>
     </article>
   );
@@ -65,6 +67,7 @@ function LearningQuestionRow({ question, backTo, onOpen }: {
 export function BankPage() {
   const student = useProfile().data?.role === "STUDENT";
   const [params, setParams] = useSearchParams();
+  const { state } = useLocation();
   const type = params.get("type") === "QUESTION" ? "QUESTION" : "SESSION";
   const term = params.get("query") || "";
   const [draft, setDraft] = useState(term);
@@ -77,9 +80,10 @@ export function BankPage() {
     setInsights(false);
   }, [term, type]);
 
-  const query = useBankSearch(term, type);
+  const query = useBankSearch(term, type, learningPageSize);
   const subjects = useSubjects();
-  const items = searchItems(query.data?.pages);
+  const paging = useLearningPage(query.data?.pages);
+  const items = searchItems(paging.page ? [paging.page] : undefined);
   const selected = selection && (query.isSuccess && validId(selection.question_id)
     ? items.find(item => item.question?.question_id === selection.question_id)?.question
     : selection);
@@ -89,7 +93,7 @@ export function BankPage() {
     event.preventDefault();
     setSelected(undefined);
     setInsights(false);
-    setParams({ type, ...(draft.trim() ? { query: draft.trim() } : {}) });
+    setParams({ type, ...(draft.trim() ? { query: draft.trim() } : {}) }, { state });
   }
 
   function openQuestion(question: QuestionSearchResultDto | undefined) {
@@ -111,6 +115,7 @@ export function BankPage() {
     >
       {!selection && (
         <>
+          <div ref={paging.top} className="learning-page-anchor" />
           {student && <PracticeModeNav mode={type === "QUESTION" ? "questions" : "bank-sets"} term={term} />}
           <div className={student ? "x-academic-toolbar learning-practice-toolbar" : "x-academic-toolbar"}>
             <SearchForm
@@ -153,7 +158,7 @@ export function BankPage() {
         >
           <div className="x-bank-detail-header">
             <h2>
-              Câu hỏi {selected.question_code || `#${selected.question_id}`}
+              Nội dung câu hỏi
             </h2>
           </div>
           <div className="x-bank-tags">
@@ -208,7 +213,7 @@ export function BankPage() {
       ) : selection ? (
         <EmptyState title="Câu hỏi không còn trong kết quả hiện tại" />
       ) : query.isPending ? (
-        <Loading label="Đang tải ngân hàng câu hỏi…" />
+        <LearningSetSkeletons label="Đang tải ngân hàng câu hỏi…" list={type === "QUESTION" || !student} />
       ) : (
         <>
           {!items.length && !query.isError && (
@@ -220,7 +225,6 @@ export function BankPage() {
                 <LearningQuestionSetCard key={item.session.session_id || index}
                   ready={item.session.status === "RESOLVED"} backTo={backToBank} set={{
                     id: item.session.session_id,
-                    code: item.session.session_code,
                     title: item.session.title,
                     description: item.session.content,
                     subjectCode: subjects.data?.find(subject => subject.subject_id === item.session?.subject_id)?.code,
@@ -261,7 +265,6 @@ export function BankPage() {
                   metadata={[
                     item.question.confirmed_error ? "Đã thu hồi do sai sót" : undefined,
                     item.question.topic_name,
-                    item.question.question_code,
                     item.question.status ? bankQuestionStatus[item.question.status] || "Chưa rõ trạng thái" : undefined,
                   ]}
                   action={{
@@ -278,11 +281,8 @@ export function BankPage() {
               retry={() => void query.refetch()}
             />
           )}
-          <LoadMore
-            hasNext={!!query.hasNextPage}
-            pending={query.isFetchingNextPage}
-            load={() => void query.fetchNextPage()}
-          />
+          <LearningPagination {...paging} hasNext={!!query.hasNextPage} busy={query.isFetching}
+            load={() => query.fetchNextPage()} />
         </>
       )}
 

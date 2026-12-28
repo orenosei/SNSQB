@@ -10,21 +10,19 @@ import {
 async function fillQuestion(
   page: import("@playwright/test").Page,
   content = "Câu hỏi mới về hệ điều hành?",
-  position = 1,
 ) {
-  const field = page.getByLabel(`Nội dung câu hỏi ${position}`, { exact: true });
+  const field = page.getByLabel("Nội dung câu hỏi");
   await field.fill(content);
-  await page.getByLabel(`Nội dung phương án 1 câu ${position}`, { exact: true }).fill("Đáp án đúng");
-  await page.getByLabel(`Nội dung phương án 2 câu ${position}`, { exact: true }).fill("Đáp án khác");
-  await page.getByRole("group", { name: `Câu hỏi ${position}`, exact: true })
-    .getByLabel("Đúng", { exact: true }).first().check();
+  await page.getByLabel("Nội dung phương án 1", { exact: true }).fill("Đáp án đúng");
+  await page.getByLabel("Nội dung phương án 2", { exact: true }).fill("Đáp án khác");
+  await page.getByRole("checkbox", { name: "Phương án A đúng" }).check();
 }
 
 async function fillRemainingQuestions(page: import("@playwright/test").Page) {
   for (const position of [2, 3]) {
     await page.getByRole("button", { name: "Thêm câu hỏi", exact: true }).click();
-    await fillQuestion(page, `Câu hỏi kiểm thử ${position}?`, position);
-    await page.getByLabel(`Mức tự tin câu ${position} (0–4)`).fill("3");
+    await fillQuestion(page, `Câu hỏi kiểm thử ${position}?`);
+    await page.getByRole("radio", { name: "3 / 4" }).check();
   }
 }
 
@@ -78,7 +76,7 @@ test("learning hubs share sticky navigation and retain their search and filters"
       const sidebar = page.getByRole("region", { name: "Luyện tập theo môn học" });
       await expect(sidebar.getByRole("link", { name: "IT3070 · Hệ điều hành", exact: true }))
         .toHaveAttribute("href", /\/practice-catalog\?(?:.*&)?subject=10(?:&|$)/);
-      await expect(sidebar.getByRole("link", { name: "Video bài giảng" })).toHaveAttribute("href", "/videos");
+      await expect(sidebar.getByRole("link", { name: "Video bài giảng" })).toHaveCount(0);
     }
   }
 
@@ -278,8 +276,8 @@ test("creates, edits and deletes a pending owned collection with correct create/
   await page.getByLabel("Tiêu đề bộ câu hỏi").fill("Bộ câu hỏi đóng góp mới");
   await chooseOption(page, "Lớp học phần", /^171146 ·/);
   await fillQuestion(page);
-  await chooseOption(page, "Nguồn câu 1", "Do AI/LLM tạo");
-  await page.getByLabel("Mức tự tin câu 1 (0–4)").fill("3.5");
+  await chooseOption(page, "Nguồn câu hỏi", "Do AI tạo");
+  await page.getByRole("radio", { name: "4 / 4" }).check();
   await fillRemainingQuestions(page);
   const create = page.waitForRequest("**/sessions/propose");
   await page.getByRole("button", { name: "Gửi đề xuất", exact: true }).click();
@@ -287,7 +285,7 @@ test("creates, edits and deletes a pending owned collection with correct create/
   expect(created).toMatchObject({
     title: "Bộ câu hỏi đóng góp mới",
     course_class_id: 100,
-    questions: [{ llm_generated: true, confidence: 3.5 }, { confidence: 3 }, { confidence: 3 }],
+    questions: [{ llm_generated: true, confidence: 4 }, { confidence: 3 }, { confidence: 3 }],
   });
   expect(created).not.toHaveProperty("subject_id");
   expect(created.questions[0]).not.toHaveProperty("source");
@@ -302,7 +300,7 @@ test("creates, edits and deletes a pending owned collection with correct create/
   await actions.click();
   await page.getByRole("link", { name: "Chỉnh sửa bộ câu hỏi", exact: true }).click();
   await page
-    .getByLabel("Nội dung câu hỏi 1", { exact: true })
+    .getByLabel("Nội dung câu hỏi")
     .fill("Nội dung đã được sửa lại");
   await chooseOption(page, "Lớp học phần", /^171147 ·/);
   const update = page.waitForRequest(
@@ -359,7 +357,7 @@ test("validates question choices and preserves proposal drafts on server rejecti
   await page.getByLabel("Tiêu đề bộ câu hỏi").fill("Bản nháp cần giữ");
   await chooseOption(page, "Lớp học phần", /^171146 ·/);
   await fillQuestion(page);
-  await page.getByLabel("Đúng", { exact: true }).first().uncheck();
+  await page.getByRole("checkbox", { name: "Phương án A đúng" }).uncheck();
   await page.getByRole("button", { name: "Gửi đề xuất", exact: true }).click();
   await expect(page.getByRole("alert")).toContainText(
     "ít nhất một đáp án đúng",
@@ -369,17 +367,17 @@ test("validates question choices and preserves proposal drafts on server rejecti
       (operation) => operation === "POST /sessions/propose",
     ),
   ).toHaveLength(0);
-  await page.getByLabel("Đúng", { exact: true }).first().check();
-  await page.getByLabel("Khóa phương án 2 câu 1", { exact: true }).fill("A");
+  await page.getByRole("checkbox", { name: "Phương án A đúng" }).check();
+  await page.getByLabel("Khóa phương án 2", { exact: true }).fill("A");
   await page.getByRole("button", { name: "Gửi đề xuất", exact: true }).click();
   await expect(page.getByRole("alert")).toContainText("phải khác nhau");
-  await page.getByLabel("Khóa phương án 2 câu 1", { exact: true }).fill("B");
+  await page.getByLabel("Khóa phương án 2", { exact: true }).fill("B");
   await page.getByRole("button", { name: "Gửi đề xuất", exact: true }).click();
   await expect(page.getByRole("alert")).toContainText("ít nhất 3 câu");
   await fillRemainingQuestions(page);
   await page.getByRole("button", { name: "Gửi đề xuất", exact: true }).click();
-  await expect(page.getByRole("alert")).toContainText("Nhập mức tự tin");
-  await page.getByLabel("Mức tự tin câu 1 (0–4)").fill("0");
+  await expect(page.getByRole("alert")).toContainText("Chọn mức tự tin");
+  await page.getByRole("radio", { name: "0 / 4" }).check();
   await page.route("**/sessions/propose", (route) =>
     route.fulfill({ status: 403, json: { code: "ACCESS_DENIED" } }),
   );
@@ -421,7 +419,7 @@ test("keeps a proposal draft on enrolled-course-classes 500 and retries without 
     "Giữ bản soạn khi lỗi lớp học",
   );
   await fillRemainingQuestions(page);
-  await page.getByLabel("Mức tự tin câu 1 (0–4)").fill("3");
+  await page.getByRole("radio", { name: "3 / 4" }).check();
   let proposals = 0;
   await page.route("**/sessions/propose", (route) => {
     proposals++;
@@ -435,7 +433,7 @@ test("keeps a proposal draft on enrolled-course-classes 500 and retries without 
   );
   expect(proposals).toBe(1);
   await expect(
-    page.getByLabel("Nội dung câu hỏi 1", { exact: true }),
+    page.getByLabel("Nội dung câu hỏi"),
   ).toHaveValue("Câu hỏi mới về hệ điều hành?");
   expect(state.operations).not.toContain("GET /sessions/my-enrolled-subjects");
 });
@@ -562,7 +560,7 @@ test("uploads question images as URL arrays and blocks submission while uploadin
   await chooseOption(page, "Lớp học phần", /^171146 ·/);
   await fillQuestion(page);
   await fillRemainingQuestions(page);
-  await page.getByLabel("Mức tự tin câu 1 (0–4)").fill("3");
+  await page.getByRole("radio", { name: "3 / 4" }).check();
   let release!: () => void;
   const pending = new Promise<void>((resolve) => {
     release = resolve;
@@ -673,12 +671,14 @@ test("practices single/multiple answers and reviews only server grading", async 
   await expect(page.getByText("Tiến độ từ trạng thái máy chủ")).toHaveCount(0);
   await expect(page.getByText(/Các câu đã trả lời được giữ theo tài khoản/)).toHaveCount(0);
   const questionNav = page.getByRole("navigation", { name: "Chuyển câu hỏi" });
-  await expect(questionNav.getByRole("button", { name: "Đến câu 1", exact: true })).toHaveAttribute("aria-current", "step");
+  const indexSummary = page.getByText("Mục lục câu hỏi", { exact: true });
+  await expect(indexSummary).toBeVisible();
+  if (await questionNav.isHidden()) await indexSummary.click();
+  await expect(questionNav.getByRole("button", { name: /^Câu 1 ·/ })).toHaveAttribute("aria-current", "step");
   await expect(
     page.getByText("Giải thích học thuật cho câu 501.", { exact: true }),
   ).toHaveCount(0);
-  await page.getByRole("button", { name: "Gửi đáp án", exact: true }).click();
-  await expect(page.getByRole("alert")).toContainText("ít nhất một phương án");
+  await expect(page.getByRole("button", { name: "Gửi đáp án", exact: true })).toBeDisabled();
   const first = page.waitForRequest("**/questions/501/answer");
   await page
     .getByRole("form", { name: "Trả lời câu hỏi" })
@@ -694,7 +694,7 @@ test("practices single/multiple answers and reviews only server grading", async 
     page.getByText("Chính xác!", { exact: true }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Câu tiếp", exact: true }).click();
-  await expect(questionNav.getByRole("button", { name: "Đến câu 2", exact: true })).toHaveAttribute("aria-current", "step");
+  await expect(questionNav.getByRole("button", { name: /^Câu 2 ·/ })).toHaveAttribute("aria-current", "step");
   const options = page
     .getByRole("form", { name: "Trả lời câu hỏi" })
     .getByRole("checkbox");
@@ -704,7 +704,7 @@ test("practices single/multiple answers and reviews only server grading", async 
   await page.getByRole("button", { name: "Gửi đáp án", exact: true }).click();
   expect((await second).postDataJSON().selected_options).toEqual(["A", "C"]);
   await expect(
-    page.getByText("Đã trả lời 2/2 câu", { exact: true }),
+    page.getByRole("progressbar", { name: "Tiến độ trả lời" }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Xem kết quả", exact: true }).click();
   await expect(page.getByRole("tablist", { name: "Không gian học tập" })).toHaveCount(0);
@@ -715,7 +715,7 @@ test("practices single/multiple answers and reviews only server grading", async 
     page.getByText("Chính xác!", { exact: true }),
   ).toHaveCount(2);
   await expect(
-    page.getByText("Lựa chọn trong lượt này: A, C", { exact: true }),
+    page.getByText("Bạn đã chọn A, C", { exact: true }),
   ).toBeVisible();
   await page.screenshot({
     path: info.outputPath("practice-results.png"),
@@ -836,7 +836,8 @@ test("question ratings use 0–4 and render server statistics/results", async ({
   );
   await signIn(page);
   await goTo(page, "/practice/50");
-  await expect(page.getByText("75%", { exact: true })).toBeVisible();
+  await expect(page.getByText("75% trả lời đúng", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Mở đánh giá và thảo luận" }).click();
   const tabs = page.getByRole("tablist", { name: "Trao đổi về câu hỏi" });
   await tabs.getByRole("tab", { name: "Thảo luận" }).click();
   await expect(page.getByRole("tabpanel", { name: "Thảo luận" })).toBeVisible();
@@ -845,7 +846,8 @@ test("question ratings use 0–4 and render server statistics/results", async ({
   await expect(page.getByRole("button", { name: "Báo lỗi câu hỏi" })).toBeVisible();
   await page.keyboard.press("Escape");
   const four = page.getByRole("radio", { name: "4 / 4", exact: true });
-  await expect(four).toBeChecked();
+  await expect(four).not.toBeChecked();
+  await four.check();
   await four.press("ArrowLeft");
   await expect(page.getByRole("radio", { name: "3 / 4", exact: true })).toBeChecked();
   await page.getByRole("radio", { name: "0 / 4", exact: true }).check();
@@ -980,7 +982,7 @@ test("lecturer edits through the supported question endpoint without auto-approv
     .getByRole("button", { name: "Biên tập câu 1", exact: true })
     .click();
   await page
-    .getByLabel("Nội dung câu hỏi 1", { exact: true })
+    .getByLabel("Nội dung câu hỏi")
     .fill("Nội dung biên tập chính xác hơn");
   const request = page.waitForRequest(
     (request) =>

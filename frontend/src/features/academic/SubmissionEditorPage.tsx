@@ -1,6 +1,6 @@
 import { useRef, useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, ArrowRight, ChevronDown, Trash2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, ChevronDown, Gamepad2, Send, Trash2 } from "lucide-react";
 import { useNavigate, useParams } from "react-router";
 import { ErrorNotice, Loading } from "../../components/Feedback";
 import { Modal } from "../../components/Modal";
@@ -27,7 +27,8 @@ export function SubmissionEditorPage() {
   const query = useSubmission(id);
   const title = sessionId ? "Chỉnh sửa bộ câu hỏi" : "Tạo bộ câu hỏi";
   const origin = useBackTarget("/submissions", ["/question-bank", "/practice-catalog", "/videos"]);
-  const backTo = id ? `/submissions/${id}` : origin;
+  const editBackTo = useBackTarget(`/submissions/${id}`, ["/submissions"]);
+  const backTo = id ? editBackTo : origin;
   if (sessionId && !id)
     return (
       <AcademicPage title={title} backTo={backTo}>
@@ -60,9 +61,9 @@ export function SubmissionEditorPage() {
   return <SubmissionForm key={id || "new"} initial={query.data} id={id} heading={title} backTo={backTo} />;
 }
 const missingConfidenceIssue: NonNullable<ReturnType<typeof questionIssue>> = {
-  field: "confidence", message: "Nhập mức tự tin từ 0 đến 4.",
+  field: "confidence", message: "Chọn mức tự tin từ 0 đến 4.",
 };
-type SubmissionDraftEntry = { key: number; question: QuestionDraft; badConfidenceInput?: boolean };
+type SubmissionDraftEntry = { key: number; question: QuestionDraft };
 
 function SubmissionForm({
   initial,
@@ -127,19 +128,15 @@ function SubmissionForm({
   const removal = useConfirmAction();
   const discard = useDiscardConfirmation(
     title !== (initial?.title || "") || description !== (initial?.content || "") || !!source || classChanged ||
-      entries.some(entry => entry.badConfidenceInput) ||
       JSON.stringify(questions) !== JSON.stringify(id ? initialQuestions : [emptyQuestion()]),
     () => navigate(backTo),
   );
   const activeIndex = entries.findIndex(entry => entry.key === activeKey);
   const active = entries[activeIndex];
-  const sendQuestions = !id || entries.some(entry => entry.badConfidenceInput) ||
+  const sendQuestions = !id ||
     JSON.stringify(questions) !== JSON.stringify(initialQuestions);
   const minimumQuestions = 3;
-  const issues = entries.map(({ question, badConfidenceInput }) => {
-    const issue = questionIssue(question);
-    return badConfidenceInput && (!issue || issue.field === "images") ? missingConfidenceIssue : issue;
-  });
+  const issues = entries.map(({ question }) => questionIssue(question));
   const currentIssues = questions.map((question, index) =>
     issues[index] ?? (!id && question.confidence.trim() === "" ? missingConfidenceIssue : undefined),
   );
@@ -350,13 +347,13 @@ function SubmissionForm({
       : classes.isPending ? "Đang tải lớp học phần…" : classes.isError ? "Chưa tải được lớp học phần."
         : "Chưa có lớp được phép đề xuất."
     : sendQuestions && questions.length < minimumQuestions ? `Cần ít nhất ${minimumQuestions} câu hỏi`
-      : sendQuestions && complete < questions.length ? `${complete}/${questions.length} câu đủ thông tin`
-        : !title.trim() || !classValid ? "Chưa đủ thông tin bộ câu hỏi" : id ? "Sẵn sàng lưu thay đổi" : "Sẵn sàng gửi đề xuất";
+      : undefined;
 
   const actions = (
     <div className="submission-editor-actions">
-      {!id && <Button type="button" variant="secondary" disabled={submitDisabled} onClick={openGame2}>Gửi và dự đoán</Button>}
+      {!id && <Button type="button" variant="secondary" disabled={submitDisabled} onClick={openGame2}><Gamepad2 size={17} aria-hidden="true" /> Gửi và dự đoán</Button>}
       <Button type="submit" form="submission-editor-form" variant="primary" disabled={submitDisabled}>
+        <Send size={17} aria-hidden="true" />
         {save.isPending ? "Đang gửi…" : id ? "Lưu bộ câu hỏi" : "Gửi đề xuất"}
       </Button>
     </div>
@@ -372,7 +369,7 @@ function SubmissionForm({
 
   return (
     <AcademicPage title={heading} subtitle={progressLabel} onBack={() => { if (!busy) discard.close(); }}
-      className="learning-submission-editor" rightAction={actions} learningPanel={panel}>
+      className="learning-submission-editor" learningPanel={panel} rightAction={actions}>
       {!student && panel}
       {classes.error && <QueryError error={classes.error} retry={() => void classes.refetch()} pending={classes.isFetching} />}
       {classes.isSuccess && !eligibleClasses?.length && (
@@ -387,7 +384,7 @@ function SubmissionForm({
         <section className="submission-editor-card submission-editor-info" ref={info}>
           <h2><button type="button" className="submission-editor-disclosure" aria-expanded={showInfo}
             aria-controls="submission-editor-info-fields" onClick={() => setShowInfo(open => !open)}>
-            Thông tin bộ câu hỏi <ChevronDown size={18} aria-hidden="true" />
+            <span>Thông tin bộ câu hỏi</span><ChevronDown size={18} aria-hidden="true" />
           </button></h2>
           {!showInfo && <p className="submission-editor-info-summary">
             <strong>{title.trim() || "Chưa có tiêu đề"}</strong>
@@ -447,7 +444,7 @@ function SubmissionForm({
           <section className="submission-editor-card submission-editor-question" ref={editor} tabIndex={-1} aria-labelledby="submission-active-question">
             <header>
               <div>
-                <h2 id="submission-active-question">Câu hỏi {activeIndex + 1}</h2>
+                <h2 id="submission-active-question">Câu hỏi {activeIndex + 1} <small>/ {questions.length}</small></h2>
                 <p className="submission-editor-question-status" data-complete={!currentIssues[activeIndex] || undefined}>
                   {!currentIssues[activeIndex] ? "Đủ thông tin" : active.question.content.trim() ? "Thiếu thông tin" : "Chưa nhập nội dung"}
                 </p>
@@ -464,10 +461,8 @@ function SubmissionForm({
               </Button>
             </header>
             <SubmissionQuestionEditor key={active.key} value={active.question} disabled={busy}
-              confidenceRequired={!id} invalidConfidenceInput={active.badConfidenceInput === true}
+              confidenceRequired={!id}
               issue={showErrors ? currentIssues[activeIndex] : undefined}
-              onConfidenceChange={(confidence, badConfidenceInput) => setEntries(items => items.map(item =>
-                item.key === active.key ? { ...item, badConfidenceInput, question: { ...item.question, confidence } } : item))}
               onUploading={pending => setUploads(count => Math.max(0, count + (pending ? 1 : -1)))}
               onChange={update => setEntries(items => items.map(item =>
                 item.key === active.key ? { ...item, question: update(item.question) } : item))} />

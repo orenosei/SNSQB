@@ -1,6 +1,6 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Check, LoaderCircle } from "lucide-react";
+import { Check, Images, LoaderCircle, UserRound, X } from "lucide-react";
 import { useNavigate } from "react-router";
 import { useDiscardConfirmation } from "../../components/ConfirmDialog";
 import { ErrorNotice, Loading } from "../../components/Feedback";
@@ -8,8 +8,9 @@ import { SelectMenu, type SelectOption } from "../../components/ui/SelectMenu";
 import { SettingsShell } from "../../components/ui/SettingsShell";
 import { errorMessage } from "../../lib/api";
 import { profileKey, updateProfile, useProfile } from "./api";
+import { BirthDatePicker } from "./BirthDatePicker";
 import { ProfileImageField } from "./ProfileImageField";
-import type { Profile, UpdateProfileRequest } from "./types";
+import { profileGenderLabels, type Profile, type ProfileGender, type UpdateProfileRequest } from "./types";
 
 const FALLBACK_TIMEZONES = [
   "Asia/Ho_Chi_Minh",
@@ -98,7 +99,7 @@ function ProfileForm({ profile }: { profile: Profile }) {
   const [form, setForm] = useState({
     full_name: profile.full_name || "",
     bio: profile.bio || "",
-    gender: profile.gender || "",
+    gender: profile.gender || ("" as const),
     date_of_birth: profile.date_of_birth || "",
     timezone: profile.timezone || "",
     avatar_url: profile.avatar_url || "",
@@ -125,7 +126,7 @@ function ProfileForm({ profile }: { profile: Profile }) {
     },
   });
 
-  function change(key: keyof typeof form, value: string) {
+  function change<Key extends keyof typeof form>(key: Key, value: (typeof form)[Key]) {
     setForm((previous) => ({ ...previous, [key]: value }));
   }
 
@@ -153,7 +154,7 @@ function ProfileForm({ profile }: { profile: Profile }) {
       if (form[key] !== (profile[key] || "")) payload[key] = form[key];
     }
     if (form.gender && form.gender !== profile.gender)
-      payload.gender = form.gender as "MALE" | "FEMALE";
+      payload.gender = form.gender;
     if (form.date_of_birth && form.date_of_birth !== profile.date_of_birth)
       payload.date_of_birth = form.date_of_birth;
     if (!Object.keys(payload).length) {
@@ -166,110 +167,108 @@ function ProfileForm({ profile }: { profile: Profile }) {
   return (
     <SettingsShell title="Chỉnh sửa hồ sơ">
       <form
-        className="x-settings-panel"
+        className="x-settings-panel profile-edit"
         onSubmit={submit}
         aria-label="Chỉnh sửa hồ sơ"
       >
         <fieldset
           disabled={mutation.isPending}
-          className="x-modal-stack"
-          style={{ border: "none", padding: 0, margin: 0 }}
+          className="profile-edit-fields"
         >
-          <div className="x-form-field">
-            <label htmlFor="full_name">Họ và tên</label>
-            <input
-              id="full_name"
-              autoComplete="name"
-              value={form.full_name}
-              maxLength={100}
-              onChange={(event) => change("full_name", event.target.value)}
-            />
-            <span className="x-post-meta">Tối đa 100 ký tự.</span>
-          </div>
-
-          <div className="x-form-field">
-            <label htmlFor="bio">Giới thiệu bản thân</label>
-            <textarea
-              id="bio"
-              value={form.bio}
-              maxLength={500}
-              rows={4}
-              placeholder="Chia sẻ một chút về bạn…"
-              onChange={(event) => change("bio", event.target.value)}
-            />
-            <span className="x-post-meta" style={{ textAlign: "right" }}>
-              {form.bio.length}/500 ký tự
-            </span>
-          </div>
-
-          <div className="form-grid">
+          <section className="profile-edit-section" aria-labelledby="profile-details-title">
+            <h2 id="profile-details-title">
+              <UserRound size={20} aria-hidden="true" /> Thông tin cá nhân
+            </h2>
             <div className="x-form-field">
-              <label htmlFor="gender">Giới tính</label>
-              <SelectMenu
-                id="gender"
-                ariaLabel="Giới tính"
-                value={form.gender}
-                placeholder="Chưa cập nhật"
-                onChange={(val) => change("gender", val)}
-                options={[
-                  { value: "", label: "Chưa cập nhật", disabled: !!profile.gender },
-                  { value: "MALE", label: "Nam" },
-                  { value: "FEMALE", label: "Nữ" },
-                ]}
-              />
-            </div>
-            <div className="x-form-field">
-              <label htmlFor="date_of_birth">Ngày sinh</label>
+              <label htmlFor="full_name">Họ và tên</label>
               <input
-                id="date_of_birth"
-                type="date"
-                autoComplete="bday"
-                required={!!profile.date_of_birth}
-                value={form.date_of_birth}
-                onChange={(event) =>
-                  change("date_of_birth", event.target.value)
-                }
+                id="full_name"
+                autoComplete="name"
+                value={form.full_name}
+                maxLength={100}
+                onChange={(event) => change("full_name", event.target.value)}
               />
+              <span className="x-post-meta">Tối đa 100 ký tự.</span>
             </div>
-          </div>
 
-          <div className="x-form-field">
-            <label htmlFor="timezone">Múi giờ</label>
-            <SelectMenu
-              id="timezone"
-              ariaLabel="Múi giờ"
-              value={form.timezone}
-              placeholder="Chọn múi giờ"
-              required={!!profile.timezone}
-              onChange={(val) => change("timezone", val)}
-              options={timezoneOptions}
-            />
-            <span className="x-post-meta">
-              Chọn múi giờ theo chuẩn IANA (mặc định Việt Nam: Asia/Ho_Chi_Minh).
-            </span>
-          </div>
+            <div className="x-form-field">
+              <label htmlFor="bio">Giới thiệu bản thân</label>
+              <textarea
+                id="bio"
+                value={form.bio}
+                maxLength={500}
+                rows={4}
+                placeholder="Chia sẻ một chút về bạn…"
+                onChange={(event) => change("bio", event.target.value)}
+              />
+              <span className="x-post-meta profile-edit-count">
+                {form.bio.length}/500 ký tự
+              </span>
+            </div>
 
-          <div>
-            <h2 style={{ fontSize: 16, fontWeight: 800, margin: "8px 0 4px" }}>
-              Ảnh hồ sơ
+            <div className="profile-edit-details">
+              <div className="x-form-field">
+                <label htmlFor="gender">Giới tính</label>
+                <SelectMenu
+                  id="gender"
+                  ariaLabel="Giới tính"
+                  value={form.gender}
+                  placeholder="Chưa cập nhật"
+                  onChange={(val) => change("gender", val as ProfileGender | "")}
+                  options={[
+                    { value: "", label: "Chưa cập nhật", disabled: !!profile.gender },
+                    ...Object.entries(profileGenderLabels).map(([value, label]) => ({ value, label })),
+                  ]}
+                />
+              </div>
+              <div className="x-form-field">
+                <label id="birth-date-label" htmlFor="date_of_birth">Ngày sinh</label>
+                <BirthDatePicker
+                  value={form.date_of_birth}
+                  onChange={(value) => change("date_of_birth", value)}
+                />
+              </div>
+            </div>
+
+            <div className="x-form-field">
+              <label htmlFor="timezone">Múi giờ</label>
+              <SelectMenu
+                id="timezone"
+                ariaLabel="Múi giờ"
+                value={form.timezone}
+                placeholder="Chọn múi giờ"
+                required={!!profile.timezone}
+                onChange={(val) => change("timezone", val)}
+                options={timezoneOptions}
+              />
+              <span className="x-post-meta">
+                Múi giờ mặc định là Việt Nam.
+              </span>
+            </div>
+          </section>
+
+          <section className="profile-edit-section" aria-labelledby="profile-images-title">
+            <h2 id="profile-images-title">
+              <Images size={20} aria-hidden="true" /> Ảnh hồ sơ
             </h2>
             <p className="field-hint">
               Ảnh sẽ được áp dụng khi bạn lưu thay đổi hồ sơ.
             </p>
-          </div>
-
-          {(["avatar_url", "cover_url"] as const).map((key) => (
-            <ProfileImageField
-              key={key}
-              field={key}
-              value={form[key]}
-              disabled={mutation.isPending || uploads > 0}
-              onChange={(value) => change(key, value)}
-              onUploading={(pending) =>
-                setUploads((count) => Math.max(0, count + (pending ? 1 : -1)))
-              }
-            />
-          ))}
+            <div className="profile-edit-images">
+              {(["avatar_url", "cover_url"] as const).map((key) => (
+                <ProfileImageField
+                  key={key}
+                  field={key}
+                  value={form[key]}
+                  disabled={mutation.isPending || uploads > 0}
+                  onChange={(value) => change(key, value)}
+                  onUploading={(pending) =>
+                    setUploads((count) => Math.max(0, count + (pending ? 1 : -1)))
+                  }
+                />
+              ))}
+            </div>
+          </section>
         </fieldset>
 
         {validation && <ErrorNotice message={validation} />}
@@ -277,14 +276,14 @@ function ProfileForm({ profile }: { profile: Profile }) {
           <ErrorNotice message={errorMessage(mutation.error)} />
         )}
 
-        <div className="inline-actions">
+        <div className="profile-edit-actions">
           <button
             type="button"
             className="button button-secondary"
             disabled={mutation.isPending}
             onClick={discard.close}
           >
-            Hủy thay đổi
+            <X size={18} aria-hidden="true" /> Hủy thay đổi
           </button>
           <button
             type="submit"
@@ -293,11 +292,11 @@ function ProfileForm({ profile }: { profile: Profile }) {
           >
             {mutation.isPending ? (
               <>
-                <LoaderCircle size={18} className="animate-spin" /> Đang lưu…
+                <LoaderCircle size={18} className="animate-spin" aria-hidden="true" /> Đang lưu…
               </>
             ) : (
               <>
-                <Check size={18} /> Lưu thay đổi
+                <Check size={18} aria-hidden="true" /> Lưu thay đổi
               </>
             )}
           </button>

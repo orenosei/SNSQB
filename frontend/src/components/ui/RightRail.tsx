@@ -1,17 +1,13 @@
 import {
   Award,
   BookOpen,
-  Moon,
   ShoppingBag,
   Sparkles,
-  Sun,
   Trophy,
   Users,
-  Video,
 } from "lucide-react";
 import { Link, useLocation } from "react-router";
 import type { ReactNode } from "react";
-import { useTheme } from "../../lib/theme";
 import { SearchTypeahead } from "./SearchTypeahead";
 
 export function RightRail({ lecturer = false, studyHighlights, searchQuery = "" }: {
@@ -19,7 +15,6 @@ export function RightRail({ lecturer = false, studyHighlights, searchQuery = "" 
   studyHighlights?: ReactNode;
   searchQuery?: string;
 }) {
-  const { isDark, toggleTheme } = useTheme();
   const { pathname } = useLocation();
   const communityContext = /^\/(friends|users|me|rewards|badges|cosmetics)(\/|$)/.test(pathname);
 
@@ -48,14 +43,6 @@ export function RightRail({ lecturer = false, studyHighlights, searchQuery = "" 
               <strong>Kho luyện tập</strong>
             </div>
           </Link>
-          <Link to="/videos" className="x-widget-row">
-            <span className="x-widget-icon">
-              <Video size={18} />
-            </span>
-            <div className="x-widget-meta">
-              <strong>Video bài giảng</strong>
-            </div>
-          </Link>
           <Link to="/submissions" className="x-widget-row">
             <span className="x-widget-icon">
               <Award size={18} />
@@ -66,7 +53,7 @@ export function RightRail({ lecturer = false, studyHighlights, searchQuery = "" 
           </Link>
         </section>}
 
-        {!lecturer && communityContext && <section className="x-widget-card" aria-label="Cộng đồng và thành tích">
+        {!lecturer && !studyHighlights && communityContext && <section className="x-widget-card" aria-label="Cộng đồng và thành tích">
           <h2 className="x-widget-title">Cộng đồng &amp; Thành tích</h2>
           <Link to="/friends" className="x-widget-row">
             <span className="x-widget-icon">
@@ -93,17 +80,6 @@ export function RightRail({ lecturer = false, studyHighlights, searchQuery = "" 
             </div>
           </Link>
         </section>}
-
-        <div className="x-right-footer">
-          <button
-            type="button"
-            className="x-icon-btn self-start"
-            onClick={toggleTheme}
-            aria-label={isDark ? "Chuyển sang chế độ sáng" : "Chuyển sang chế độ tối"}
-          >
-            {isDark ? <Sun size={18} aria-hidden="true" /> : <Moon size={18} aria-hidden="true" />}
-          </button>
-        </div>
       </div>
     </aside>
   );

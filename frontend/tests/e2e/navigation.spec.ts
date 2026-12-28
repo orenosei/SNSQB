@@ -1,22 +1,24 @@
 import { test, expect, signIn, openNavigation } from "./fixtures";
 import { academicState, installAcademicMock } from "./academic-fixture";
 
-const desktopLinks = ["/", "/search", "/question-bank", "/notifications", "/chat", "/friends", "/rewards"];
-const dockLinks = ["/", "/search", "/question-bank", "/notifications", "/chat"];
-const lecturerLinks = ["/lecturer/reviews", "/lecturer/exams", "/lecturer/topics", "/lecturer/course-classes"];
+const desktopLinks = ["/", "/search", "/practice-catalog", "/notifications", "/chat", "/friends", "/rewards", "/me"];
+const dockLinks = ["/", "/search", "/practice-catalog", "/notifications", "/chat"];
+const lecturerLinks = ["/", "/search", "/friends", "/chat", "/notifications",
+  "/lecturer/reviews", "/lecturer/topics", "/lecturer/exams", "/lecturer/course-classes"];
 
 for (const role of ["STUDENT", "LECTURER"] as const) {
   test(`rail and drawer keep order, current route and focus across workspaces for ${role}`, async ({ page }) => {
     await installAcademicMock(page, academicState(), role);
+    await page.route("**/api/v1/sessions/practice-catalog?*", route => route.fulfill({ json: { code: "1000", data: { contents: [] } } }));
     await signIn(page);
     const mobile = page.viewportSize()!.width <= 699;
     const isLecturer = role === "LECTURER";
-    const expected = mobile ? [
+    const account = ["/me", "/settings/devices", "/settings/notifications"];
+    const expected = mobile ? isLecturer ? [...lecturerLinks, ...account] : [
       "/", "/search", "/my-posts", "/friends", "/chat", "/notifications",
-      "/question-bank", "/practice-catalog", "/submissions", "/videos",
-      ...(isLecturer ? lecturerLinks : []),
-      "/me", "/rewards", "/badges", "/cosmetics", "/settings/devices", "/settings/notifications",
-    ] : [...desktopLinks, ...(isLecturer ? ["/lecturer/reviews"] : []), "/me"];
+      "/practice-catalog", "/submissions", "/videos", "/me", "/rewards",
+      "/settings/devices", "/settings/notifications",
+    ] : isLecturer ? lecturerLinks : desktopLinks;
     const nav = mobile
       ? page.getByRole("navigation", { name: "Điều hướng đầy đủ" })
       : page.getByRole("navigation", { name: "Menu điều hướng" });
@@ -27,7 +29,7 @@ for (const role of ["STUDENT", "LECTURER"] as const) {
       top: (element as HTMLElement).offsetTop,
     })));
 
-    for (const destination of ["/question-bank", "/notifications", ...(isLecturer ? ["/lecturer/reviews"] : [])]) {
+    for (const destination of [isLecturer ? "/lecturer/reviews" : "/practice-catalog", "/notifications"]) {
       if (mobile) await openNavigation(page);
       await expect(links).toHaveCount(expected.length);
       expect((await layout()).map(link => link.href)).toEqual(expected);
@@ -66,7 +68,7 @@ test("quick links follow the approved dock and rail layout across the mobile bre
     else await expect(menu).not.toBeVisible();
     const links = nav.getByRole("link");
     expect(await links.evaluateAll(items => items.map(item => item.getAttribute("href"))))
-      .toEqual(mobile ? dockLinks : [...desktopLinks, "/me"]);
+      .toEqual(mobile ? dockLinks : desktopLinks);
     const boxes = await Promise.all(["/search", "/notifications", "/chat"].map(async href => {
       const link = nav.locator(`a[href="${href}"]`);
       await expect(link).toBeInViewport({ ratio: 1 });

@@ -21,6 +21,7 @@ import { VerifyEmailButton } from "../account/EmailVerification";
 import { useUserPosts } from "../posts/api";
 import { PostCard } from "../posts/PostCard";
 import { useProfile } from "./api";
+import { profileGenderLabels } from "./types";
 
 const roleNames = {
   STUDENT: "Sinh viên",
@@ -87,11 +88,16 @@ export function ProfilePage() {
   const panelId = useId();
   const [tab, setTab] = useState<"about" | "posts">("about");
 
-  if (isPending) return <Loading />;
+  if (isPending) return (
+    <div className="x-feed-page">
+      <StickyHeader title="Hồ sơ" />
+      <Loading />
+    </div>
+  );
   if (error || !profile) {
     return (
       <div className="x-feed-page">
-        <StickyHeader title="Hồ sơ cá nhân" backTo="/" />
+        <StickyHeader title="Hồ sơ" />
         <div style={{ padding: 16, display: "flex", flexDirection: "column", gap: 12 }}>
           <ErrorNotice message={errorMessage(error)} />
           <div className="inline-actions">
@@ -116,10 +122,7 @@ export function ProfilePage() {
 
   return (
     <div className="x-feed-page">
-      <StickyHeader
-        title="Hồ sơ của bạn"
-        backTo="/"
-      />
+      <StickyHeader title="Hồ sơ" />
 
       {location.state?.saved && (
         <div className="x-feed-banner-notice" role="status" style={{ display: "flex", alignItems: "center", gap: 8 }}>
@@ -199,7 +202,6 @@ export function ProfilePage() {
         tabs={[
           { id: "about", panelId: `${panelId}-about`, label: "Giới thiệu" },
           { id: "posts", panelId: `${panelId}-posts`, label: "Bài viết" },
-          { id: "submissions", label: "Bộ câu hỏi", to: "/submissions" },
         ]}
         activeId={tab}
         onChange={(next) => {
@@ -233,11 +235,7 @@ export function ProfilePage() {
                     <Users size={15} /> Giới tính
                   </dt>
                   <dd>
-                    {profile.gender === "MALE"
-                      ? "Nam"
-                      : profile.gender === "FEMALE"
-                        ? "Nữ"
-                        : "Chưa cập nhật"}
+                    {(profile.gender && profileGenderLabels[profile.gender]) || "Chưa cập nhật"}
                   </dd>
                 </div>
                 <div>
@@ -251,6 +249,7 @@ export function ProfilePage() {
 
             <section className="x-profile-section">
               <h3>Thông tin học tập</h3>
+              <p className="x-post-meta">Các mục học tập hiện chỉ xem được trong hồ sơ.</p>
               <dl className="x-dl-grid">
                 <div>
                   <dt>Trường / Khoa / Viện</dt>

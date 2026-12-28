@@ -1,0 +1,28 @@
+/* User reports */
+.report-dialog textarea,
+.report-dialog select {
+  width: 100%;
+  border: 1px solid var(--x-border-strong);
+  border-radius: 10px;
+  padding: 10px;
+  background: var(--x-bg);
+  color: var(--x-text);
+}
+
+.report-dialog {
+  width: min(100%, 460px);
+  padding: 24px;
+}
+.report-dialog form,
+.report-dialog label {
+  display: grid;
+  gap: 10px;
+}
+.report-dialog form {
+  margin-top: 16px;
+}
+
+.workspace-modal .report-dialog,
+.report-dialog {
+  background: var(--x-surface-elevated);
+}

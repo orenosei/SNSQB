@@ -8,20 +8,6 @@
   background: var(--x-bg);
 }
 
-:is(.home-feed, .explore-page) .x-tab {
-  min-height: 46px;
-  padding-inline: var(--space-3);
-  color: var(--x-text-muted);
-  font-size: var(--text-sm, 0.875rem);
-  font-weight: 500;
-  white-space: nowrap;
-}
-
-:is(.home-feed, .explore-page) .x-tab-active {
-  color: var(--x-text);
-  font-weight: 600;
-}
-
 .home-feed :is(.x-composer, .x-post, .x-activity-row) {
   padding-inline: var(--x-page-gutter);
 }

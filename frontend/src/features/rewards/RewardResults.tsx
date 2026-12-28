@@ -7,6 +7,8 @@ export function RewardResults({
   query,
   empty,
   children,
+  loading,
+  loadingLabel,
 }: {
   query: Pick<
     UseInfiniteQueryResult,
@@ -21,8 +23,12 @@ export function RewardResults({
   >;
   empty: string;
   children: ReactNode;
+  loading?: ReactNode;
+  loadingLabel?: string;
 }) {
-  if (query.isPending) return <Loading label="Đang tải dữ liệu…" />;
+  if (query.isPending) return loading
+    ? <div role="status" aria-label={loadingLabel}>{loading}</div>
+    : <Loading label="Đang tải dữ liệu…" />;
   return (
     <>
       {children || (!query.isError && <EmptyState title={empty} />)}

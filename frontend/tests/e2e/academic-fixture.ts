@@ -299,6 +299,7 @@ export async function installAcademicMock(
     const method = request.method();
     if (path.startsWith("/ws"))
       return route.fulfill({ status: 503, body: "Offline UI mock" });
+    if (path === "/games/leaderboard" && method === "GET") return route.fulfill({ json: success({ entries: [] }) });
     if (path === "/notifications")
       return route.fulfill({
         json: success({

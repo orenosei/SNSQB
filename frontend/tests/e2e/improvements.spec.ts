@@ -415,6 +415,39 @@ test("a lecturer cannot load or modify another lecturer's roster from the UI", a
   ).toHaveCount(0);
 });
 
+test("profile birth date picker saves a calendar date without a timezone shift", async ({ page }) => {
+  let saved: unknown;
+  await page.route("**/api/v1/users/me", (route) => {
+    if (route.request().method() === "PUT") {
+      saved = route.request().postDataJSON();
+      return route.fulfill({ json: ok({ ...profile, date_of_birth: "1998-08-06" }) });
+    }
+    return route.fulfill({ json: ok(profile) });
+  });
+  await signIn(page);
+  await goTo(page, "/settings/profile");
+  const trigger = page.getByRole("button", { name: /Ngày sinh/ });
+  await expect(trigger).toHaveText(/05\/08\/2004/);
+  await trigger.click();
+  const calendar = page.getByRole("dialog", { name: "Chọn ngày sinh" });
+  await calendar.getByRole("textbox", { name: "Năm sinh" }).fill("1998");
+  const day = calendar.getByRole("button", { name: "06/08/1998", exact: true });
+  const [previous, next, weekday, dayCell] = await Promise.all([
+    calendar.getByRole("button", { name: "Tháng trước" }).boundingBox(),
+    calendar.getByRole("button", { name: "Tháng sau" }).boundingBox(),
+    calendar.locator("th").nth(3).boundingBox(),
+    day.boundingBox(),
+  ]);
+  expect(Math.abs(previous!.y - next!.y)).toBeLessThan(2);
+  expect(Math.abs(weekday!.x + weekday!.width / 2 - (dayCell!.x + dayCell!.width / 2))).toBeLessThan(2);
+  await day.click();
+  await expect(calendar).toBeHidden();
+  await expect(trigger).toHaveText(/06\/08\/1998/);
+  await page.getByRole("button", { name: "Lưu thay đổi", exact: true }).click();
+  await expect(page).toHaveURL("/me");
+  expect(saved).toEqual({ date_of_birth: "1998-08-06" });
+});
+
 test("profile image uploads use the right purpose and apply only when the profile is saved", async ({
   page,
 }) => {
@@ -458,13 +491,15 @@ test("profile image uploads use the right purpose and apply only when the profil
   await expect(
     page.getByText("Ảnh sẽ được áp dụng khi bạn lưu thay đổi hồ sơ.", { exact: true }),
   ).toHaveCount(1);
-  await page
-    .getByLabel("Tải ảnh đại diện", { exact: true })
-    .setInputFiles({
-      name: "avatar.png",
-      mimeType: "image/png",
-      buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4//8/AAX+Av4N70a4AAAAAElFTkSuQmCC", "base64"),
-    });
+  const [fileChooser] = await Promise.all([
+    page.waitForEvent("filechooser"),
+    page.getByRole("button", { name: "Chọn ảnh đại diện", exact: true }).click(),
+  ]);
+  await fileChooser.setFiles({
+    name: "avatar.png",
+    mimeType: "image/png",
+    buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4//8/AAX+Av4N70a4AAAAAElFTkSuQmCC", "base64"),
+  });
   await expect(page.getByAltText("Xem trước ảnh đại diện")).toBeVisible();
   expect(uploaded).toBe(true);
   expect(saved).toBeUndefined();
@@ -563,7 +598,7 @@ test("search renders all documented entity types without a standalone question G
     page.getByRole("heading", { name: "Hệ điều hành", exact: true }),
   ).toBeVisible();
   await page
-    .getByRole("button", { name: "Xem chi tiết câu hỏi", exact: true })
+    .getByRole("button", { name: "Câu hỏi tìm kiếm", exact: true })
     .click();
   await expect(page.getByText("Phương án A", { exact: true })).toBeVisible();
   expect(unsupported).toBe(0);

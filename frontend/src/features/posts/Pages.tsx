@@ -17,6 +17,7 @@ import { PostForm } from "./PostForm";
 
 export function PostDetailPage() {
   const { postId } = useParams();
+  const [params] = useSearchParams();
   const id = routeId(postId);
   const query = usePost(id);
   const backTo = useBackTarget("/", [
@@ -50,7 +51,7 @@ export function PostDetailPage() {
       ) : (
         <>
           <PostCard post={query.data} detail />
-          <CommentSection postId={id} count={query.data.comment_count} />
+          <CommentSection postId={id} count={query.data.comment_count} focusCommentId={routeId(params.get("comment") ?? undefined)} />
         </>
       )}
     </div>

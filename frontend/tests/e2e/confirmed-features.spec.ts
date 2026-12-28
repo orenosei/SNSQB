@@ -14,7 +14,7 @@ test("only the selected link tab is highlighted in rewards, cosmetics and badges
     ["/badges", "Bộ sưu tập huy hiệu", "Danh mục", "Của tôi"],
   ]) {
     await goTo(page, path);
-    const tabs = page.getByRole("tablist", { name: tablist });
+    const tabs = page.getByRole("navigation", { name: tablist });
     const selected = tabs.locator(".x-tab-active");
     const initial = tabs.getByRole("link", { name: defaultTab, exact: true });
     const next = tabs.getByRole("link", { name: nextTab, exact: true });
@@ -171,9 +171,15 @@ test("views personal badge details and loads the ranking", async ({ page }) => {
   await page.getByRole("link", { name: badge.name }).click();
   await expect(page.getByText("12 người đã nhận")).toBeVisible();
   await goTo(page, "/rewards?tab=leaderboard");
-  await expect(page.getByRole("link", { name: "Hạng học kỳ" })).toBeVisible();
-  await chooseOption(page, "Phạm vi xếp hạng", "Giải tích");
-  await expect(page.getByRole("link", { name: "Hạng theo môn" })).toBeVisible();
+  const ranking = page.getByRole("table", { name: "Bảng xếp hạng" });
+  await expect(ranking.getByRole("link", { name: "Hạng học kỳ", exact: true })).toBeVisible();
+  const list = await page.getByRole("region", { name: "Bảng xếp hạng" }).boundingBox();
+  const podium = await page.locator(".reward-podium").boundingBox();
+  expect(Math.abs(list!.x - podium!.x)).toBeLessThan(1);
+  expect(Math.abs(list!.width - podium!.width)).toBeLessThan(1);
+  await chooseOption(page, "Phạm vi xếp hạng", "Theo môn học");
+  await chooseOption(page, "Môn học xếp hạng", "Giải tích");
+  await expect(ranking.getByRole("link", { name: "Hạng theo môn", exact: true })).toBeVisible();
 });
 
 test("buys, equips and removes a cosmetic using server state", async ({

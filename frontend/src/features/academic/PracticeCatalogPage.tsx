@@ -1,11 +1,10 @@
 import { useEffect, useState } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { useLocation, useSearchParams } from "react-router";
+import { Link, useLocation, useSearchParams } from "react-router";
 import { Loading } from "../../components/Feedback";
 import { SearchForm } from "../../components/SearchForm";
 import {
   EmptyState,
-  LoadMore,
   QueryError,
 } from "../../components/SocialFeedback";
 import { nextCursor, routeId, validId } from "../../lib/cursor";
@@ -14,13 +13,12 @@ import type { CursorPaginationDto } from "../social/types";
 import { useProfile } from "../profile/api";
 import { getAcademic, useSubjects } from "./api";
 import { AcademicPage, SubjectSelect } from "./components";
-import { LearningQuestionSetCard } from "./LearningQuestionSetCard";
-import { PracticeModeNav } from "./PracticeModeNav";
+import { LearningQuestionSetCard, LearningSetSkeletons } from "./LearningQuestionSetCard";
+import { LearningPagination, learningPageSize, useLearningPage } from "./LearningPagination";
 import { QuestionSetRow } from "./QuestionSetRow";
 
 interface PracticeSet {
   session_id?: number;
-  session_code?: string;
   title?: string;
   content?: string;
   subject_name?: string;
@@ -68,15 +66,15 @@ export function PracticeCatalogPage() {
           subject_id: subject,
           q: term.trim() || undefined,
           after: pageParam,
-          limit: 20,
+          limit: learningPageSize,
         },
         signal,
       ),
     getNextPageParam: (page, _pages, cursor) => nextCursor(page, cursor),
   });
 
-  const sets =
-    practice.data?.pages.flatMap((page) => page.contents || []) || [];
+  const paging = useLearningPage(practice.data?.pages);
+  const sets = paging.page?.contents ?? [];
   const seen = new Set<number>();
   const visibleSets = student ? sets.filter(item => {
     if (!validId(item.session_id)) return true;
@@ -93,7 +91,7 @@ export function PracticeCatalogPage() {
       tabsOnly={!subject}
       className={student ? "learning-set-page" : undefined}
     >
-      {student && <PracticeModeNav mode="catalog" term={term} subject={subject} />}
+      <div ref={paging.top} className="learning-page-anchor" />
       <div className={`x-academic-toolbar${student ? " learning-practice-toolbar" : ""}`}>
         <SearchForm
           compact
@@ -102,7 +100,7 @@ export function PracticeCatalogPage() {
           maxLength={120}
           value={draft}
           onChange={setDraft}
-          placeholder="Tiêu đề hoặc mã bộ"
+          placeholder="Tìm theo tên bộ câu hỏi"
           onSubmit={(event) => {
             event.preventDefault();
             setParams(
@@ -171,17 +169,23 @@ export function PracticeCatalogPage() {
       )}
 
       {practice.isPending ? (
-        <Loading label="Đang tải bộ luyện tập…" />
+        <LearningSetSkeletons label="Đang tải bộ luyện tập…" list={!student} />
       ) : (
         <>
           {!sets.length && !practice.isError && (
-            <EmptyState title="Chưa tìm thấy bộ luyện tập" />
+            <div className="learning-empty-results">
+              <EmptyState title="Chưa tìm thấy bộ luyện tập" />
+              {student && term && <Link
+                className="button button-secondary"
+                to={`/question-bank?${new URLSearchParams({ type: "SESSION", query: term })}`}
+                state={{ catalogReturn: returnToCatalog }}
+              >Tìm bộ câu hỏi trên SNSQB</Link>}
+            </div>
           )}
           <div className={student ? "learning-set-grid" : "x-post-list"}>
             {visibleSets.map((item, index) => student ? (
               <LearningQuestionSetCard key={item.session_id ?? `set-${index}`} ready backTo={returnToCatalog} set={{
                 id: item.session_id,
-                code: item.session_code,
                 title: item.title,
                 description: item.content,
                 subjectCode: item.subject_code,
@@ -216,11 +220,8 @@ export function PracticeCatalogPage() {
               }
             />
           )}
-          <LoadMore
-            hasNext={!!practice.hasNextPage}
-            pending={practice.isFetchingNextPage}
-            load={() => void practice.fetchNextPage()}
-          />
+          <LearningPagination {...paging} hasNext={!!practice.hasNextPage} busy={practice.isFetching}
+            load={() => practice.fetchNextPage()} />
         </>
       )}
     </AcademicPage>

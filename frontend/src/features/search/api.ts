@@ -1,4 +1,4 @@
-import { useInfiniteQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQueries, useQuery } from "@tanstack/react-query";
 import { api, type ApiEnvelope, unwrap } from "../../lib/api";
 import { validId } from "../../lib/cursor";
 import type { GlobalSearchResponseDto, SearchResultItemDto } from "../social/types";
@@ -41,20 +41,43 @@ export function searchItems(pages: GlobalSearchResponseDto[] = []) {
   });
 }
 
+export const previewTypes = ["SUBJECT", "USER", "POST", "QUESTION", "SESSION"] as const;
+export type PreviewType = (typeof previewTypes)[number];
+
+async function fetchSearch(query: string, type: SearchType, limit: number, signal: AbortSignal, after?: number) {
+  return unwrap(await api.get<ApiEnvelope<GlobalSearchResponseDto>>("/search", {
+    params: { query, type, after, limit }, signal,
+  }));
+}
+
 export function useSearch(query: string, type: SearchType) {
   const normalized = query.trim();
   return useInfiniteQuery({
     queryKey: ["search", normalized, type],
     enabled: normalized.length >= 2,
     initialPageParam: undefined as number | undefined,
-    queryFn: async ({ pageParam, signal }) =>
-      unwrap(
-        await api.get<ApiEnvelope<GlobalSearchResponseDto>>("/search", {
-          params: { query: normalized, type, after: pageParam, limit: 10 },
-          signal,
-        }),
-      ),
+    queryFn: ({ pageParam, signal }) => fetchSearch(normalized, type, 10, signal, pageParam),
     getNextPageParam: (last, _pages, cursor) => nextSearchOffset(last, cursor),
+  });
+}
+
+const previewLimits = { SUBJECT: 4, USER: 3, POST: 3, QUESTION: 10, SESSION: 4 };
+
+export function useSearchPreviews(query: string) {
+  return useQueries({
+    queries: previewTypes.map(type => ({
+      queryKey: ["search", query, type, "preview"],
+      enabled: query.length >= 2,
+      queryFn: ({ signal }) => fetchSearch(query, type, previewLimits[type], signal),
+    })),
+  });
+}
+
+export function useSearchSuggestions(query: string, type: SearchType) {
+  return useQuery({
+    queryKey: ["search", query, type, "suggestions"],
+    enabled: query.length >= 2,
+    queryFn: ({ signal }) => fetchSearch(query, type, 5, signal),
   });
 }
 

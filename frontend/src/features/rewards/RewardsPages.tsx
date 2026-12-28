@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import {
   useInfiniteQuery,
+  type InfiniteData,
   useMutation,
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
 import { Link, Navigate, useLocation, useSearchParams } from "react-router";
-import { ArrowLeft, ArrowRight, ArrowUpRight, Award, BookOpen, CalendarCheck, Check, Clock3, Coins, Flame, Gift, History, LayoutDashboard, Medal, ShoppingBag, Target, Trophy } from "lucide-react";
+import { ListOrdered, ArrowDown, ArrowLeft, ArrowRight, ArrowUpRight, Award, BookOpen, CalendarCheck, Check, Clock3, Coins, Flame, Gift, History, LayoutDashboard, Medal, ShoppingBag, Target, Trophy } from "lucide-react";
 import { SearchForm } from "../../components/SearchForm";
 import { Avatar, imageUrl } from "../../components/Avatar";
 import { Loading, ErrorNotice } from "../../components/Feedback";
@@ -22,7 +23,7 @@ import type { Game1PredictionRequest, LeaderboardEntryDto, LeaderboardResponse, 
 import { api, ApiError, type ApiEnvelope, errorMessage, unwrap } from "../../lib/api";
 import { formatTime, nextCursor, routeId, validId } from "../../lib/cursor";
 import { useSubjects } from "../academic/api";
-import { LeaderboardPodium, podiumPlaces } from "./LeaderboardPodium";
+import { LeaderboardPodium, leaderboardPoints, podiumPlaces } from "./LeaderboardPodium";
 import { MoreGames, challenges } from "./MoreGames";
 import { BadgeCollection } from "./BadgePages";
 import { CosmeticsCollection } from "./CosmeticsPage";
@@ -243,6 +244,7 @@ function CheckInPanel() {
 }
 
 function Leaderboard() {
+  const client = useQueryClient();
   const me = useProfile().data;
   const [params, setParams] = useSearchParams();
   const subjectId = routeId(params.get("subject") ?? undefined);
@@ -286,13 +288,42 @@ function Leaderboard() {
   });
   const entries = rankingEntries(query.data?.pages);
   const matches = rankingEntries(search.data?.pages);
-  const podium = podiumPlaces(entries);
-  const rank = query.data?.pages.find(page => page.my_rank)?.my_rank;
-  const anchorRow = useRef<HTMLLIElement>(null);
-  const hasAnchor = anchor !== undefined && entries.some(entry => entry.user_id === anchor);
+  const initialPages = anchor === undefined ? undefined : client.getQueryData<InfiniteData<LeaderboardResponse>>(
+    ["rewards", "leaderboard", filters, undefined],
+  )?.pages;
+  const podium = podiumPlaces(rankingEntries(initialPages ?? query.data?.pages));
+  const rank = query.data?.pages.find(page => page.my_rank)?.my_rank ?? initialPages?.find(page => page.my_rank)?.my_rank;
+  const currentRow = useRef<HTMLTableRowElement>(null);
+  const anchorRow = useRef<HTMLTableRowElement>(null);
+  const visibleEntries = keyword ? matches : entries;
+  const hasAnchor = !keyword && anchor !== undefined && entries.some(entry => entry.user_id === anchor);
+  const isCurrent = (entry: LeaderboardEntryDto) => entry.is_current_user || entry.user_id === me?.user_id;
+  const canJump = (rank?.rank ?? 0) > 0 && (visibleEntries.some(isCurrent) ||
+    (!keyword && validId(me?.user_id) && anchor !== me.user_id));
   useEffect(() => {
-    if (hasAnchor) anchorRow.current?.focus();
+    if (!hasAnchor) return;
+    // The shell restores focus to main after a URL change. Focus the row after that frame.
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => {
+        anchorRow.current?.focus({ preventScroll: true });
+        anchorRow.current?.scrollIntoView({ block: "start" });
+      });
+    });
+    return () => cancelAnimationFrame(frame);
   }, [anchor, hasAnchor]);
+
+  function jumpToCurrent() {
+    const row = currentRow.current;
+    if (!row) {
+      if (validId(me?.user_id)) updateScope(String(subjectId ?? ""), me.user_id);
+      return;
+    }
+    row.focus({ preventScroll: true });
+    row.scrollIntoView({
+      block: "start",
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+    });
+  }
 
   function updateScope(subject: string, userId?: number) {
     const next = new URLSearchParams(params);
@@ -303,8 +334,8 @@ function Leaderboard() {
     setParams(next);
   }
   return (
-    <>
-      <div className="reward-toolbar">
+    <div className="classic-leaderboard">
+      <div className="reward-toolbar classic-leaderboard-toolbar">
         <SearchForm
           compact searchInput
           label="Tìm thành viên trong bảng xếp hạng"
@@ -312,6 +343,7 @@ function Leaderboard() {
           value={draft}
           onChange={(value) => {
             setDraft(value);
+            if (!value.trim()) setKeyword("");
             if (searchError && (!value.trim() || value.trim().length >= 2)) {
               setSearchError("");
             }
@@ -355,77 +387,83 @@ function Leaderboard() {
       <FieldFeedback id="leaderboard-search-error" message={searchError || undefined} />
       {waitingForSubject && <EmptyState title="Chọn môn học để xem xếp hạng" />}
       {!waitingForSubject && <>
-        {keyword && (
-          <section aria-label="Kết quả tìm thành viên" className="surface rewards-panel">
-            <RewardResults query={search} empty="Không tìm thấy thành viên trong phạm vi này">
-              {matches.length > 0 && <ul className="rewards-list">
-                {matches.map(entry => (
-                  <li key={entry.user_id} className="rewards-row">
-                    <Avatar name={entry.full_name} url={entry.avatar_url} frame={entry.frame_url} />
-                    <span>{entry.full_name || "Người dùng"}</span>
-                    <button className="text-button rewards-end"
-                      aria-label={`Định vị ${entry.full_name || "người dùng"}`}
-                      onClick={() => { updateScope(String(subjectId ?? ""), entry.user_id); setKeyword(""); }}>
-                      Định vị
-                    </button>
-                  </li>
-                ))}
-              </ul>}
-            </RewardResults>
-          </section>
-        )}
-        {rank && (
-          <section className="surface rewards-panel reward-my-rank" aria-label="Vị trí của tôi">
-            <span className="reward-my-avatar"><Avatar name={me?.full_name} url={me?.avatar_url} frame={me?.frame_url} /></span>
-            <div><span>Vị trí của tôi</span><strong>{rank.rank && rank.rank > 0 ? `#${rank.rank}` : "Chưa có thứ hạng"}</strong></div>
-            {rank.total_points != null && <span className="reward-my-points"><strong>{rank.total_points}</strong><span>điểm</span></span>}
-          </section>
-        )}
+        {query.isPending && !initialPages && <div className="leaderboard-loading" role="status" aria-label="Đang tải bảng xếp hạng">
+          <div className="leaderboard-podium-placeholder" aria-hidden="true"><span /><span /><span /></div>
+          <div className="leaderboard-rank-placeholder" aria-hidden="true" />
+        </div>}
         {podium.some(Boolean) && (
           <section className="reward-podium" aria-labelledby="reward-podium-title">
+            <h2 id="reward-podium-title"><span className="reward-icon" data-reward-tone="gold"><Trophy size={20} aria-hidden="true" /></span>
+              {subjectId ? `Top 3 · ${subjects.data?.find(subject => subject.subject_id === subjectId)?.name || "Theo môn học"}` : "Top 3 học kỳ"}
+            </h2>
             <LeaderboardPodium places={podium} />
           </section>
         )}
-        {anchor && <button className="text-button" onClick={() => updateScope(String(subjectId ?? ""))}>Về đầu bảng xếp hạng</button>}
-        {query.hasPreviousPage && (
-          <button className="button button-secondary" disabled={query.isFetching}
-            onClick={() => void query.fetchPreviousPage()}>Tải hạng trước</button>
+        {(rank || query.isSuccess) && (
+          <section className="surface reward-my-rank" aria-label="Vị trí của bạn">
+            <Avatar name={me?.full_name} url={me?.avatar_url} frame={me?.frame_url} />
+            <div className="reward-my-identity"><strong>Vị trí của bạn</strong>{me?.full_name && <span>{me.full_name}</span>}</div>
+            <div className="reward-my-score">
+              <strong>{rank?.rank && rank.rank > 0 ? `#${rank.rank}` : "Chưa có thứ hạng"}</strong>
+              {rank?.total_points != null && <span>{leaderboardPoints.format(rank.total_points)} điểm</span>}
+            </div>
+            {canJump && <button type="button" className="button button-secondary" onClick={jumpToCurrent}>
+              Đến vị trí của tôi <ArrowDown size={15} aria-hidden="true" />
+            </button>}
+          </section>
         )}
-        <RewardResults query={query} empty="Chưa có dữ liệu xếp hạng">
-          {!!entries.length && <ul className="surface rewards-list reward-rank-list" aria-label="Bảng xếp hạng">
-            <li className="rewards-row reward-rank-head" aria-hidden="true"><span>Hạng</span><span>Thành viên</span><span className="rewards-end">Điểm</span></li>
-            {entries.map(entry => {
-              return (
-                <li
-                  key={entry.user_id}
-                  className="rewards-row" data-current-user={entry.is_current_user || entry.user_id === me?.user_id || undefined}
-                  ref={entry.user_id === anchor ? anchorRow : undefined}
-                  tabIndex={entry.user_id === anchor ? -1 : undefined}
-                  aria-current={entry.user_id === anchor ? "location" : undefined}
-                >
-                  <span className={`lb-rank-badge ${entry.rank && entry.rank <= 3 ? `lb-rank-${entry.rank}` : ""}`}>
-                    {entry.rank === 1 ? (
-                      <Trophy size={16} aria-label="Hạng 1" />
-                    ) : entry.rank === 2 || entry.rank === 3 ? (
-                      <Medal size={16} aria-label={`Hạng ${entry.rank}`} />
-                    ) : null}
-                    #{entry.rank ?? "—"}
-                  </span>
-                  <Link className="reward-ranked-user" to={`/users/${entry.user_id}`}>
-                    <Avatar name={entry.full_name} url={entry.avatar_url} frame={entry.frame_url} />
-                    <span>{entry.full_name || "Người dùng"}{entry.is_current_user ? " (Bạn)" : ""}</span>
-                  </Link>
-                  <span className="rewards-end"><strong>{entry.total_points ?? "—"}</strong> điểm</span>
-                </li>
-              );
-            })}
-          </ul>}
-        </RewardResults>
-        {anchor && query.isSuccess && !hasAnchor && (
-          <p role="status">Thành viên này không có vị trí trong dữ liệu xếp hạng hiện tại.</p>
-        )}
+        <section className="surface reward-rank-list" aria-labelledby="reward-ranking-title">
+          <div className="reward-rank-title">
+            <h2 id="reward-ranking-title"><span className="reward-icon" data-reward-tone="blue"><ListOrdered size={20} aria-hidden="true" /></span>Bảng xếp hạng</h2>
+            {keyword && <button type="button" className="text-button" onClick={() => { setDraft(""); setKeyword(""); }}>Xóa tìm kiếm</button>}
+            {anchor && !keyword && <button type="button" className="text-button" onClick={() => updateScope(String(subjectId ?? ""))}>Về đầu bảng xếp hạng</button>}
+          </div>
+          {keyword && <p className="reward-rank-query">Kết quả cho “{keyword}”</p>}
+          {!keyword && query.hasPreviousPage && (
+            <button className="button button-secondary reward-previous" disabled={query.isFetching}
+              onClick={() => void query.fetchPreviousPage()}>Tải hạng trước</button>
+          )}
+          <RewardResults query={keyword ? search : query} empty={keyword ? "Không tìm thấy thành viên trong phạm vi này" : "Chưa có dữ liệu xếp hạng"}
+            loadingLabel="Đang tải bảng xếp hạng" loading={<div className="leaderboard-table-placeholder" aria-hidden="true"><span /><span /><span /></div>}>
+            {!!visibleEntries.length && <table className="reward-ranking-table" aria-labelledby="reward-ranking-title">
+              <thead><tr><th scope="col">Hạng</th><th scope="col">Thành viên</th><th scope="col">Điểm</th></tr></thead>
+              <tbody>{visibleEntries.map(entry => {
+                const current = isCurrent(entry);
+                const anchored = hasAnchor && entry.user_id === anchor;
+                const medal = entry.rank != null && entry.rank >= 1 && entry.rank <= 3;
+                return <tr key={entry.user_id} data-current-user={current || undefined}
+                  ref={row => {
+                    if (anchored) anchorRow.current = row;
+                    if (current) currentRow.current = row;
+                  }}
+                  tabIndex={current || anchored ? -1 : undefined} aria-current={anchored ? "location" : undefined}>
+                  <td><span className="lb-rank-badge" data-medal={medal ? entry.rank : undefined}>
+                    {medal && (entry.rank === 1 ? <Trophy size={14} aria-hidden="true" /> : <Medal size={14} aria-hidden="true" />)}
+                    {entry.rank != null && entry.rank > 0 ? `#${entry.rank}` : "—"}
+                  </span></td>
+                  <td><div className="reward-ranked-member">
+                    <Link className="reward-ranked-user" to={`/users/${entry.user_id}`}>
+                      <Avatar name={entry.full_name} url={entry.avatar_url} frame={entry.frame_url} />
+                      <span>{entry.full_name || entry.user_code || "Người dùng"}</span>
+                    </Link>
+                    {current && <span className="reward-you">Bạn</span>}
+                    {keyword && <button type="button" className="text-button reward-locate"
+                      aria-label={`Định vị ${entry.full_name || "người dùng"}`}
+                      onClick={() => { updateScope(String(subjectId ?? ""), entry.user_id); setDraft(""); setKeyword(""); }}>
+                      Định vị
+                    </button>}
+                  </div></td>
+                  <td>{entry.total_points != null ? leaderboardPoints.format(entry.total_points) : "—"}</td>
+                </tr>;
+              })}</tbody>
+            </table>}
+          </RewardResults>
+          {anchor && query.isSuccess && !hasAnchor && !keyword && (
+            <p className="reward-rank-query" role="status">Thành viên này không có vị trí trong dữ liệu xếp hạng hiện tại.</p>
+          )}
+        </section>
       </>}
-    </>
+    </div>
   );
 }
 
@@ -642,13 +680,13 @@ export function RewardsPage() {
           {active === "shop" && <CosmeticsCollection />}
           {active === "challenges" && (history ? (
             <>
-              <ChallengeNavigation history />
+              <ChallengeNavigation back />
               <ChallengeHistory />
             </>
           ) : challenge ? (
             <article className="challenge-detail" data-reward-tone={challenge.tone}>
+              <ChallengeNavigation back />
               <header className="challenge-hero">
-                <ChallengeNavigation detail />
                 <div className="challenge-hero-body">
                   <span className="challenge-art"><challenge.icon size={49} aria-hidden="true" /></span>
                   <div><h2>{challenge.label}</h2><p>{challenge.reward}</p></div>
@@ -676,13 +714,12 @@ export function RewardsPage() {
   );
 }
 
-function ChallengeNavigation({ detail = false, history = false }: { detail?: boolean; history?: boolean }) {
+function ChallengeNavigation({ back = false }: { back?: boolean }) {
   return (
-    <div className="game-section-head challenge-toolbar">
-      {(detail || history) && (
+    <div className={back ? "game-section-head challenge-back-toolbar" : "game-section-head"}>
+      {back ? (
         <Link className="button button-secondary" to="/rewards?tab=challenges"><ArrowLeft size={17} aria-hidden="true" /> Tất cả thử thách</Link>
-      )}
-      {!history && (
+      ) : (
         <Link className="button button-secondary challenge-history-action" to="/rewards?tab=challenges&view=history"><History size={17} aria-hidden="true" /> Lịch sử</Link>
       )}
     </div>

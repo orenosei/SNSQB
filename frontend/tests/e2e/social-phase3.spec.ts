@@ -4,7 +4,7 @@ import { goTo, installSocialMock, socialState } from "./social-fixture";
 test("notification details and reply links retain context when detail is unavailable", async ({ page }) => {
   let reads = 0;
   const items = [
-    { notification_id: 88, type: "COMMENT_REPLY", metadata: { source: 22, parent_comment_id: 21 }, target: { type: "POST", target_id: 10 } },
+    { notification_id: 88, type: "COMMENT_REPLY", metadata: { source: 22, parent_comment_id: 21 } },
     { notification_id: 89, type: "FRIEND_ACCEPTED", title: "Đã kết bạn", target: { type: "USER", target_id: 202 } },
   ];
   await page.route("**/api/v1/notifications**", route => {
@@ -31,23 +31,24 @@ test("notification details and reply links retain context when detail is unavail
   });
   await signIn(page);
   await goTo(page, "/notifications");
-  await page.getByRole("link", { name: "Chi tiết thông báo Đã kết bạn" }).click();
+  await page.getByRole("button", { name: "Tùy chọn: Đã kết bạn" }).click();
+  await page.getByRole("menuitem", { name: "Chi tiết thông báo" }).click();
   await expect(page.getByText("Đã xác nhận lời mời")).toBeVisible();
   await expect(page.getByRole("link", { name: "Mở nội dung liên quan" })).toHaveAttribute("href", "/users/202");
   await page.getByRole("link", { name: "Quay lại" }).click();
-  await page.getByRole("link", { name: "Chi tiết thông báo Có phản hồi bình luận" }).click();
+  await page.getByRole("button", { name: "Tùy chọn: Có phản hồi bình luận" }).click();
+  await page.getByRole("menuitem", { name: "Chi tiết thông báo" }).click();
   await expect(page.getByRole("link", { name: "Mở nội dung liên quan" })).toHaveAttribute("href", "/comments/22");
   await page.getByRole("link", { name: "Quay lại" }).click();
   await page.getByRole("link", { name: "Có phản hồi bình luận", exact: true }).click();
   await expect(page).toHaveURL("/comments/22");
   await expect(page.locator('[aria-current="location"]')).toContainText("Phản hồi đích");
   await expect(page.getByText("Bình luận cha")).toBeVisible();
-  await page.getByRole("button", { name: "Xem thêm" }).click();
   await expect(page.getByText("Phản hồi tải thêm")).toBeVisible();
   await expect(page.getByText("Phản hồi đích", { exact: true })).toHaveCount(1);
   await expect.poll(() => reads).toBe(1);
   await page.getByRole("link", { name: "Quay lại" }).click();
-  await expect(page.getByText("1 thông báo chưa đọc")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Chưa đọc 1" })).toBeVisible();
 });
 
 test("missing comment context shows a clear unavailable state", async ({ page }) => {

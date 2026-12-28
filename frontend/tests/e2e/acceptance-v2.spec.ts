@@ -114,13 +114,13 @@ test("lecture retry trusts the confirmed part from GET and completes without reu
 
 const socialSurfaces = [
   ["/", "Trang chủ"], ["/posts/new", "Tạo bài viết mới"], ["/posts/10", "Bài viết"],
-  ["/my-posts", "Bài viết của bạn"], ["/friends", "Kết nối của bạn"],
+  ["/my-posts", "Bài viết của bạn"], ["/friends", "Kết nối"],
   ["/users/202", "Trang cá nhân"], ["/search", "Khám phá & Tìm kiếm"],
   ["/chat", "Tin nhắn"], ["/notifications", "Thông báo"],
   ["/notifications/1", "Chi tiết thông báo"], ["/comments/1", "Chuỗi bình luận"],
   ["/settings/notifications", "Cài đặt thông báo"], ["/settings/password", "Đổi mật khẩu"],
   ["/settings/devices", "Thiết bị đăng nhập"], ["/settings/account-deletion", "Xóa tài khoản"],
-  ["/settings/profile", "Chỉnh sửa hồ sơ"], ["/me", "Hồ sơ của bạn"],
+  ["/settings/profile", "Chỉnh sửa hồ sơ"], ["/me", "Hồ sơ"],
   ["/videos", "Video bài giảng"], ["/rewards?tab=games", "Hoạt động & Thành tích"],
   ["/badges", "Huy hiệu"], ["/badges?tab=mine", "Huy hiệu"], ["/badges/1", "Chi tiết huy hiệu"],
   ["/users/202/badges", "Huy hiệu của người dùng"], ["/cosmetics", "Vật phẩm trang trí"],

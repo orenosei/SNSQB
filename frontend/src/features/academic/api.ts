@@ -112,14 +112,14 @@ export const useEnrolledCourseClasses = () =>
         signal,
       ),
   });
-export function useBankSearch(query: string, type: "QUESTION" | "SESSION") {
+export function useBankSearch(query: string, type: "QUESTION" | "SESSION", limit = 10) {
   return useInfiniteQuery({
-    queryKey: ["academic", "search", query, type],
+    queryKey: ["academic", "search", query, type, limit],
     initialPageParam: undefined as number | undefined,
     queryFn: ({ pageParam, signal }) =>
       getAcademic<GlobalSearchResponseDto>(
         "/search",
-        { query: query.trim() || undefined, type, after: pageParam, limit: 10 },
+        { query: query.trim() || undefined, type, after: pageParam, limit },
         signal,
       ),
     getNextPageParam: (last, _pages, cursor) => nextSearchOffset(last, cursor),

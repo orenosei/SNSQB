@@ -9,11 +9,12 @@ import { TabBar } from "../../components/ui/TabBar";
 import { useToast } from "../../components/ui/Toast";
 import { CommentSection } from "../posts/Comments";
 import { type ApiEnvelope, errorMessage } from "../../lib/api";
-import { formatTime, validId } from "../../lib/cursor";
+import { formatTime } from "../../lib/cursor";
 import { useProfile } from "../profile/api";
 import { QuestionReport } from "./QuestionActions";
 import { rateQuestion, useQuestionStats, useRatings } from "./api";
 
+import { LearningScorePicker } from "./LearningScorePicker";
 import { ErrorReportReview } from "./ErrorReportReview";
 import type { MyInteractionDto } from "./types";
 
@@ -33,7 +34,6 @@ export function QuestionInsights({
   compact?: boolean;
 }) {
   const toast = useToast();
-  const ratingField = useId();
   const discussionPanel = useId();
   const ratingsPanel = useId();
   const insightsBody = useId();
@@ -42,7 +42,7 @@ export function QuestionInsights({
   const [visitedDiscussion, setVisitedDiscussion] = useState(false);
   const stats = useQuestionStats(questionId);
   const ratings = useRatings(questionId);
-  const [rating, setRating] = useState("4");
+  const [rating, setRating] = useState("");
   const [comment, setComment] = useState("");
   const client = useQueryClient();
   const reviewer = useProfile().data?.role === "LECTURER";
@@ -68,7 +68,7 @@ export function QuestionInsights({
   function submit(event: FormEvent) {
     event.preventDefault();
     if (
-      !mutation.isPending &&
+      !mutation.isPending && rating !== "" &&
       Number.isInteger(Number(rating)) &&
       Number(rating) >= 0 &&
       Number(rating) <= 4
@@ -160,30 +160,13 @@ export function QuestionInsights({
             onSubmit={submit}
             aria-label="Đánh giá câu hỏi"
           >
-            <fieldset className="question-rating-picker" disabled={mutation.isPending}>
-              <legend>Mức đánh giá</legend>
-              <div className="question-rating-options">
-                {[0, 1, 2, 3, 4].map((score) => (
-                  <label key={score} className={score > 0 && score <= Number(rating) ? "rating-selected" : undefined}>
-                    <input
-                      type="radio"
-                      name={ratingField}
-                      aria-label={`${score} / 4`}
-                      checked={Number(rating) === score}
-                      onChange={() => setRating(String(score))}
-                    />
-                    {score === 0 ? <span aria-hidden="true">0</span> : (
-                      <Star size={21} fill={score <= Number(rating) ? "currentColor" : "none"} aria-hidden="true" />
-                    )}
-                  </label>
-                ))}
-                <span className="question-rating-score">{rating}/4</span>
-              </div>
-            </fieldset>
+            <LearningScorePicker label="Mức đánh giá" value={rating} required
+              disabled={mutation.isPending} onChange={setRating} />
             <label>
               Nhận xét (tùy chọn)
               <textarea
-                rows={compact ? 2 : 3}
+                placeholder="Chia sẻ nhận xét về câu hỏi…"
+                rows={2}
                 maxLength={500}
                 value={comment}
                 onChange={(event) => setComment(event.target.value)}
@@ -192,7 +175,7 @@ export function QuestionInsights({
             </label>
             <button
               className={compact ? "button button-secondary" : "button button-primary"}
-              disabled={mutation.isPending}
+              disabled={mutation.isPending || rating === ""}
             >
               {mutation.isPending ? "Đang gửi…" : "Gửi đánh giá"}
             </button>
@@ -215,7 +198,7 @@ export function QuestionInsights({
             <p className="question-rating-status">Chưa có nhận xét.</p>
           )}
           {items.map((item, index) => {
-            const name = item.full_name || (validId(item.user_id) ? `Thành viên #${item.user_id}` : "Thành viên");
+            const name = item.full_name || "Thành viên";
             return (
               <article className="question-rating-reply" key={`${item.user_id}-${index}`}>
                 <Avatar name={item.full_name || item.username || "Thành viên"} url={item.avatar_url} />

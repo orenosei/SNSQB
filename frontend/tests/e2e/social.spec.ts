@@ -392,7 +392,7 @@ test("friend request is sent by one session and accepted by another", async ({
     await other.getByRole("button", { name: "Chấp nhận", exact: true }).click();
     expect((await accept).postDataJSON()).toEqual({ requester_id: 101 });
     await expect(
-      other.getByRole("heading", { name: "Danh sách đang trống" }),
+      other.getByRole("heading", { name: "Không có lời mời kết bạn." }),
     ).toBeVisible();
     await page.reload(); // This fixture has no refresh cookie, so the guard returns to login.
     await expect(page).toHaveURL("/login");
@@ -430,14 +430,14 @@ test("declines an incoming request and lists outgoing pending requests", async (
     .getByRole("button", { name: "Từ chối", exact: true })
     .click();
   await expect(
-    page.getByRole("heading", { name: "Danh sách đang trống" }),
+    page.getByRole("heading", { name: "Không có lời mời kết bạn." }),
   ).toBeVisible();
   state.requests.set(101, "PENDING");
   await page
-    .getByRole("tab", { name: "Đã gửi", exact: true })
+    .getByRole("button", { name: "Đã gửi", exact: true })
     .click();
   await expect(
-    page.getByText("Đang chờ phản hồi", { exact: true }),
+    page.getByRole("button", { name: "Rút lời mời", exact: true }),
   ).toBeVisible();
 });
 
@@ -479,7 +479,7 @@ test("block removes stale social content and unblock restores access without res
   ).toBeVisible();
   await page.getByRole("button", { name: "Chặn", exact: true }).click();
   await expect(page.getByRole("dialog")).toContainText(
-    "hủy kết bạn và hủy theo dõi hai chiều",
+    "hủy kết bạn và theo dõi hai chiều",
   );
   await page
     .getByRole("dialog")
@@ -498,7 +498,7 @@ test("block removes stale social content and unblock restores access without res
     .getByRole("button", { name: "Bỏ chặn", exact: true })
     .click();
   await expect(
-    page.getByRole("heading", { name: "Danh sách đang trống" }),
+    page.getByRole("heading", { name: "Bạn chưa chặn người dùng nào." }),
   ).toBeVisible();
   await goTo(page, "/users/202");
   await expect(
@@ -509,13 +509,13 @@ test("block removes stale social content and unblock restores access without res
   ).toBeEnabled();
 });
 
-test("searches only supported user/post types and follows offset pagination", async ({
+test("searches user and post results and follows offset pagination", async ({
   page,
 }) => {
   const state = socialState();
   await installSocialMock(page, state);
   await signIn(page);
-  await goTo(page, "/search");
+  await goTo(page, "/search?type=USER");
   await page.getByLabel("Từ khóa tìm kiếm").fill("Nam");
   const request = page.waitForRequest("**/search?**");
   await page.getByRole("button", { name: "Tìm kiếm", exact: true }).click();
@@ -525,16 +525,12 @@ test("searches only supported user/post types and follows offset pagination", as
   ).toBeVisible();
   await page.getByLabel("Từ khóa tìm kiếm").fill("về");
   await page.getByRole("button", { name: "Tìm kiếm", exact: true }).click();
-  await page.getByRole("tab", { name: "Bài viết", exact: true }).click();
+  const next = page.waitForRequest(request => request.url().includes("/search?") &&
+    new URL(request.url()).searchParams.get("after") === "1");
+  await page.getByRole("button", { name: "Bài viết", exact: true }).click();
   await expect(
     page.getByText("Cùng thảo luận về cấu trúc dữ liệu nhé!", { exact: true }),
   ).toBeVisible();
-  const next = page.waitForRequest(
-    (request) =>
-      request.url().includes("/search?") &&
-      new URL(request.url()).searchParams.get("after") === "1",
-  );
-  await page.getByRole("button", { name: "Xem thêm", exact: true }).click();
   await next;
   await expect(
     page.getByText("Một góc nhìn mới về thuật toán đồ thị.", { exact: true }),
@@ -577,7 +573,7 @@ test("feed empty/error, search error and mutation draft preservation are recover
   );
   await goTo(page, "/search?query=Nam&type=USER");
   await expect(
-    page.getByRole("heading", { name: "Khám phá & Tìm kiếm", exact: true }),
+    page.getByRole("heading", { name: "Khám phá", exact: true }),
   ).toBeVisible();
   await expect(page.getByRole("alert")).toBeVisible();
 });

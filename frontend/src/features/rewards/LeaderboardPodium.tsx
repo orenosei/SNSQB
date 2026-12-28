@@ -21,16 +21,16 @@ export function LeaderboardPodium({ places, compact = false }: {
         const name = entry.full_name || (compact ? entry.user_code || "Sinh viên" : "Người dùng");
         const content = <>
           <span className="sr-only">Hạng {entry.rank} </span>
-          {entry.rank === 1 && <Crown className="reward-podium-crown" size={compact ? 17 : 29} aria-hidden="true" />}
+          {entry.rank === 1 && <Crown className="reward-podium-crown" size={compact ? 17 : 23} aria-hidden="true" />}
           <span className="reward-podium-avatar"><Avatar name={name} url={entry.avatar_url} frame={entry.frame_url} /></span>
-          <strong className="reward-podium-name" title={compact ? name : undefined}>{name}</strong>
+          <strong className="reward-podium-name" title={name}>{name}</strong>
           {(entry.total_points != null || compact) && <span className="reward-podium-points">
-            {entry.total_points != null && <><strong>{compact ? leaderboardPoints.format(entry.total_points) : entry.total_points}</strong> điểm</>}
+            {entry.total_points != null && <><strong>{leaderboardPoints.format(entry.total_points)}</strong> điểm</>}
           </span>}
           <span className="reward-podium-base" aria-hidden="true">{entry.rank}</span>
         </>;
         const props = { className: "reward-podium-place", "data-place": entry.rank };
-        return compact && !validId(entry.user_id)
+        return !validId(entry.user_id)
           ? <div key={index} {...props}>{content}</div>
           : <Link key={index} {...props} to={`/users/${entry.user_id}`}>{content}</Link>;
       })}

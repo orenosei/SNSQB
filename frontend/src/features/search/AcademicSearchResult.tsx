@@ -5,12 +5,13 @@ import { validId } from "../../lib/cursor";
 import type { SearchResultItemDto } from "../social/types";
 import { QuestionContent, StatusBadge } from "../academic/components";
 import { QuestionInsights } from "../academic/QuestionInsights";
+import { SearchHighlight } from "./SearchHighlight";
 import { DiscussionToggle } from "../posts/DiscussionToggle";
 
 const difficultyLabels = { EASY: "Dễ", MEDIUM: "Trung bình", HARD: "Khó", UNCLASSIFIED: "Chưa phân loại" };
 const ratingFormat = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 1 });
 
-export function AcademicSearchResult({ item }: { item: SearchResultItemDto }) {
+export function AcademicSearchResult({ item, query = "", compact = false }: { item: SearchResultItemDto; query?: string; compact?: boolean }) {
   const { pathname, search } = useLocation();
   const [expanded, setExpanded] = useState(false);
   const [insights, setInsights] = useState(false);
@@ -22,7 +23,10 @@ export function AcademicSearchResult({ item }: { item: SearchResultItemDto }) {
       <article className="x-search-result explore-academic-result" data-expanded={expanded || undefined}>
         <span className="explore-result-icon"><FileQuestion size={19} aria-hidden="true" /></span>
         <div className="explore-result-content">
-          <h3>{question.content || "Câu hỏi"}</h3>
+          <h3><button type="button" className="explore-question-title" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+            <SearchHighlight text={question.content || "Câu hỏi"} query={query} />
+            <ChevronDown size={16} aria-hidden="true" />
+          </button></h3>
           <div className="explore-result-meta">
             {question.subject_name && <span className="explore-result-subject">{question.subject_name}</span>}
             {difficulty && <span>{difficulty}</span>}
@@ -31,15 +35,11 @@ export function AcademicSearchResult({ item }: { item: SearchResultItemDto }) {
             )}
             {question.status && <StatusBadge value={question.status} />}
             {question.confirmed_error && <span className="academic-badge status-rejected">Đã thu hồi do sai sót</span>}
-            {question.question_code && <span className="explore-result-code">{question.question_code}</span>}
           </div>
           <div className="explore-result-actions">
-            <button type="button" className="explore-result-toggle" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
-              {expanded ? "Thu gọn câu hỏi" : "Xem chi tiết câu hỏi"} <ChevronDown size={15} aria-hidden="true" />
-            </button>
-            {validId(question.session_id) && !question.confirmed_error && (
-              <Link className="explore-result-link" to={`/practice/${question.session_id}`} state={{ backTo: pathname + search }}>
-                Luyện tập <ArrowRight size={15} aria-hidden="true" />
+            {validId(question.session_id) && validId(question.question_id) && !question.confirmed_error && (
+              <Link className="explore-result-link" to={`/practice/${question.session_id}?question_id=${question.question_id}`} state={{ backTo: pathname + search }}>
+                Mở bộ tại câu này <ArrowRight size={15} aria-hidden="true" />
               </Link>
             )}
           </div>
@@ -80,14 +80,14 @@ export function AcademicSearchResult({ item }: { item: SearchResultItemDto }) {
   if (item.type === "SESSION" && item.session) {
     const session = item.session;
     return (
-      <article className="x-search-result explore-academic-result">
+      <article className="x-search-result explore-academic-result explore-collection">
         <span className="explore-result-icon"><Layers size={19} aria-hidden="true" /></span>
         <div className="explore-result-content">
-          <h3>{session.title || "Bộ câu hỏi"}</h3>
+          <h3><SearchHighlight text={session.title || "Bộ câu hỏi"} query={query} /></h3>
           <div className="explore-result-meta">
             {session.subject_name && <span>{session.subject_name}</span>}
             {session.question_count != null && <span>{session.question_count} câu hỏi</span>}
-            {session.status && <StatusBadge value={session.status} />}
+            {session.status && (!compact || session.status !== "RESOLVED") && <StatusBadge value={session.status} />}
           </div>
           {session.content && <p className="post-content">{session.content}</p>}
           {validId(session.session_id) && (
@@ -107,15 +107,15 @@ export function AcademicSearchResult({ item }: { item: SearchResultItemDto }) {
   }
   if (item.type === "SUBJECT" && item.subject)
     return (
-      <article className="x-search-result explore-academic-result">
+      <article className="x-search-result explore-academic-result explore-course">
         <span className="explore-result-icon"><BookOpen size={19} aria-hidden="true" /></span>
         <div className="explore-result-content">
-          <h3>{item.subject.subject_name || "Môn học"}</h3>
+          <h3><SearchHighlight text={item.subject.subject_name || "Môn học"} query={query} /></h3>
           {item.subject.subject_code && <span className="explore-result-code">{item.subject.subject_code}</span>}
           {validId(item.subject.subject_id) && (
             <Link className="explore-result-link" to={`/practice-catalog?subject=${item.subject.subject_id}`}
               state={{ backTo: pathname + search }}>
-              Xem bộ luyện tập theo môn <ArrowRight size={15} aria-hidden="true" />
+              Khám phá môn học <ArrowRight size={15} aria-hidden="true" />
             </Link>
           )}
         </div>

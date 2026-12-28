@@ -68,6 +68,10 @@ export const test = base.extend<{ apiMock: void }>({
           return route.fulfill({ json: ok(null) });
         if (path === "/users/me" && method === "GET")
           return route.fulfill({ json: ok(profile) });
+        if (path === "/sessions/my-enrolled-course-classes" && method === "GET")
+          return route.fulfill({ json: ok([]) });
+        if (path === "/games/leaderboard" && method === "GET")
+          return route.fulfill({ json: ok({ entries: [] }) });
         if (path === "/notifications" && method === "GET")
           return route.fulfill({
             json: ok({

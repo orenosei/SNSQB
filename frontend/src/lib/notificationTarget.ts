@@ -27,12 +27,18 @@ export function supportedDestination(value?: string): string | undefined {
 export function notificationDestination(item: NotificationDto, canReview = false) {
   if (item.metadata?.withdrawn) return;
   const target = item.target;
-  const explicit = supportedDestination(target?.url);
-  if (explicit && /^\/posts\/[1-9]\d*(?:[?#]|$)/.test(explicit)) return explicit;
-  if (target?.type === "POST" && validId(target.target_id)) return `/posts/${target.target_id}`;
-  if ((item.type === "NEW_COMMENT" || item.type === "COMMENT_REPLY") &&
-      validId(item.metadata?.source))
-    return `/comments/${item.metadata.source}`;
+  const supported = supportedDestination(target?.url);
+  const explicit = !canReview && supported?.startsWith("/lecturer/") ? undefined : supported;
+  const post = explicit && /^\/posts\/[1-9]\d*(?:[?#]|$)/.test(explicit) ? explicit :
+    target?.type === "POST" && validId(target.target_id) ? `/posts/${target.target_id}` : undefined;
+  const source = item.metadata?.source;
+  if ((item.type === "NEW_COMMENT" || item.type === "COMMENT_REPLY") && validId(source)) {
+    if (!post) return `/comments/${source}`;
+    const url = new URL(post, "https://snsqb.invalid");
+    url.searchParams.set("comment", String(source));
+    return url.pathname + url.search + url.hash;
+  }
+  if (post) return post;
   if (!target) {
     if (item.type === "FRIEND_REQUEST") return "/friends";
     if (item.type === "FRIEND_ACCEPTED" && validId(item.actor?.user_id))

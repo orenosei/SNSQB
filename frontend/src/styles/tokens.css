@@ -24,6 +24,7 @@
   --x-contrast-bg-hover: #272c30;
   --x-contrast-text: #ffffff;
 
+  --x-connection-accent: #7856bd;
   --x-like: #f91880;
   --x-like-tint: rgba(249, 24, 128, 0.1);
   --x-repost: #00ba7c;
@@ -45,9 +46,24 @@
   --x-font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --x-rail-width: 260px;
   --x-rail-compact-width: 80px;
-  --x-header-height: 3.5rem;
+  --x-chrome-height: 3.5rem;
+  --x-header-height: 4rem;
+  --x-page-title-size: 1.625rem;
+  --x-page-title-weight: 700;
+  --x-section-title-size: 1.125rem;
+  --x-section-title-weight: 600;
+  --x-card-title-size: 1rem;
+  --x-metadata-size: .8125rem;
+  --x-input-height: 2.75rem;
+  --x-tab-height: 3rem;
+  --x-tab-indicator-height: 3px;
+  --x-nav-icon-size: 1.5rem;
+  --x-action-icon-size: 1.25rem;
+  --x-avatar-size: 2.5rem;
+  --x-accent-ink: color-mix(in srgb, var(--x-accent) 68%, var(--x-text));
+  --x-nav-active: var(--x-accent-tint);
   --x-mobile-dock-clearance: 4rem;
-  --x-button-height: 2.25rem;
+  --x-button-height: 2.5rem;
   --x-button-font-size: .9375rem;
   --x-button-disabled-opacity: .5;
 
@@ -125,6 +141,7 @@
   --x-contrast-bg-hover: #d7dbdc;
   --x-contrast-text: #0f1419;
 
+  --x-connection-accent: #b69bef;
   --x-warning: #ffd400;
   --x-warning-tint: rgba(255, 212, 0, 0.12);
 

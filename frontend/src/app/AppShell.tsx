@@ -23,7 +23,6 @@ import {
   Trophy,
   UserRound,
   Users,
-  Video,
 } from "lucide-react";
 import { Link, NavLink, Outlet, useLocation, useMatches, useNavigate } from "react-router";
 import { Avatar } from "../components/Avatar";
@@ -33,7 +32,7 @@ import { Modal } from "../components/Modal";
 import { RightRail } from "../components/ui/RightRail";
 import { ChatConnectionProvider } from "../features/chat/ChatConnection";
 import { isAccessDenied } from "../lib/api";
-import { getNotifications } from "../features/notifications/api";
+import { getNotifications, useNotificationList } from "../features/notifications/api";
 import { pushConfigured } from "../features/notifications/firebaseConfig";
 import { useProfile } from "../features/profile/api";
 import { logout } from "../features/auth/api";
@@ -56,7 +55,6 @@ const drawerLearning = [
   { label: "Ngân hàng câu hỏi", icon: BookOpen, to: "/question-bank" },
   { label: "Kho luyện tập", icon: BookOpen, to: "/practice-catalog" },
   { label: "Bộ câu hỏi của tôi", icon: GraduationCap, to: "/submissions" },
-  { label: "Video bài giảng", icon: Video, to: "/videos" },
 ];
 
 const studentDrawerLearning = [
@@ -87,13 +85,16 @@ export function AppShell() {
   const profile = useProfile();
   const { isDark, toggleTheme } = useTheme();
   const themeLabel = isDark ? "Chuyển sang chế độ sáng" : "Chuyển sang chế độ tối";
+  const location = useLocation();
+  const inNotificationList = /^\/notifications\/?$/.test(location.pathname);
+  const notificationList = useNotificationList(false);
   const notifications = useQuery({
     queryKey: ["notifications", "badge"],
-    queryFn: () => getNotifications(),
-    refetchInterval: 30000,
+    queryFn: ({ signal }) => getNotifications(undefined, signal),
+    enabled: !inNotificationList,
+    refetchInterval: inNotificationList ? false : 30000,
   });
   const navigate = useNavigate();
-  const location = useLocation();
   const client = useQueryClient();
 
   const pushUserId = profile.data?.user_id;
@@ -119,11 +120,16 @@ export function AppShell() {
   const isLecturer = profile.data?.role === "LECTURER";
   const isStudent = profile.data?.role === "STUDENT";
   const learningHome = isStudent ? "/practice-catalog" : "/question-bank";
-  const studentHome = path === "/" && profile.data?.role === "STUDENT";
-  const unreadCount = isAccessDenied(notifications.error) ? 0 : notifications.data?.unread_count ?? 0;
+  const showStudentHighlights = profile.data?.role === "STUDENT" && /^\/(?:notifications|friends|me)?\/?$/.test(path);
+  const listCount = notificationList.data?.pages[0]?.unread_count;
+  const badgeCount = notifications.data?.unread_count;
+  const useListCount = inNotificationList || notificationList.dataUpdatedAt > notifications.dataUpdatedAt;
+  const unreadCount = isAccessDenied(useListCount ? notificationList.error : notifications.error)
+    ? 0
+    : useListCount ? listCount ?? badgeCount ?? 0 : badgeCount ?? 0;
   const teaching = path.startsWith("/lecturer/");
   const learningRoute = isLearningRoute(path);
-  const layout = (useMatches().at(-1)?.handle as { layout?: "workspace" | "messaging" } | undefined)?.layout ?? "social";
+  const layout = (useMatches().at(-1)?.handle as { layout?: "workspace" | "split-pane" } | undefined)?.layout ?? "social";
   const confirmedSearch = useRef("");
   useEffect(() => {
     if (exploring) confirmedSearch.current = new URLSearchParams(location.search).get("query") ?? "";
@@ -273,7 +279,13 @@ export function AppShell() {
         <aside className="x-left-rail" aria-label="Điều hướng chính">
           <div className="x-left-top">
             <Link to="/" className="x-brand-pill" aria-label="SNSQB — Trang chủ">
-              <img src="/logo-cat.png" alt="SNSQB" className="x-brand-cat-img" />
+              <picture>
+                <source
+                  media="(min-width: 1280px)"
+                  srcSet={isDark ? "/logo-full-dark.png" : "/logo-full-light.png"}
+                />
+                <img src="/logo-cat.png" alt="" className="x-brand-cat-img" />
+              </picture>
             </Link>
 
             <nav className="x-nav-list" aria-label="Menu điều hướng">
@@ -330,7 +342,6 @@ export function AppShell() {
                     <Avatar name={profile.data?.full_name} url={profile.data?.avatar_url} frame={profile.data?.frame_url} />
                     <span className="x-account-meta"><strong>{profile.data?.full_name || "Trang cá nhân"}</strong><span>{roleHandle}</span></span>
                   </span>
-                  <MoreHorizontal size={18} className="x-account-more" aria-hidden="true" />
                 </AccountMenu.Trigger>
                 <AccountMenu.Portal>
                   <AccountMenu.Content className="x-lecturer-account-menu" side="top" align="start" sideOffset={8}>
@@ -367,7 +378,6 @@ export function AppShell() {
                   <span>{roleHandle}</span>
                 </div>
               </div>
-              <MoreHorizontal size={18} className="x-account-more" />
             </Link>}
           </div>
         </aside>
@@ -414,7 +424,7 @@ export function AppShell() {
         {overlayPost && <PostOverlay key={overlayPost} id={overlayPost} editing={overlayParams.get("editPost") === "1"} />}
 
         {/* Right Context Rail (Hidden on Wide Workspaces & < 1024px) */}
-        {layout === "social" && <RightRail lecturer={isLecturer} studyHighlights={studentHome ? <StudentFeedRail /> : undefined} searchQuery={confirmedSearch.current} />}
+        {layout === "social" && <RightRail lecturer={isLecturer} studyHighlights={showStudentHighlights ? <StudentFeedRail /> : undefined} searchQuery={confirmedSearch.current} />}
 
         {/* Mobile Bottom Dock & FAB */}
         <nav className="x-mobile-dock" aria-label="Điều hướng nhanh">

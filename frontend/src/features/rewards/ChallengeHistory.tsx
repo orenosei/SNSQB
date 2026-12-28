@@ -157,26 +157,28 @@ export function ChallengeHistory() {
       {history.isError && <QueryError error={history.error} retry={() => void history.refetch()} />}
       {history.isSuccess && !visible.length && <EmptyState title={entries.length ? "Trang này không có lượt phù hợp" : "Chưa có lượt tham gia"} />}
         {!!visible.length && (
-          <ul className="rewards-list reward-history-list">
+          <ul className="reward-history-list" aria-label="Các lượt tham gia thử thách">
             {visible.map((item) => {
               const outcome = predictionOutcome(item);
               return (
-                <li key={item.prediction_id} className="surface rewards-row">
+                <li key={item.prediction_id} className="surface reward-history-entry">
                   <span className="reward-icon"><CalendarDays size={21} aria-hidden="true" /></span>
-                  <div>
+                  <div className="reward-history-details">
                     <strong>
                       {gameNames[item.game_type || ""] || "Dự đoán"}
                     </strong>
-                    <div className="muted">
-                      {item.created_at && `Tham gia ${formatTime(item.created_at)}`}
-                      {item.resolved_at ? ` · Chốt lúc ${formatTime(item.resolved_at)}` : ""}
-                    </div>
+                    {(item.created_at || item.resolved_at) && (
+                      <div className="muted reward-history-dates">
+                        {item.created_at && <span>Tham gia {formatTime(item.created_at)}</span>}
+                        {item.resolved_at && <span>Chốt lúc {formatTime(item.resolved_at)}</span>}
+                      </div>
+                    )}
                     {item.target_date && item.game_type === "GAME_1_PARTICIPANTS" && (
                       <div className="muted">Dự đoán cho ngày {formatDateOnly(item.target_date)}</div>
                     )}
                     <PredictionDetails item={item} />
                   </div>
-                  <span className={`academic-badge rewards-end ${outcome.tone}`}>
+                  <span className={`academic-badge reward-history-status ${outcome.tone}`}>
                     {outcome.label}
                   </span>
                 </li>

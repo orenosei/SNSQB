@@ -166,6 +166,7 @@ export interface FriendDto {
 }
 
 export interface FriendListResponseDto {
+  next_cursor?: string | null;
   items?: Array<FriendDto>;
   pagination?: CursorPaginationDto;
   total_friends?: number;
@@ -179,6 +180,7 @@ export interface FriendRequestSentDto {
 }
 
 export interface FriendRequestSentListResponseDto {
+  next_cursor?: string | null;
   items?: Array<FriendRequestSentDto>;
   pagination?: CursorPaginationDto;
   total_sent?: number;
@@ -192,6 +194,7 @@ export interface FriendRequestReceivedDto {
 }
 
 export interface FriendRequestReceivedListResponseDto {
+  next_cursor?: string | null;
   items?: Array<FriendRequestReceivedDto>;
   pagination?: CursorPaginationDto;
   total_pending?: number;
@@ -231,6 +234,7 @@ export interface FollowingUserDto {
 }
 
 export interface FollowingListResponseDto {
+  next_cursor?: string | null;
   items?: Array<FollowingUserDto>;
   pagination?: CursorPaginationDto;
   total_following?: number;
@@ -250,6 +254,7 @@ export interface FollowerUserDto {
 }
 
 export interface FollowerListResponseDto {
+  next_cursor?: string | null;
   items?: Array<FollowerUserDto>;
   pagination?: CursorPaginationDto;
   total_followers?: number;
@@ -287,6 +292,7 @@ export interface BlockedUserDto {
 }
 
 export interface BlockedListResponseDto {
+  next_cursor?: string | null;
   items?: Array<BlockedUserDto>;
   pagination?: CursorPaginationDto;
   total_blocked?: number;

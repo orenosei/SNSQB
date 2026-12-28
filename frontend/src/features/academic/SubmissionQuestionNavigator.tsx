@@ -24,17 +24,19 @@ export function SubmissionQuestionNavigator({ navigatorRef, entries, issues, act
     if (!list || !current) return;
     const bounds = list.getBoundingClientRect();
     const row = current.getBoundingClientRect();
+    if (row.right > bounds.right) list.scrollLeft += row.right - bounds.right;
+    else if (row.left < bounds.left) list.scrollLeft -= bounds.left - row.left;
     if (row.bottom > bounds.bottom) list.scrollTop += row.bottom - bounds.bottom;
     else if (row.top < bounds.top) list.scrollTop -= bounds.top - row.top;
   }, [activeKey]);
 
   return (
     <nav ref={navigatorRef} className="submission-editor-navigator" aria-labelledby="submission-navigator-heading">
-      <h2 id="submission-navigator-heading">Mục lục câu hỏi</h2>
+      <h2 id="submission-navigator-heading" className="learning-result-heading">Mục lục câu hỏi</h2>
       <p className="submission-editor-progress"><strong>{complete}/{entries.length}</strong> câu đủ thông tin</p>
       <progress className="submission-editor-progress-bar" value={complete} max={Math.max(entries.length, 1)}
         aria-label="Số câu đủ thông tin" />
-      <p className="learning-list-meta">{humanTotal} tự biên soạn · {llmTotal} từ AI</p>
+      <p className="learning-list-meta submission-editor-source-count">{humanTotal} tự biên soạn · {llmTotal} từ AI</p>
       <ol ref={listRef} aria-label="Các câu hỏi của bộ">
         {entries.map(({ key, question }, index) => {
           const hasContent = !!question.content.trim();

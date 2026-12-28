@@ -1,4 +1,4 @@
-import { ChevronRight, Video } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { Link, useLocation } from "react-router";
 import { Loading } from "../../components/Feedback";
 import { QueryError } from "../../components/SocialFeedback";
@@ -47,10 +47,6 @@ export function LearningSubjects() {
       ) : (
         <p className="x-learning-subject-empty">Chưa có môn học</p>
       )}
-      <Link to="/videos" className="x-widget-row x-learning-videos">
-        <Video size={17} aria-hidden="true" />
-        Video bài giảng
-      </Link>
     </section>
   );
 }

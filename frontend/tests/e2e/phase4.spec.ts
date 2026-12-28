@@ -137,7 +137,9 @@ test("notifications badge and mark as read workflows", async ({ page }) => {
   const read = page.waitForRequest((req) =>
     req.url().endsWith("/notifications/91/read"),
   );
-  await page.getByRole("button", { name: "Đã đọc", exact: true }).click();
+  await page.getByRole("button", { name: "Tùy chọn: Bạn có lời mời kết bạn" }).click();
+  await page.getByRole("menuitem", { name: "Đánh dấu đã đọc" }).click();
   await read;
-  await expect(page.getByText("Bạn đã xem hết thông báo")).toBeVisible();
+  await page.getByRole("button", { name: /^Chưa đọc/ }).click();
+  await expect(page.getByText("Bạn đã đọc tất cả thông báo.")).toBeVisible();
 });

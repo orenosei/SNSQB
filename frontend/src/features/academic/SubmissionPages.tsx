@@ -1,14 +1,13 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { BookOpen, Flag, Pencil, Plus, Trash2 } from "lucide-react";
 import { Button } from "../../components/teaching/ui/button";
 import { SearchForm } from "../../components/SearchForm";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { ErrorNotice, Loading } from "../../components/Feedback";
 import {
   EmptyState,
-  LoadMore,
   QueryError,
 } from "../../components/SocialFeedback";
 import { OverflowActions } from "../../components/ui/OverflowActions";
@@ -29,7 +28,8 @@ import {
 } from "./api";
 import { AcademicPage, QuestionContent, QuestionRejectionReason, StatusBadge, SubjectSelect } from "./components";
 import { LearningSessionStatus } from "./LearningSessionStatus";
-import { LearningQuestionSetCard } from "./LearningQuestionSetCard";
+import { LearningPagination, useLearningPage } from "./LearningPagination";
+import { LearningQuestionSetCard, LearningSetSkeletons } from "./LearningQuestionSetCard";
 import { SubmissionOverview, SubmissionQuestionIndex, SubmissionQuestions } from "./SubmissionReviewContent";
 import { QuestionSetRow } from "./QuestionSetRow";
 import { CommentSection } from "../posts/Comments";
@@ -52,14 +52,15 @@ export function SubmissionsPage() {
   const collections = new URLSearchParams(params);
   collections.delete("tab");
   const reportsParams = new URLSearchParams(collections);
+  reportsParams.delete("page");
   reportsParams.set("tab", "error-reports");
   return (
     <AcademicPage tabsOnly className={student ? "learning-set-page learning-submissions" : undefined}>
       {student && (
-        <div className="learning-contribution-tabs">
-          <TabBar variant="segmented" ariaLabel="Đóng góp của tôi" activeId={reports ? "reports" : "collections"} tabs={[
-            { id: "collections", label: "Bộ câu hỏi", to: collections.size ? `/submissions?${collections}` : "/submissions" },
-            { id: "reports", label: "Báo lỗi của tôi", to: `/submissions?${reportsParams}` },
+        <div className="learning-subnav learning-contribution-nav">
+          <TabBar variant="pill" ariaLabel="Đóng góp của tôi" activeId={reports ? "reports" : "collections"} tabs={[
+            { id: "collections", label: "Bộ câu hỏi", icon: <BookOpen size={16} aria-hidden="true" />, to: collections.size ? `/submissions?${collections}` : "/submissions" },
+            { id: "reports", label: "Báo lỗi của tôi", icon: <Flag size={16} aria-hidden="true" />, to: `/submissions?${reportsParams}` },
           ]} />
         </div>
       )}
@@ -82,7 +83,8 @@ function SubmissionCollections({ student }: { student: boolean }) {
     true,
     q || undefined,
   );
-  const items = query.data?.pages.flatMap((page) => page.contents || []) || [];
+  const paging = useLearningPage(query.data?.pages);
+  const items = paging.page?.contents ?? [];
   const seen = new Set<number>();
   const visibleItems = student ? items.filter((item) => {
     if (!validId(item.session_id)) return true;
@@ -94,6 +96,7 @@ function SubmissionCollections({ student }: { student: boolean }) {
 
   function submitSearch(value: string) {
     const next = new URLSearchParams(params);
+    next.delete("page");
     if (value.trim()) next.set("q", value.trim());
     else next.delete("q");
     setParams(next);
@@ -101,9 +104,11 @@ function SubmissionCollections({ student }: { student: boolean }) {
 
   return (
     <>
+      <div ref={paging.top} className="learning-page-anchor" />
+      <section className={student ? "learning-filter-panel" : undefined} aria-label="Lọc bộ câu hỏi đã đóng góp">
       <div className={student ? "x-academic-toolbar learning-practice-toolbar" : "x-academic-toolbar"}>
         {student && <SearchForm compact searchInput maxLength={200} label="Tìm bộ câu hỏi đã đóng góp"
-          placeholder="Tên bộ, mã bộ hoặc môn học" value={draft} onChange={setDraft}
+          placeholder="Tên bộ hoặc môn học" value={draft} onChange={setDraft}
           onSubmit={(event) => {
             event.preventDefault();
             submitSearch(draft);
@@ -146,6 +151,7 @@ function SubmissionCollections({ student }: { student: boolean }) {
           Tạo bộ câu hỏi
         </Link>}
       </div>
+      </section>
       {!student && <form key={q} className="academic-filters" onSubmit={(event) => {
         event.preventDefault();
         submitSearch(String(new FormData(event.currentTarget).get("q") || ""));
@@ -162,13 +168,13 @@ function SubmissionCollections({ student }: { student: boolean }) {
         />
       )}
       {query.isPending ? (
-        <Loading label="Đang tải bộ câu hỏi…" />
+        <LearningSetSkeletons label="Đang tải bộ câu hỏi…" list />
       ) : (
         <>
           {!items.length && !query.isError && (
             <EmptyState title="Chưa có bộ câu hỏi phù hợp" />
           )}
-          <div className={student ? "learning-set-grid" : "x-post-list"}>
+          <div className={student ? "learning-contribution-list" : "x-post-list"}>
             {visibleItems.map((session, index) => student ? (
               <LearningQuestionSetCard key={validId(session.session_id) ? session.session_id : `submission-${index}`}
                 backTo={backTo} submission set={{
@@ -186,7 +192,7 @@ function SubmissionCollections({ student }: { student: boolean }) {
             ) : (
               <QuestionSetRow
                 key={session.session_id || index}
-                title={session.title || session.session_code || "Bộ câu hỏi"}
+                title={session.title || "Bộ câu hỏi"}
                 description={session.content}
                 subject={session.subject_name}
                 questionCount={session.question_counts}
@@ -205,11 +211,8 @@ function SubmissionCollections({ student }: { student: boolean }) {
               retry={() => void (query.isFetchNextPageError ? query.fetchNextPage() : query.refetch())}
             />
           )}
-          <LoadMore
-            hasNext={!!query.hasNextPage}
-            pending={query.isFetchingNextPage}
-            load={() => void query.fetchNextPage()}
-          />
+          <LearningPagination {...paging} hasNext={!!query.hasNextPage} busy={query.isFetching}
+            load={() => query.fetchNextPage()} />
         </>
       )}
       {!student && <p className="academic-help">
@@ -249,7 +252,7 @@ export function SubmissionDetailPage() {
     <div className="x-submission-actions">
       {student && data.status && <LearningSessionStatus value={data.status} />}
       <Button asChild variant={student && personalPractice ? "secondary" : "primary"}>
-        <Link to={`/practice/${id}`}>
+        <Link to={`/practice/${id}`} state={{ backTo: `/submissions/${id}` }}>
           {student && personalPractice ? "Luyện tập cá nhân" : "Mở luyện tập"}
         </Link>
       </Button>
@@ -303,7 +306,6 @@ export function SubmissionDetailPage() {
             <div>
               <p className="eyebrow text-brand">{query.data.subject_name}</p>
               <h2>{query.data.title || "Bộ câu hỏi"}</h2>
-              <p className="muted">{query.data.session_code}</p>
             </div>
             {actions}
           </div>

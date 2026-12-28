@@ -47,6 +47,7 @@ test("creates a chat group using candidates and opens its member roster", async 
   );
   await signIn(page);
   await goTo(page, "/chat");
+  await page.getByRole("button", { name: "Soạn mới" }).click();
   await page.getByRole("button", { name: "Tạo nhóm", exact: true }).click();
   const form = page.getByRole("dialog", { name: "Tạo nhóm trò chuyện" });
   await form.getByLabel("Tên nhóm").fill("Nhóm môn Web");
@@ -104,7 +105,8 @@ test("opens the hidden chat only after server accepts its PIN and clears it on l
   );
   await signIn(page);
   await goTo(page, "/chat");
-  await page.getByRole("button", { name: "Kho chat ẩn" }).click();
+  await page.getByRole("button", { name: "Tùy chọn hộp thư" }).click();
+  await page.getByRole("menuitem", { name: "Chat ẩn", exact: true }).click();
   await page.getByLabel("PIN kho chat").fill("123456");
   await page.getByRole("button", { name: "Mở khóa", exact: true }).click();
   await page.getByRole("button", { name: "Cuộc trò chuyện bí mật" }).click();
@@ -117,7 +119,8 @@ test("opens the hidden chat only after server accepts its PIN and clears it on l
     await page
       .getByRole("button", { name: "Trở về danh sách hội thoại" })
       .click();
-  await page.getByRole("button", { name: "Kho chat ẩn" }).click();
+  await page.getByRole("button", { name: "Tùy chọn hộp thư" }).click();
+  await page.getByRole("menuitem", { name: "Chat ẩn", exact: true }).click();
   await page.getByRole("button", { name: "Khóa kho chat" }).click();
   await expect(page.getByLabel("PIN kho chat")).toBeVisible();
   await expect(page.getByText("Nội dung riêng tư")).toHaveCount(0);

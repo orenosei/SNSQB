@@ -1,37 +1,20 @@
-import { Link } from "react-router";
+import { ArrowLeft } from "lucide-react";
+import { Link, useLocation } from "react-router";
 
-export function PracticeModeNav({ mode, term, subject }: {
-  mode: "catalog" | "questions" | "bank-sets";
+export function PracticeModeNav({ mode, term }: {
+  mode: "questions" | "bank-sets";
   term: string;
-  subject?: number;
 }) {
-  const catalog = new URLSearchParams();
-  if (term) catalog.set("q", term);
-  if (subject !== undefined) catalog.set("subject", String(subject));
-  function bank(type: "QUESTION" | "SESSION") {
-    const params = new URLSearchParams({ type });
-    if (term) params.set("query", term);
-    return `/question-bank?${params}`;
-  }
+  const { state } = useLocation();
+  const incoming = state?.catalogReturn;
+  const catalogUrl = typeof incoming === "string" && /^\/practice-catalog(?:\?|$)/.test(incoming)
+    ? incoming
+    : mode === "bank-sets" && term ? `/practice-catalog?${new URLSearchParams({ q: term })}` : "/practice-catalog";
 
-  const modes = [
-    { label: "Bộ câu hỏi", to: catalog.size ? `/practice-catalog?${catalog}` : "/practice-catalog", active: mode !== "questions", current: mode === "catalog" },
-    { label: "Câu hỏi lẻ", to: bank("QUESTION"), active: mode === "questions", current: mode === "questions" },
-  ];
-
-  return (
-    <nav className="learning-practice-modes" aria-label="Chế độ luyện tập">
-      <div className="learning-practice-mode-links">
-        {modes.map(({ label, to, active, current }) => (
-          <Link key={label} className="learning-practice-mode" to={to}
-            data-active={active || undefined} aria-current={current ? "page" : undefined}>
-            <span className="learning-practice-mode-sizer" aria-hidden="true">{label}</span>
-            <span>{label}</span>
-          </Link>
-        ))}
-      </div>
-      {mode === "bank-sets" ? <span className="learning-practice-source">Nguồn: Ngân hàng câu hỏi</span>
-        : <Link className="learning-practice-source text-button" to={bank("SESSION")}>Tìm thêm bộ câu hỏi</Link>}
-    </nav>
-  );
+  return <div className="learning-subnav learning-bank-return">
+    <Link className="button button-secondary" to={catalogUrl}>
+      <ArrowLeft size={16} aria-hidden="true" /> Về kho luyện tập
+    </Link>
+    <h2>{mode === "questions" ? "Tìm theo câu hỏi" : "Tìm kiếm bộ câu hỏi"}</h2>
+  </div>;
 }

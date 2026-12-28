@@ -22,7 +22,7 @@ export function TabBar({
   activeId?: string;
   onChange?: (id: string) => void;
   ariaLabel?: string;
-  variant?: "primary" | "segmented";
+  variant?: "primary" | "segmented" | "pill";
 }) {
   function handleTabKey(event: KeyboardEvent<HTMLDivElement>) {
     if (event.altKey || event.ctrlKey || event.metaKey) return;
@@ -54,7 +54,7 @@ export function TabBar({
 
   const hasLinks = tabs.some(tab => tab.to);
   const hasPanels = tabs.some(tab => tab.panelId);
-  const className = `x-tabs${variant === "segmented" ? " x-tabs-segmented" : ""}`;
+  const className = `x-tabs${variant === "primary" ? "" : ` x-tabs-${variant}`}`;
   function renderItem(tab: TabItem) {
     const isActive = activeId === tab.id;
     const className = `x-tab ${isActive ? "x-tab-active" : ""}`;
@@ -106,7 +106,7 @@ export function TabBar({
         aria-selected={tab.panelId ? isActive : undefined}
         aria-pressed={tab.panelId ? undefined : isActive}
         aria-controls={tab.panelId}
-        tabIndex={isActive || activeId === undefined ? 0 : -1}
+        tabIndex={!tab.panelId || isActive || activeId === undefined ? 0 : -1}
         className={className}
         onClick={() => onChange?.(tab.id)}
       >

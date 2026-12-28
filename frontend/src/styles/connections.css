@@ -1,0 +1,48 @@
+.connections-page { --connections-avatar: 52px; }
+.connections-subnav { padding: var(--space-3) var(--x-page-gutter); }
+.connections-page .x-user-row {
+  align-items: center;
+  padding-block: var(--space-3);
+}
+.connections-page .x-user-row-main { align-items: center; }
+.connections-page .x-user-row .avatar { width: var(--connections-avatar); height: var(--connections-avatar); }
+.connections-page .x-user-row-info strong {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.connections-page .x-user-row-info p { line-height: 1.4; }
+.connections-page .x-user-row-actions { flex: none; align-items: center; gap: var(--space-2); }
+.connections-page .x-user-row-actions:empty { display: none; }
+.connections-page .x-user-row-actions .button { min-height: 34px; padding-inline: var(--space-3); font-size: .8125rem; }
+.connections-page .connection-entry > .notice { margin: var(--space-2) var(--x-page-gutter); }
+.connections-empty {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  padding: 3rem var(--x-page-gutter);
+  color: var(--x-text-muted);
+  text-align: center;
+}
+.connections-empty h2 { margin: 0; color: var(--x-text); font-size: var(--x-card-title-size); font-weight: 600; }
+.connections-empty svg { color: var(--x-accent-ink); }
+.connections-skeleton > div {
+  display: grid;
+  grid-template-columns: var(--connections-avatar) minmax(0, 1fr);
+  align-items: center;
+  gap: 6px var(--space-3);
+  padding: var(--space-3) var(--x-page-gutter);
+}
+.connections-skeleton :is(i, span) { background: var(--x-surface-input); border-radius: var(--x-radius-pill); }
+.connections-skeleton i { height: var(--connections-avatar); grid-row: span 2; }
+.connections-skeleton span { height: 9px; width: 48%; }
+.connections-skeleton span:last-child { width: 30%; }
+.connections-menu [data-disabled] { opacity: .5; }
+@media (max-width: 450px) {
+  .connections-page { --connections-avatar: 48px; }
+  .connections-page .x-user-row { flex-wrap: wrap; gap: var(--space-2); }
+  .connections-page .x-user-row-main { flex: 1 1 130px; }
+  .connections-page .x-user-row-actions { margin-inline-start: auto; }
+}

@@ -341,13 +341,13 @@ export function MyErrorReports() {
   if (reports.error) return <QueryError error={reports.error} retry={() => void reports.refetch()} />;
   if (reports.isPending) return <Loading label="Đang tải lịch sử báo lỗi…" />;
   return (
-    <section className="x-report-panel">
+    <section className="x-report-panel learning-my-reports" aria-label="Lịch sử báo lỗi">
       {!reports.data.items?.length && (
         <EmptyState
           title="Bạn chưa gửi báo lỗi câu hỏi nào"
           action={
             <Link className="button button-primary" to="/practice-catalog">
-              Luyện tập câu hỏi
+              Về kho luyện tập
             </Link>
           }
         />
@@ -356,8 +356,9 @@ export function MyErrorReports() {
         {reports.data.items?.map((item, index) => (
           <article key={item.question_id ?? index} className="x-report-item">
             <div className="x-report-item-header">
-              <p className="x-question-set-meta">
-                {[item.question_id && `Câu #${item.question_id}`, item.subject_name, item.submitted_at && formatTime(item.submitted_at)].filter(Boolean).join(" · ")}
+              <p className="x-question-set-meta learning-report-meta">
+                <Flag size={15} aria-hidden="true" />
+                {[item.subject_name, item.submitted_at && formatTime(item.submitted_at)].filter(Boolean).join(" · ")}
               </p>
               <span
                 className={`academic-badge ${
@@ -368,6 +369,7 @@ export function MyErrorReports() {
                       : "status-unknown"
                 }`}
               >
+                {item.reviewed === true ? <Check size={14} aria-hidden="true" /> : item.reviewed === false ? <Clock3 size={14} aria-hidden="true" /> : null}
                 {item.reviewed === true ? "Đã xử lý" : item.reviewed === false ? "Chờ xử lý" : "Chưa rõ trạng thái"}
               </span>
             </div>
