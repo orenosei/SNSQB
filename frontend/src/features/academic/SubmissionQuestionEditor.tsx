@@ -147,6 +147,7 @@ export function SubmissionQuestionEditor({ value, disabled, confidenceRequired, 
                       <ImagePlus size={17} aria-hidden="true" />
                     </Button>
                   </Tooltip>
+                  {value.options.length > 2 && (
                   <Tooltip label={`Gỡ phương án ${key}`}>
                     <Button type="button" variant="ghost" className="submission-editor-destructive"
                       aria-label={`Gỡ phương án ${key}`}
@@ -157,6 +158,7 @@ export function SubmissionQuestionEditor({ value, disabled, confidenceRequired, 
                       <Trash2 size={16} aria-hidden="true" />
                     </Button>
                   </Tooltip>
+                  )}
                 </div>
                 <div id={mediaId} className="submission-option-image" hidden={!imageOpen}>
                   <Input type="url" placeholder="https://…" value={option.media_url || ""}

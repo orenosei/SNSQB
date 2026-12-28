@@ -28,17 +28,17 @@ for (const outcome of ["success", "conflict", "forbidden"] as const) {
     });
     await signIn(page);
     await goTo(page, "/lecturer/reviews");
-    await page.getByRole("button", { name: "Báo lỗi chờ duyệt" }).click();
-    await page.getByRole("button", { name: "Câu đang xét" }).click();
+    await page.getByRole("tab", { name: /Báo lỗi câu hỏi/ }).click();
+    await expect(page.getByText("Câu đang xét").first()).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     const report = page.getByRole("article").filter({ hasText: "Phiếu B" });
     await report.getByRole("textbox").fill("Đã đối chiếu");
-    await report.getByRole("button", { name: outcome === "success" ? "Xác nhận có lỗi" : "Bác báo lỗi" }).click();
+    await report.getByRole("button", { name: outcome === "success" ? "Xác nhận có lỗi" : "Từ chối" }).click();
     if (outcome === "forbidden") {
-      await expect(report.getByRole("button", { name: "Bác báo lỗi" })).toBeDisabled();
+      await expect(report.getByRole("button", { name: "Từ chối" })).toBeDisabled();
       await expect(page.getByRole("alert").filter({ hasText: "không có quyền" })).toBeVisible();
     } else {
-      await expect(report.getByText(outcome === "success" ? "Đã xác nhận" : "Đã bác bỏ")).toBeVisible();
+      await expect(report.getByText(outcome === "success" ? "Đã xác nhận" : "Đã từ chối")).toBeVisible();
       await expect(report.getByRole("button")).toHaveCount(0);
     }
     await expect(page.getByRole("article").filter({ hasText: "Phiếu A" }).getByText("Chờ duyệt")).toBeVisible();

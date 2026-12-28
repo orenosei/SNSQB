@@ -1,4 +1,6 @@
-import { BookOpen, Check, ChevronDown, Clock3, Flag, RefreshCw, X } from "lucide-react";
+import { RefreshButton } from "./RefreshButton";
+import { useLiveSearch } from "../../lib/useLiveSearch";
+import { Check, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import axios from "axios";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -20,7 +22,7 @@ import { useAssignedClasses } from "../course-classes/api";
 import { QuestionContent } from "./components";
 import { ReviewQuestionPreview } from "./ReviewQuestionPreview";
 
-const statuses = { PENDING: "Chờ duyệt", CONFIRMED: "Đã xác nhận", REJECTED: "Đã bác bỏ" };
+const statuses = { PENDING: "Chờ duyệt", CONFIRMED: "Đã xác nhận", REJECTED: "Đã từ chối" };
 const statusBadgeClass: Record<string, string> = {
   PENDING: "status-pending",
   CONFIRMED: "status-approved",
@@ -60,7 +62,7 @@ function ReportDecision({ report, disabled, submit }: {
                 onClick={() => submit({ report_key: key, confirmed, notes: notes.trim() })}
               >
                 {confirmed ? <Check size={16} aria-hidden="true" /> : <X size={16} aria-hidden="true" />}
-                {confirmed ? "Xác nhận có lỗi" : "Bác báo lỗi"}
+                {confirmed ? "Xác nhận có lỗi" : "Từ chối"}
               </Button>
             ))}
           </div>
@@ -70,7 +72,15 @@ function ReportDecision({ report, disabled, submit }: {
   );
 }
 
-export function ErrorReportReview({ questionId, initiallyOpen = false, embedded = false, workspace = embedded, rowContent, rowReportCount }: { questionId: number; initiallyOpen?: boolean; embedded?: boolean; workspace?: boolean; rowContent?: string; rowReportCount?: number }) {
+export function ErrorReportReview({ questionId, initiallyOpen = false, embedded = false, workspace = embedded, subject, classCode, fallbackContent }: {
+  questionId: number;
+  initiallyOpen?: boolean;
+  embedded?: boolean;
+  workspace?: boolean;
+  subject?: string;
+  classCode?: string;
+  fallbackContent?: string;
+}) {
   const [open, setOpen] = useState(initiallyOpen);
   const client = useQueryClient();
   const detail = useQuery({
@@ -102,8 +112,16 @@ export function ErrorReportReview({ questionId, initiallyOpen = false, embedded 
         {review.isSuccess && <p role="status" className="notice notice-success">Đã ghi nhận kết quả xem xét báo lỗi.</p>}
         {detail.error ? <QueryError error={detail.error} retry={() => void detail.refetch()} /> :
           detail.isPending ? <Loading label="Đang tải phiếu…" /> : <div className="moderation-report-detail">
-            <div className="moderation-original"><h3>Câu hỏi gốc</h3>
-            {workspace ? <ReviewQuestionPreview question={detail.data} showStatement={!rowContent || rowContent !== detail.data.content} /> : <>
+            <div className="moderation-original">
+            {workspace ? <>
+              <h3>{[detail.data.subject_name || subject, detail.data.class_code || classCode].filter(Boolean).join(" · ") || `Câu hỏi #${questionId}`}</h3>
+              <ReviewQuestionPreview question={{
+                ...detail.data,
+                content: detail.data.content || fallbackContent,
+                image_urls: detail.data.image_urls,
+                explanation: detail.data.explanation,
+              }} inlineCorrect showAuthorLabel={false} />
+            </> : <>
               <QuestionContent content={detail.data.content} images={detail.data.image_urls} options={detail.data.options} reveal />
               {detail.data.explanation && <p className="academic-help">Giải thích: {detail.data.explanation}</p>}
             </>}
@@ -114,7 +132,7 @@ export function ErrorReportReview({ questionId, initiallyOpen = false, embedded 
             )}
             </div>
             <div className="moderation-tickets">
-              <h3>{rowReportCount === detail.data.reports?.length && rowReportCount != null ? "Phiếu báo lỗi" : `${detail.data.reports?.length ?? 0} phiếu báo lỗi`}</h3>
+              <h3>{detail.data.reports?.length ?? 0} báo lỗi · {detail.data.reports?.filter(report => report.status === "PENDING").length ?? 0} chờ duyệt</h3>
             {!detail.data.reports?.length && <EmptyState title="Chưa có phiếu báo lỗi" />}
             {detail.data.reports?.map((report, index) =>
               <ReportDecision key={report.report_key ?? index} report={report}
@@ -168,9 +186,10 @@ export function ErrorReportGroups() {
     class_id: routeId(params.get("reportClass") || undefined),
     page: routeId(params.get("reportPage") || undefined) ?? 0,
   };
+  const liveSearch = useLiveSearch(term, value => update({ q: value }));
   const [search, setSearch] = useState(term);
   useEffect(() => setSearch(term), [term]);
-  const [question, setQuestion] = useState<number>();
+
   const classes = useAssignedClasses();
   const counts = useQuery({
     queryKey: [...errorReportsKey, "counts"],
@@ -182,7 +201,6 @@ export function ErrorReportGroups() {
   });
 
   function update(next: Partial<ErrorReportFilters>) {
-    setQuestion(undefined);
     const updated = { ...filters, page: 0, ...next };
     const url = new URLSearchParams(params);
     url.set("tab", "reports");
@@ -191,7 +209,7 @@ export function ErrorReportGroups() {
       if (value) url.set(key, String(value));
       else url.delete(key);
     }
-    setParams(url, { state: { preserveMainFocus: "status" in next || "class_id" in next } });
+    setParams(url, { replace: "q" in next, state: { preserveMainFocus: true } });
   }
 
   return (
@@ -207,7 +225,7 @@ export function ErrorReportGroups() {
           placeholder="Tìm nội dung câu hỏi…"
           value={search}
           maxLength={150}
-          onChange={setSearch}
+          onChange={value => { setSearch(value); liveSearch(value); }}
           onSubmit={event => {
             event.preventDefault();
             update({ q: search.trim() });
@@ -240,51 +258,25 @@ export function ErrorReportGroups() {
             onChange={id => update({ class_id: routeId(id) })}
           />
         </div>
-        <button type="button" className="button button-secondary moderation-refresh" disabled={groups.isFetching}
-          onClick={() => { void groups.refetch(); void counts.refetch(); }}>
-          <RefreshCw size={16} aria-hidden="true" /> Làm mới
-        </button>
+        <RefreshButton fetching={groups.isFetching || counts.isFetching}
+          refresh={() => Promise.allSettled([groups.refetch(), counts.refetch()])} />
       </div>
       {classes.isPending && <Loading label="Đang tải lớp học phần…" />}
       {classes.error && <QueryError error={classes.error} retry={() => void classes.refetch()} />}
       {groups.error ? <QueryError error={groups.error} retry={() => void groups.refetch()} /> :
         groups.isPending ? <Loading label="Đang tải câu hỏi…" /> : <>
           {!groups.data.items?.length && <EmptyState title="Không có câu hỏi khớp bộ lọc" />}
+          <h2>Th?m ??nh b?o l?i</h2>
+          <h2>Thẩm định báo lỗi</h2>
           <div className="moderation-card-list">
             {groups.data.items?.map(group => {
               if (!validId(group.question_id)) return null;
               const questionId = group.question_id;
-              const isOpen = question === questionId;
-              const panelId = `moderation-report-panel-${questionId}`;
               return (
-                <article className="moderation-list-card moderation-report-card" key={questionId}>
-                  <button type="button" className="moderation-card-header moderation-report-trigger"
-                    aria-expanded={isOpen} aria-controls={panelId} onClick={() => setQuestion(isOpen ? undefined : questionId)}>
-                    <span className="moderation-entry-icon moderation-report-icon"><Flag size={18} aria-hidden="true" /></span>
-                    <span className="moderation-card-heading">
-                      <strong className="moderation-entry-title">{group.content || `Câu hỏi #${questionId}`}</strong>
-                      <span className="moderation-meta">
-                        {group.subject_name && <span><BookOpen size={16} aria-hidden="true" />{group.subject_name}</span>}
-                        {group.class_code && <span>Lớp {group.class_code}</span>}
-                        {group.last_activity && <time dateTime={group.last_activity}><Clock3 size={16} aria-hidden="true" />{formatTime(group.last_activity)}</time>}
-                      </span>
-                    </span>
-                    <span className="moderation-report-end">
-                      {group.report_count != null && <span className="academic-badge status-pending">{group.report_count} phiếu</span>}
-                      <span className="moderation-report-action">
-                        <span className="moderation-report-action-label">
-                          <span aria-hidden={isOpen}>Xem phiếu</span>
-                          <span aria-hidden={!isOpen}>Thu gọn</span>
-                        </span>
-                        <ChevronDown size={16} aria-hidden="true" />
-                      </span>
-                    </span>
-                  </button>
-                  <div id={panelId} hidden={!isOpen}>
-                    {isOpen && <ErrorReportReview questionId={questionId} initiallyOpen embedded
-                      rowContent={group.content} rowReportCount={group.report_count} />}
-                  </div>
-                </article>
+                <div className="report-review-card" key={questionId}>
+                  <ErrorReportReview questionId={questionId} initiallyOpen embedded
+                    subject={group.subject_name} classCode={group.class_code} fallbackContent={group.content} />
+                </div>
               );
             })}
           </div>

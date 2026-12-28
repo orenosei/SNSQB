@@ -1,3 +1,4 @@
+import { useLiveSearch } from "../../lib/useLiveSearch";
 import { searchItems } from "../search/api";
 import { useEffect, useState, type FormEvent } from "react";
 import { BookOpen, Plus } from "lucide-react";
@@ -67,6 +68,11 @@ export function BankPage() {
   const [params, setParams] = useSearchParams();
   const type = params.get("type") === "QUESTION" ? "QUESTION" : "SESSION";
   const term = params.get("query") || "";
+  const liveSearch = useLiveSearch(term, value => {
+    setSelected(undefined);
+    setInsights(false);
+    setParams({ type, ...(value ? { query: value } : {}) }, { replace: true, state: { preserveMainFocus: true } });
+  });
   const [draft, setDraft] = useState(term);
   const [selection, setSelected] = useState<QuestionSearchResultDto>();
   const [insights, setInsights] = useState(false);
@@ -118,7 +124,7 @@ export function BankPage() {
               searchInput={student}
               label={student ? (type === "QUESTION" ? "Tìm câu hỏi" : "Tìm bộ câu hỏi") : "Tìm câu hỏi hoặc bộ câu hỏi"}
               value={draft}
-              onChange={setDraft}
+              onChange={value => { setDraft(value); liveSearch(value); }}
               onSubmit={submit}
               placeholder={student ? (type === "QUESTION" ? "Tìm nội dung câu hỏi" : "Tìm bộ câu hỏi trong ngân hàng") : "Tìm câu hỏi hoặc bộ"}
             />
@@ -136,7 +142,7 @@ export function BankPage() {
                   type="button"
                   className="x-academic-filter-pill"
                   aria-pressed={value === type}
-                  onClick={() => setParams({ type: value, ...(term ? { query: term } : {}) })}
+                  onClick={() => setParams({ type: value })}
                 >
                   {label}
                 </button>

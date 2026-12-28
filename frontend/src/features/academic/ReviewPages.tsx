@@ -1,4 +1,6 @@
-import { isAxiosError } from "axios";
+import { RefreshButton } from "./RefreshButton";
+import { useLiveSearch } from "../../lib/useLiveSearch";
+﻿import { isAxiosError } from "axios";
 import { useBackTarget } from "../../lib/useBackTarget";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { skipToken, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -63,11 +65,14 @@ export function ReviewListPage() {
     <AcademicPage className="moderation-workspace" title="Kiểm duyệt">
       <Tabs value={tab} activationMode="manual" onValueChange={id => setParams(previous => {
         const next = new URLSearchParams(previous);
+        for (const key of ["q", "reportQ", "before", "after", "reportPage"]) {
+          next.delete(key);
+        }
         next.set("tab", id);
         return next;
       }, { state: { preserveMainFocus: true } })}>
         <TabsList aria-label="Công việc kiểm duyệt">
-          <TabsTrigger value="proposals"><ClipboardList size={17} aria-hidden="true" />Duyệt đề xuất</TabsTrigger>
+          <TabsTrigger value="proposals"><ClipboardList size={17} aria-hidden="true" />Duyệt câu hỏi</TabsTrigger>
           <TabsTrigger value="reports"><Flag size={17} aria-hidden="true" />Báo lỗi câu hỏi{pending != null && <span className="academic-badge status-pending">{pending} phiếu chờ</span>}</TabsTrigger>
         </TabsList>
         <TabsContent value="proposals"><ProposalQueue /></TabsContent>
@@ -86,6 +91,7 @@ function ProposalQueue() {
   const client = useQueryClient();
   const courseClass = params.get("class") || "";
   const q = (params.get("q") || "").trim();
+  const liveSearch = useLiveSearch(q, value => change("q", value));
   const [search, setSearch] = useState(q);
   useEffect(() => {
     setSearch(q);
@@ -110,7 +116,7 @@ function ProposalQueue() {
     next.delete("after");
     if (value) next.set(key, value);
     else next.delete(key);
-    setParams(next, { state: { preserveMainFocus: key === "class" || key === "sort" } });
+    setParams(next, { replace: key === "q", state: { preserveMainFocus: true } });
   }
   const backTo = params.size ? `/lecturer/reviews?${params}` : "/lecturer/reviews";
   return (
@@ -123,7 +129,7 @@ function ProposalQueue() {
           label="Tìm phiên duyệt"
           placeholder="Tìm theo tiêu đề hoặc nội dung…"
           value={search}
-          onChange={setSearch}
+          onChange={value => { setSearch(value); liveSearch(value); }}
           onSubmit={(event) => {
             event.preventDefault();
             change("q", search.trim());
@@ -157,9 +163,7 @@ function ProposalQueue() {
             ]}
           />
         </div>
-        <Button type="button" className="moderation-refresh" disabled={query.isFetching} onClick={() => void query.refetch()}>
-          <RefreshCw size={16} aria-hidden="true" /> Làm mới
-        </Button>
+        <RefreshButton fetching={query.isFetching} refresh={() => query.refetch()} />
       </div>
       {classes.error && (
         <QueryError
@@ -609,20 +613,11 @@ function ReviewSession({ id }: { id: number }) {
                   </label>
                   <div className="moderation-question-status">
                     <StatusBadge value={question.status} />
-                    {!!questionWarnings.length && (
-                      <Button type="button" className="moderation-match-pill" disabled={!validId(questionId)}
-                        aria-label={`Xem đối sánh câu ${index + 1} (${questionWarnings.length})`}
-                        onClick={() => {
-                          if (validId(questionId)) setQuestionTool({ id: questionId, type: "matches" });
-                        }}>
-                        <AlertTriangle size={14} aria-hidden="true" />
-                        {questionWarnings.length} đối sánh
-                      </Button>
-                    )}
                   </div>
                 </div>
                 <QuestionRejectionReason code={question.rejection_code} reason={question.rejection_reason} />
-                <ReviewQuestionPreview question={question} pairedOptions />
+                <div className="moderation-meta">Độ khó · <strong>{{ EASY: "Dễ", MEDIUM: "Trung bình", HARD: "Khó", UNCLASSIFIED: "Chưa phân loại" }[question.difficulty ?? "UNCLASSIFIED"]}</strong></div>
+                <ReviewQuestionPreview question={question} pairedOptions inlineCorrect showAuthorLabel={false} />
                 {question.edit_log && (
                   <p className="academic-help">
                     Chỉnh sửa gần nhất:{" "}
@@ -638,7 +633,7 @@ function ReviewSession({ id }: { id: number }) {
                       onClick={() => {
                         if (validId(questionId)) setQuestionTool({ id: questionId, type: "matches" });
                       }}>
-                      <Columns2 size={16} aria-hidden="true" /> Đối sánh
+                      <Columns2 size={16} aria-hidden="true" /> Đối sánh{questionWarnings.length > 0 && ` (${questionWarnings.length})`}
                     </Button>
                     {!completed && validId(question.question_id) && (
                       <Button
@@ -651,7 +646,7 @@ function ReviewSession({ id }: { id: number }) {
                           })
                         }
                       >
-                        <Sparkles size={16} aria-hidden="true" /> Tinh chỉnh bằng AI
+                        <Sparkles size={16} aria-hidden="true" /> AI tinh chỉnh
                       </Button>
                     )}
                     {!completed && (
@@ -858,6 +853,8 @@ function LecturerQuestionEditor({
   const [uploading, setUploading] = useState(false);
   const [validation, setValidation] = useState("");
   const [confirm, setConfirm] = useState(false);
+  const [cancelRequested, setCancelRequested] = useState(false);
+  const requestCancel = () => setCancelRequested(true);
   const client = useQueryClient();
   const mutation = useMutation({
     mutationFn: () =>
@@ -920,7 +917,7 @@ function LecturerQuestionEditor({
     <TeachingDialog
       title={`Biên tập câu hỏi #${question.question_id}`}
       pending={mutation.isPending || uploading}
-      onClose={onCancel}
+      onClose={requestCancel}
       reviewClassName="moderation-editor-dialog"
     >
       <form
@@ -990,7 +987,7 @@ function LecturerQuestionEditor({
             <Button
               type="button"
               disabled={mutation.isPending || uploading}
-              onClick={onCancel}
+              onClick={requestCancel}
             >
               Hủy biên tập
             </Button>
@@ -1001,6 +998,16 @@ function LecturerQuestionEditor({
             </Button>
           </div>
         </div>
+        {cancelRequested && (
+          <ConfirmDialog
+            title="Hủy biên tập câu hỏi?"
+            description="Bạn sẽ mất các thay đổi chưa lưu."
+            confirmLabel="Hủy biên tập"
+            pending={mutation.isPending}
+            onClose={() => setCancelRequested(false)}
+            onConfirm={onCancel}
+          />
+        )}
         {confirm && (
           <TeachingDialog title="Lưu và duyệt câu hỏi?" reviewClassName="moderation-rejection-dialog"
             pending={mutation.isPending} onClose={() => setConfirm(false)}>

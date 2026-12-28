@@ -1,3 +1,4 @@
+import { useLiveSearch } from "../../lib/useLiveSearch";
 import { useEffect, useState } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useLocation, useSearchParams } from "react-router";
@@ -36,6 +37,10 @@ export function PracticeCatalogPage() {
   const [params, setParams] = useSearchParams();
   const { state } = useLocation();
   const term = (params.get("q") || "").trim().slice(0, 120);
+  const liveSearch = useLiveSearch(term, value => setParams(
+    { ...(subject ? { subject: String(subject) } : {}), ...(value ? { q: value } : {}) },
+    { replace: true, state },
+  ));
   const [draft, setDraft] = useState(term);
   useEffect(() => setDraft(term), [term]);
   const subject = routeId(params.get("subject") || undefined);
@@ -101,7 +106,7 @@ export function PracticeCatalogPage() {
           label="Tìm bộ luyện tập"
           maxLength={120}
           value={draft}
-          onChange={setDraft}
+          onChange={value => { setDraft(value); liveSearch(value); }}
           placeholder="Tiêu đề hoặc mã bộ"
           onSubmit={(event) => {
             event.preventDefault();

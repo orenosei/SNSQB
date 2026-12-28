@@ -57,8 +57,8 @@ type QuestionIssue = {
 export function questionIssue(question: QuestionDraft): QuestionIssue | undefined {
   if (!question.content.trim())
     return { field: "content", message: "Vui lòng nhập nội dung câu hỏi." };
-  if (!question.options.length)
-    return { field: "options", message: "Mỗi câu hỏi cần ít nhất một phương án." };
+  if (question.options.length < 2)
+    return { field: "options", message: "Mỗi câu hỏi cần ít nhất hai phương án trả lời." };
   const incomplete = question.options.findIndex(option =>
     !option.key?.trim() || (!option.text?.trim() && !option.media_url),
   );
@@ -264,7 +264,9 @@ export function QuestionEditor({
                     </button>
                   </Tooltip>
                 )}
-                {reviewLayout ? <Tooltip label={deleteLabel}>{removeButton}</Tooltip> : removeButton}
+                {value.options.length > 2 && (
+                  reviewLayout ? <Tooltip label={deleteLabel}>{removeButton}</Tooltip> : removeButton
+                )}
               </div>
               {(!reviewLayout || imageOpen) && imageField}
             </div>

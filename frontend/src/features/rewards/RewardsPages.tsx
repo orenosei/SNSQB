@@ -1,3 +1,4 @@
+import { useLiveSearch } from "../../lib/useLiveSearch";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   useInfiniteQuery,
@@ -361,6 +362,7 @@ function Leaderboard() {
   const subjects = useSubjects();
   const [draft, setDraft] = useState("");
   const [keyword, setKeyword] = useState("");
+  const liveSearch = useLiveSearch(keyword, value => setKeyword(value.length >= 2 ? value : ""));
   const [searchError, setSearchError] = useState("");
   const filters = subjectId ? { period: "SUBJECT", subject_id: subjectId } : { period: "SEMESTER" };
   const query = useInfiniteQuery({
@@ -428,6 +430,7 @@ function Leaderboard() {
         value={draft}
         onChange={(value) => {
           setDraft(value);
+          liveSearch(value);
           if (searchError && (!value.trim() || value.trim().length >= 2)) {
             setSearchError("");
           }

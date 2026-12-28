@@ -139,13 +139,22 @@ export function AppShell() {
   const learning = profile.data?.role === "STUDENT" && learningRoute;
   const workspace = teaching || learning;
   const wide = workspace || isWideRoute(path);
-  const confirmedSearch = useRef("");
-  useEffect(() => {
-    if (exploring) confirmedSearch.current = new URLSearchParams(location.search).get("query") ?? "";
-  }, [exploring, location.search]);
   const teachingSearch = useRef<Record<string, string>>({});
+  function teachingLink(to: string) {
+    return to + (to === path ? location.search : teachingSearch.current[to] || "");
+  }
   useEffect(() => {
-    if (drawerTeaching.some(item => item.to === path)) teachingSearch.current[path] = location.search;
+    if (!drawerTeaching.some(item => item.to === path)) return;
+    const filters = new URLSearchParams(location.search);
+    if (filters.has("q")) {
+      filters.delete("before");
+      filters.delete("after");
+    }
+    if (filters.has("reportQ")) filters.delete("reportPage");
+    filters.delete("q");
+    filters.delete("reportQ");
+    filters.delete("query");
+    teachingSearch.current[path] = filters.size ? "?" + filters.toString() : "";
   }, [path, location.search]);
 
 
@@ -288,7 +297,7 @@ export function AppShell() {
               {isLecturer && lecturerGroups.map(group => (
                 <div className="x-lecturer-nav-group" role="group" aria-label={group.label} key={group.label}>
                   {group.items.map(({ label, icon: Icon, to }) => (
-                    <NavLink key={to} to={to + (teachingSearch.current[to] || "")} end={to === "/"}
+                    <NavLink key={to} to={teachingLink(to)} end={to === "/"}
                       className={({ isActive }) => `x-nav-item ${isActive ? "x-nav-item-active" : ""}`}
                       aria-label={to === "/notifications" && unreadCount ? `${label}, ${unreadCount} chưa đọc` : label}>
                       <span className="x-nav-icon-wrap"><Icon size={21} aria-hidden="true" />
@@ -523,7 +532,7 @@ export function AppShell() {
 
         {/* Right Context Rail (Hidden on Wide Workspaces & < 1024px) */}
         {!wide && <RightRail lecturer={isLecturer} showStudyHighlights={studentHome || (exploring && !isLecturer)}
-          exploring={exploring} searchQuery={confirmedSearch.current} />}
+          exploring={exploring} />}
 
         {/* Mobile Bottom Dock & FAB */}
         <nav className="x-mobile-dock" aria-label="Điều hướng nhanh">
@@ -543,7 +552,7 @@ export function AppShell() {
             <Search size={22} />
           </NavLink>
           <NavLink
-            to={isLecturer ? "/lecturer/reviews" + (teachingSearch.current["/lecturer/reviews"] || "") : learningHome}
+            to={isLecturer ? teachingLink("/lecturer/reviews") : learningHome}
             className={({ isActive }) => ((isLecturer ? isActive : learningRoute) ? "x-dock-active" : "")}
             aria-label={isLecturer ? "Kiểm duyệt" : "Học tập"}
           >
@@ -628,7 +637,7 @@ export function AppShell() {
                   {lecturerGroups[1].items.map(({ label, icon: Icon, to }) => (
                     <NavLink
                       key={to}
-                      to={to + (teachingSearch.current[to] || "")}
+                      to={teachingLink(to)}
                       className={({ isActive }) =>
                         `x-drawer-link ${isActive ? "x-drawer-link-active" : ""}`
                       }

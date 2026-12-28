@@ -1,3 +1,4 @@
+import { useLiveSearch } from "../../lib/useLiveSearch";
 import { useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
@@ -49,6 +50,7 @@ export function SubmissionsPage() {
   const subject = params.get("subject") || "";
   const status = params.get("status") || "";
   const q = (params.get("q") || "").trim().slice(0, 200);
+  const liveSearch = useLiveSearch(q, submitSearch);
   const [draft, setDraft] = useState(q);
   useEffect(() => setDraft(q), [q]);
   const subjects = useSubjects();
@@ -72,14 +74,14 @@ export function SubmissionsPage() {
     const next = new URLSearchParams(params);
     if (value.trim()) next.set("q", value.trim());
     else next.delete("q");
-    setParams(next);
+    setParams(next, { replace: true, state: { preserveMainFocus: true } });
   }
 
   return (
     <AcademicPage tabsOnly className={student ? "learning-set-page learning-submissions" : undefined}>
       <div className={student ? "x-academic-toolbar learning-practice-toolbar" : "x-academic-toolbar"}>
         {student && <SearchForm compact searchInput maxLength={200} label="Tìm bộ câu hỏi đã đóng góp"
-          placeholder="Tên bộ, mã bộ hoặc môn học" value={draft} onChange={setDraft}
+          placeholder="Tên bộ, mã bộ hoặc môn học" value={draft} onChange={value => { setDraft(value); liveSearch(value); }}
           onSubmit={(event) => {
             event.preventDefault();
             submitSearch(draft);
@@ -122,12 +124,12 @@ export function SubmissionsPage() {
           Tạo bộ câu hỏi
         </Link>}
       </div>
-      {!student && <form key={q} className="academic-filters" onSubmit={(event) => {
+      {!student && <form className="academic-filters" onSubmit={(event) => {
         event.preventDefault();
         submitSearch(String(new FormData(event.currentTarget).get("q") || ""));
       }}>
         <label className="field">Tìm phiên của mình
-          <input type="search" name="q" maxLength={200} defaultValue={q} />
+          <input type="search" name="q" maxLength={200} value={draft} onChange={event => { setDraft(event.target.value); liveSearch(event.target.value); }} />
         </label>
         <button type="submit" className="button button-secondary">Tìm phiên</button>
       </form>}

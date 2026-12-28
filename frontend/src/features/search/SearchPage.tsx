@@ -1,3 +1,4 @@
+import { useLiveSearch } from "../../lib/useLiveSearch";
 import { isAxiosError } from "axios";
 import { lazy, Suspense, useEffect, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -67,6 +68,9 @@ export function SearchPage() {
   const [params, setParams] = useSearchParams();
   const term = params.get("query") || "";
   const type = searchTypes.find(value => value === params.get("type")) || "ALL";
+  const liveSearch = useLiveSearch(term, value => setParams(
+    { type, ...(value ? { query: value } : {}) }, { replace: true, state: { preserveMainFocus: true } },
+  ));
   const [draft, setDraft] = useState(term);
   const [validation, setValidation] = useState("");
   const searchInput = useRef<HTMLInputElement>(null);
@@ -143,6 +147,7 @@ export function SearchPage() {
               aria-invalid={!!validation || undefined} aria-describedby={validation ? "global-search-error" : undefined}
               onChange={event => {
                 const value = event.target.value;
+                liveSearch(value);
                 if (!value && term) {
                   clearTerm();
                   return;
@@ -158,7 +163,7 @@ export function SearchPage() {
           {validation && <FieldFeedback id="global-search-error" message={validation} />}
         </div>
         <TabBar tabs={tabs} activeId={type}
-          onChange={nextType => changeSearch({ ...(term ? { query: term } : {}), type: nextType })}
+          onChange={nextType => changeSearch({ type: nextType })}
           ariaLabel="Loại kết quả tìm kiếm" />
       </StickyHeader>
 

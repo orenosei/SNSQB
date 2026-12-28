@@ -29,17 +29,15 @@ interface SuggestionItem {
 export function SearchTypeahead({
   placeholder = "Tìm kiếm",
   ariaLabel = "Tìm kiếm trong SNSQB",
-  initialQuery = "",
 }: {
   placeholder?: string;
   ariaLabel?: string;
-  initialQuery?: string;
 }) {
   const navigate = useNavigate();
   const client = useQueryClient();
   const wrapRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-  const [value, setValue] = useState(initialQuery);
+  const [value, setValue] = useState("");
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
 

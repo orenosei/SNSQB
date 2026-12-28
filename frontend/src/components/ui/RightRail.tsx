@@ -15,11 +15,10 @@ import { StudentFeedRail } from "../../features/feed/StudentFeedRail";
 import { useTheme } from "../../lib/theme";
 import { SearchTypeahead } from "./SearchTypeahead";
 
-export function RightRail({ lecturer = false, showStudyHighlights = false, exploring = false, searchQuery = "" }: {
+export function RightRail({ lecturer = false, showStudyHighlights = false, exploring = false }: {
   lecturer?: boolean;
   showStudyHighlights?: boolean;
   exploring?: boolean;
-  searchQuery?: string;
 }) {
   const { isDark, toggleTheme } = useTheme();
   const { pathname } = useLocation();
@@ -29,7 +28,7 @@ export function RightRail({ lecturer = false, showStudyHighlights = false, explo
   return (
     <aside className="x-right-rail" aria-label="Khám phá và tiện ích">
       <div className="x-right-rail-sticky">
-        {!exploring && <SearchTypeahead initialQuery={searchQuery} />}
+        {!exploring && <SearchTypeahead key={pathname} />}
 
         {showStudyHighlights && <StudentFeedRail />}
 

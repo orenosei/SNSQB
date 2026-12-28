@@ -10,10 +10,11 @@ export type ReviewQuestion = {
   correct_answer?: string;
 };
 
-export function ReviewQuestionPreview({ question, showStatement, pairedOptions = false, compareTo, reveal = true, showAuthorLabel = true }: {
+export function ReviewQuestionPreview({ question, showStatement, pairedOptions = false, inlineCorrect = false, compareTo, reveal = true, showAuthorLabel = true }: {
   question: ReviewQuestion;
   showStatement?: boolean;
   pairedOptions?: boolean;
+  inlineCorrect?: boolean;
   compareTo?: ReviewQuestion;
   reveal?: boolean;
   showAuthorLabel?: boolean;
@@ -40,7 +41,8 @@ export function ReviewQuestionPreview({ question, showStatement, pairedOptions =
   const answerDiffers = compareTo && correctKeys(question) && correctKeys(compareTo) && correctKeys(question) !== correctKeys(compareTo);
   return (
     <div className="moderation-preview" data-paired-options={usePairs || undefined}>
-      <QuestionContent content={question.content} images={question.image_urls} options={question.options} reveal={reveal} showStatement={showStatement} differences={differences} />
+      <QuestionContent content={question.content} images={question.image_urls} options={question.options}
+        inlineCorrect={inlineCorrect} reveal={reveal} showStatement={showStatement} differences={differences} />
       {reveal && showAuthorLabel && (question.correct_answer || options.some(option => option.is_correct)) && (
         <p className="moderation-option-legend moderation-meta" data-difference={answerDiffers || undefined}>
           <CheckCircle2 size={16} aria-hidden="true" />

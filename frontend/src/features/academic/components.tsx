@@ -190,6 +190,7 @@ export function QuestionContent({
   options,
   reveal = false,
   proposedAnswers = false,
+  inlineCorrect = false,
   showStatement = true,
   differences,
 }: {
@@ -198,6 +199,7 @@ export function QuestionContent({
   options?: QuestionOption[];
   reveal?: boolean;
   proposedAnswers?: boolean;
+  inlineCorrect?: boolean;
   showStatement?: boolean;
   differences?: { statement?: boolean; images?: boolean; options?: boolean[] };
 }) {
@@ -211,6 +213,9 @@ export function QuestionContent({
       <span className="option-key">{option.key || index + 1}</span>
       <div>
         <p>{option.text}</p>
+        {inlineCorrect && reveal && option.is_correct && (
+          <span className="correct-caption"><CheckCircle2 size={14} aria-hidden="true" />Đáp án đúng</span>
+        )}
         {proposedAnswers && option.is_correct === true && (
           <span className="learning-proposed-answer">Đáp án đề xuất</span>
         )}
@@ -222,7 +227,7 @@ export function QuestionContent({
           />
         )}
       </div>
-      {reveal && option.is_correct && (
+      {reveal && option.is_correct && !inlineCorrect && (
         <CheckCircle2
           size={18}
           aria-label="Đáp án đúng do tác giả cung cấp"
