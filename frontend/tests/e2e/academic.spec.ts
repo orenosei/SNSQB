@@ -711,12 +711,10 @@ test("practices single/multiple answers and reviews only server grading", async 
   await expect(
     page.getByRole("heading", { name: "Kết quả luyện tập", exact: true }),
   ).toBeVisible();
-  await expect(
-    page.getByText("Chính xác!", { exact: true }),
-  ).toHaveCount(2);
-  await expect(
-    page.getByText("Bạn đã chọn A, C", { exact: true }),
-  ).toBeVisible();
+  const results = page.getByRole("region", { name: "Kết quả luyện tập" });
+  await expect(results.getByText("Đúng", { exact: true })).toHaveCount(3);
+  const secondQuestion = results.getByRole("article").filter({ has: page.getByRole("heading", { name: "Câu 2", exact: true }) });
+  await expect(secondQuestion.getByText("Đáp án đúng · Bạn đã chọn", { exact: true })).toHaveCount(2);
   await page.screenshot({
     path: info.outputPath("practice-results.png"),
     fullPage: true,

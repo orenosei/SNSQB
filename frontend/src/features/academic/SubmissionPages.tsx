@@ -26,14 +26,14 @@ import {
   deleteSubmission,
   refreshAcademic,
 } from "./api";
-import { AcademicPage, QuestionContent, QuestionRejectionReason, StatusBadge, SubjectSelect } from "./components";
+import { AcademicPage, StatusBadge, SubjectSelect } from "./components";
 import { LearningSessionStatus } from "./LearningSessionStatus";
 import { LearningPagination, useLearningPage } from "./LearningPagination";
 import { LearningQuestionSetCard, LearningSetSkeletons } from "./LearningQuestionSetCard";
 import { SubmissionOverview, SubmissionQuestionIndex, SubmissionQuestions } from "./SubmissionReviewContent";
 import { QuestionSetRow } from "./QuestionSetRow";
 import { CommentSection } from "../posts/Comments";
-import { DiscussionToggle } from "../posts/DiscussionToggle";
+import { LearningLayout } from "./LearningLayout";
 export { SubmissionEditorPage } from "./SubmissionEditorPage";
 
 function submissionContext(session: SubmissionSessionSummaryDto) {
@@ -222,12 +222,10 @@ function SubmissionCollections({ student }: { student: boolean }) {
   );
 }
 export function SubmissionDetailPage() {
-  const student = useProfile().data?.role === "STUDENT";
   const { sessionId } = useParams();
   const id = routeId(sessionId);
   const backTo = useBackTarget("/submissions");
   const query = useSubmission(id);
-  const context = query.data ? submissionContext(query.data) : "";
   const [confirm, setConfirm] = useState(false);
   const client = useQueryClient();
   const navigate = useNavigate();
@@ -250,10 +248,10 @@ export function SubmissionDetailPage() {
   const personalPractice = data?.status === "PENDING" || data?.status === "REVIEWING" || hasRejectedQuestion;
   const actions = data && (
     <div className="x-submission-actions">
-      {student && data.status && <LearningSessionStatus value={data.status} />}
-      <Button asChild variant={student && personalPractice ? "secondary" : "primary"}>
+      {data.status ? <LearningSessionStatus value={data.status} /> : <StatusBadge inline />}
+      <Button asChild variant={personalPractice ? "secondary" : "primary"}>
         <Link to={`/practice/${id}`} state={{ backTo: `/submissions/${id}` }}>
-          {student && personalPractice ? "Luyện tập cá nhân" : "Mở luyện tập"}
+          {personalPractice ? "Luyện tập cá nhân" : "Mở luyện tập"}
         </Link>
       </Button>
       {data.status === "PENDING" && (
@@ -283,93 +281,33 @@ export function SubmissionDetailPage() {
     </div>
   );
   return (
-    <AcademicPage
-      title={student && data?.title ? data.title : "Chi tiết bộ câu hỏi"}
-      subtitle={student ? [data?.subject_code, data?.subject_name].filter(Boolean).join(" · ") || undefined : undefined}
+    <LearningLayout
+      list={false}
+      title={data?.title || "Chi tiết bộ câu hỏi"}
+      subtitle={[data?.subject_code, data?.subject_name].filter(Boolean).join(" · ") || undefined}
       backTo={backTo}
-      className={student ? "learning-submission-detail" : undefined}
-      rightAction={student ? actions : undefined}
-      learningPanel={student && data ? <SubmissionQuestionIndex key={id} questions={data.questions} /> : undefined}
+      className="learning-submission-detail"
+      rightAction={actions}
+      panel={data ? <SubmissionQuestionIndex key={id} questions={data.questions} /> : undefined}
     >
       {query.isPending ? (
         <Loading />
       ) : query.error || !query.data ? (
         <QueryError error={query.error} retry={() => void query.refetch()} />
-      ) : student ? (
-        <>
-          <SubmissionOverview submission={query.data} personalPractice={personalPractice === true} />
-          <SubmissionQuestions questions={query.data.questions} />
-        </>
       ) : (
         <>
-          <div className="academic-heading">
-            <div>
-              <p className="eyebrow text-brand">{query.data.subject_name}</p>
-              <h2>{query.data.title || "Bộ câu hỏi"}</h2>
-            </div>
-            {actions}
-          </div>
-          <div className="surface submission-summary">
-            {query.data.content?.trim() && query.data.content.trim() !== query.data.title?.trim() && <p>{query.data.content}</p>}
-            <p className="muted text-sm">
-              {context && <>{context} · </>}
-              <StatusBadge value={query.data.status} inline />
+          <SubmissionOverview submission={query.data} personalPractice={personalPractice === true} />
+          {query.data.status !== "PENDING" && (
+            <p className="academic-help">
+              Bộ câu hỏi không ở trạng thái chờ duyệt hoặc chưa có thông tin trạng thái. Chỉnh sửa và xóa hiện không khả dụng.
             </p>
-            <p className="muted text-sm">
-              {query.data.reviewed_by_lecturer
-                ? `Giảng viên duyệt: ${query.data.reviewed_by_lecturer}`
-                : "Chưa có thông tin người duyệt"}{" "}
-              · {formatTime(query.data.created_at)}
-            </p>
-            {query.data.status !== "PENDING" && (
-              <p className="academic-help">
-                Bộ câu hỏi không ở trạng thái chờ duyệt hoặc chưa có thông tin
-                trạng thái. Chỉnh sửa và xóa hiện không khả dụng.
-              </p>
-            )}
-          </div>
-          <div className="question-stack">
-            {query.data.questions?.map((question, index) => (
-              <article
-                className="surface question-detail"
-                key={question.question_id || index}
-              >
-                <div className="section-title">
-                  <h2>Câu {index + 1}</h2>
-                  <span className="muted text-sm">
-                    {question.source === "LLM"
-                      ? "Do AI tạo"
-                      : question.source === "HOMO_SAPIENS"
-                        ? "Tự biên soạn"
-                        : "Chưa có nguồn"}
-                    {question.confidence_score !== undefined
-                      ? ` · Tự tin ${question.confidence_score}/4`
-                      : ""}
-                  </span>
-                </div>
-                <QuestionRejectionReason code={question.rejection_code} reason={question.rejection_reason} />
-                <QuestionContent
-                  content={question.content}
-                  images={question.image_urls}
-                  options={question.options}
-                  reveal
-                />
-                {question.explanation && (
-                  <div className="answer-feedback">
-                    <strong>Lời giải do tác giả cung cấp</strong>
-                    <p>{question.explanation}</p>
-                  </div>
-                )}
-              </article>
-            ))}
+          )}
+          <SubmissionQuestions questions={query.data.questions} />
+          <div className="learning-submission-discussion">
+            <CommentSection postId={id} targetType="SESSION" collapsible />
           </div>
         </>
       )}
-      {query.data && (student ? (
-        <div className="learning-submission-discussion">
-          <CommentSection postId={id} targetType="SESSION" collapsible />
-        </div>
-      ) : <DiscussionToggle id={id} type="SESSION" />)}
       {confirm && (
         <ConfirmDialog
           title="Xóa bộ câu hỏi?"
@@ -381,6 +319,6 @@ export function SubmissionDetailPage() {
           onConfirm={() => mutation.mutate()}
         />
       )}
-    </AcademicPage>
+    </LearningLayout>
   );
 }

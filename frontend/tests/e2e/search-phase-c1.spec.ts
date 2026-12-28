@@ -54,6 +54,16 @@ test("Explore landing, grouped previews, typed results and empty search", async 
     route.fulfill({ json: ok([{ subject_id: 7, name: "Công nghệ Web", code: "WEB" }]) }));
   await page.route("**/api/v1/subjects/7/topics", route => route.fulfill({ json: ok([]) }));
   await page.route("**/api/v1/sessions/practice-catalog?**", route => route.fulfill({ json: ok({ contents: [{ session_id: 12, title: "Ôn tập Web", subject_name: "Công nghệ Web", question_counts: 8 }] }) }));
+  await page.route("**/api/v1/sessions/12/questions", route => route.fulfill({ json: ok({
+    session_id: 12,
+    title: "Ôn tập Web",
+    questions: [
+      { question_id: 41, content: "Câu hỏi trước", options: [] },
+      question.question,
+    ],
+  }) }));
+  await page.route("**/api/v1/questions/42/statistics", route => route.fulfill({ json: ok({}) }));
+  await page.route("**/api/v1/questions/42/ratings?**", route => route.fulfill({ json: ok({ items: [] }) }));
   await signIn(page);
   await goTo(page, "/search");
   await expect(page.getByRole("heading", { name: "Khám phá môn học" })).toBeVisible();
@@ -94,7 +104,15 @@ test("Explore landing, grouped previews, typed results and empty search", async 
   await expect(questionButtons).toHaveCount(2);
   await questionButtons.first().click();
   await expect(questionResult.getByText("Phân giải tên miền")).toBeVisible();
-  await expect(questionResult.getByRole("link", { name: "Luyện tập" }).first()).toHaveAttribute("href", "/practice/12");
+  const practice = questionResult.getByRole("link", { name: "Mở bộ tại câu này" }).first();
+  await expect(practice).toHaveAttribute("href", "/practice/12?question_id=42");
+  await practice.click();
+  await expect(page).toHaveURL("/practice/12?question_id=42");
+  const workspace = page.locator(".learning-workspace-body[data-context]");
+  await expect(workspace.locator(".learning-workspace-panel").getByRole("progressbar")).toBeVisible();
+  await expect(workspace.locator(".learning-workspace-main").getByText(question.question.content)).toBeVisible();
+  await page.goBack();
+  await expect(field).toHaveValue("web");
   for (const label of ["Người dùng", "Bài viết", "Bộ câu hỏi", "Môn học"]) {
     await page.getByRole("button", { name: label, exact: true }).click();
     await expect(page.getByRole("region", { name: label, exact: true })).toBeVisible();

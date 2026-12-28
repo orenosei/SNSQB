@@ -31,7 +31,6 @@ export function AcademicPage({
   rightAction,
   tabsOnly = false,
   className = "",
-  learningPanel,
   children,
 }: {
   title?: string;
@@ -41,7 +40,6 @@ export function AcademicPage({
   rightAction?: ReactNode;
   tabsOnly?: boolean;
   className?: string;
-  learningPanel?: ReactNode;
   children: ReactNode;
 }) {
   const me = useProfile();
@@ -54,7 +52,7 @@ export function AcademicPage({
     return (
       <LearningLayout list={list} className={className} title={title ?? academicHeaderTitle(pathname)}
         subtitle={subtitle} backTo={backTo} onBack={onBack}
-        rightAction={rightAction} panel={learningPanel}>
+        rightAction={rightAction}>
         {children}
       </LearningLayout>
     );

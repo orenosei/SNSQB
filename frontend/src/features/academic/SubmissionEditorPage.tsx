@@ -12,9 +12,9 @@ import { SelectMenu } from "../../components/ui/SelectMenu";
 import { api, type ApiEnvelope, errorMessage, unwrap } from "../../lib/api";
 import { routeId, validId } from "../../lib/cursor";
 import { useBackTarget } from "../../lib/useBackTarget";
-import { useProfile } from "../profile/api";
 import { proposeSession, refreshAcademic, updateSubmission, useEnrolledCourseClasses, useSubmission } from "./api";
 import { AcademicPage } from "./components";
+import { LearningLayout } from "./LearningLayout";
 import { emptyQuestion, imageLines, questionIssue, toDraft, type QuestionDraft } from "./QuestionEditor";
 import { SubmissionQuestionEditor } from "./SubmissionQuestionEditor";
 import { SubmissionQuestionNavigator } from "./SubmissionQuestionNavigator";
@@ -76,7 +76,6 @@ function SubmissionForm({
   heading: string;
   backTo: string;
 }) {
-  const student = useProfile().data?.role === "STUDENT";
   const classes = useEnrolledCourseClasses();
   const client = useQueryClient();
   const navigate = useNavigate();
@@ -368,9 +367,8 @@ function SubmissionForm({
   );
 
   return (
-    <AcademicPage title={heading} subtitle={progressLabel} onBack={() => { if (!busy) discard.close(); }}
-      className="learning-submission-editor" learningPanel={panel} rightAction={actions}>
-      {!student && panel}
+    <LearningLayout list={false} title={heading} subtitle={progressLabel} onBack={() => { if (!busy) discard.close(); }}
+      className="learning-submission-editor" panel={panel} rightAction={actions}>
       {classes.error && <QueryError error={classes.error} retry={() => void classes.refetch()} pending={classes.isFetching} />}
       {classes.isSuccess && !eligibleClasses?.length && (
         <div className="notice" role="status">
@@ -561,6 +559,6 @@ function SubmissionForm({
       )}
       {removal.dialog}
       {discard.dialog}
-    </AcademicPage>
+    </LearningLayout>
   );
 }

@@ -235,3 +235,28 @@ test("lecturer can reach the catalog and legacy question search", async ({ page 
   await expect(page.getByRole("button", { name: "Câu hỏi", pressed: true, exact: true })).toBeVisible();
   await expect(page.getByText("Bộ lập lịch CPU làm nhiệm vụ gì?", { exact: true })).toBeVisible();
 });
+
+test("lecturer submission detail and editor keep the question panel in the workspace", async ({ page }) => {
+  const state = academicState();
+  state.sessions.get(60)!.owner = 303;
+  await installAcademicMock(page, state, "LECTURER");
+  await page.route("**/api/v1/comments?*", route => route.fulfill({ json: ok({ items: [] }) }));
+  await signIn(page);
+
+  const workspace = page.locator(".learning-workspace-body[data-context]");
+  const panel = workspace.locator(".learning-workspace-panel");
+  await goTo(page, "/submissions/60");
+  await expect(panel.getByRole("heading", { name: "Mục lục câu hỏi" })).toBeVisible();
+  await expect(workspace.locator(".learning-workspace-main").getByRole("heading", { name: "Câu hỏi trong bộ" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Tùy chọn bộ câu hỏi" }).click();
+  await page.getByRole("link", { name: "Chỉnh sửa bộ câu hỏi" }).click();
+  await expect(page).toHaveURL("/submissions/60/edit");
+  await expect(panel.locator(".submission-editor-navigator")).toBeVisible();
+  await expect(workspace.locator(".learning-workspace-main").getByRole("form", { name: "Sửa bộ câu hỏi" })).toBeVisible();
+
+  await goTo(page, "/submissions/new");
+  await expect(panel.locator(".submission-editor-navigator")).toBeVisible();
+  await expect(workspace.locator(".learning-workspace-main").getByRole("form", { name: "Tạo bộ câu hỏi" })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(await page.evaluate(() => innerWidth));
+});
