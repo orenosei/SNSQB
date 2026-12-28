@@ -30,7 +30,7 @@ export const test = base.extend<Record<never, never>, { api: Pool }>({
       await use({base:url,get});
     } finally {
       const results = await Promise.allSettled([...cache.values()].map(async c=>{
-        try { await logout(c); } finally { await c.http.dispose(); }
+        try { await logout(c, false); } finally { await c.http.dispose(); }
       }));
 
       for (const r of results) if (r.status === "rejected") throw r.reason;

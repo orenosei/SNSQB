@@ -7,7 +7,7 @@ import { credentials, type Role, type Spec } from "./inputs";
 export type Client = { http: APIRequestContext; base: string; token?: string; id?: number };
 const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=", "base64");
 
-export async function call(client: Client, key: string, spec: Spec = {}, negative?: number, errorCode?:string) {
+export async function call(client: Client, key: string, spec: Spec = {}, negative?: number, errorCode?:string, annotate = true) {
   const {status,op} = contract(key);
   const [method, pattern] = key.split(" ");
   const route = pattern.replace(/\{(\w+)\}/g, (_, name:string) => {
@@ -35,7 +35,7 @@ export async function call(client: Client, key: string, spec: Spec = {}, negativ
     return "<"+k+">";
   });
   const note={type:"HTTP",description:JSON.stringify([key+" "+input,"HTTP "+(negative??status)+(errorCode?" · "+errorCode:""),"Chưa nhận phản hồi"])};
-  test.info().annotations.push(note);
+  if (annotate) test.info().annotations.push(note);
   const r = await client.http.fetch(client.base + route, {
     method, headers, maxRedirects: 0, timeout: stream ? 90000 : 20000,
     params: Object.fromEntries(Object.entries(spec.query ?? {}).map(([k,v])=>[k,String(v)])),
@@ -95,8 +95,8 @@ export async function login(c:Client, role:Role) {
 export async function identify(c:Client, role:Role) {
   await call(c,"GET /users/me",{equal:{user_id:c.id,role:role === "lecturer" ? "LECTURER":"STUDENT"}});
 }
-export async function logout(c:Client) {
+export async function logout(c:Client, annotate = true) {
   if (!c.token) return;
-  await call(c,"POST /auth/logout");
+  await call(c,"POST /auth/logout", {}, undefined, undefined, annotate);
   c.token=undefined;
 }
