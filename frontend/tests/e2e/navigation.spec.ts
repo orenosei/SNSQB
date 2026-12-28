@@ -1,4 +1,4 @@
-import { test, expect, signIn, openNavigation } from "./fixtures";
+import { test, expect, ok, signIn, openNavigation } from "./fixtures";
 import { academicState, installAcademicMock } from "./academic-fixture";
 
 const desktopLinks = ["/", "/search", "/practice-catalog", "/notifications", "/chat", "/friends", "/rewards", "/me"];
@@ -16,7 +16,7 @@ for (const role of ["STUDENT", "LECTURER"] as const) {
     const account = ["/me", "/settings/devices", "/settings/notifications"];
     const expected = mobile ? isLecturer ? [...lecturerLinks, ...account] : [
       "/", "/search", "/my-posts", "/friends", "/chat", "/notifications",
-      "/practice-catalog", "/submissions", "/videos", "/me", "/rewards",
+      "/practice-catalog", "/submissions", "/me", "/rewards",
       "/settings/devices", "/settings/notifications",
     ] : isLecturer ? lecturerLinks : desktopLinks;
     const nav = mobile
@@ -78,4 +78,36 @@ test("quick links follow the approved dock and rail layout across the mobile bre
     expect(boxes[0][axis]).toBeLessThan(boxes[1][axis]);
     expect(boxes[1][axis]).toBeLessThan(boxes[2][axis]);
   }
+});
+
+test("lecturer social rail follows the page and opens contextual destinations", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await installAcademicMock(page, academicState(), "LECTURER");
+  await page.route(/\/api\/v1\/(activity-feeds|friendships(?:\/requests\/received)?)(?:\?|$)/,
+    route => route.fulfill({ json: ok({ items: [], pagination: { has_next: false } }) }));
+  await page.route("**/api/v1/settings/push", route => route.fulfill({ json: ok({}) }));
+  await signIn(page);
+
+  const rail = page.getByRole("complementary", { name: "Khám phá và tiện ích" });
+  const nav = page.getByRole("navigation", { name: "Menu điều hướng" });
+  await expect(rail.getByRole("heading", { name: "Quản lý tài khoản" })).toBeVisible();
+  await expect(rail.getByRole("heading", { name: "Thông tin giảng viên" })).toBeVisible();
+  await expect(rail.getByRole("link", { name: "Chỉnh sửa hồ sơ" })).toHaveAttribute("href", "/settings/profile");
+  await nav.getByRole("link", { name: "Trang chủ" }).click();
+  await expect(rail.getByRole("heading", { name: "Công việc giảng dạy" })).toBeVisible();
+  await expect(rail.getByRole("heading", { name: "Tổng quan giảng dạy" })).toBeVisible();
+  await expect(rail.getByRole("link", { name: "Hàng đợi kiểm duyệt" })).toHaveAttribute("href", "/lecturer/reviews");
+
+  await nav.getByRole("link", { name: "Bạn bè" }).click();
+  await expect(rail.getByRole("heading", { name: "Kết nối" })).toBeVisible();
+  await expect(rail.getByRole("heading", { name: "Mạng lưới của bạn" })).toBeVisible();
+  await rail.getByRole("link", { name: /Lời mời kết bạn/ }).click();
+  await expect(page).toHaveURL("/friends?tab=received");
+
+  await nav.getByRole("link", { name: /Thông báo/ }).click();
+  await expect(rail.getByRole("heading", { name: "Quản lý thông báo" })).toBeVisible();
+  await expect(rail.getByRole("heading", { name: "Hộp thông báo" })).toBeVisible();
+  await rail.getByRole("link", { name: "Tùy chọn nhận thông báo" }).click();
+  await expect(page).toHaveURL("/settings/notifications");
+  await expect(rail).toHaveCount(0);
 });

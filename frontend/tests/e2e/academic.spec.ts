@@ -1180,3 +1180,16 @@ test("changing review target clears old selections and requires a new explicit o
   await expect(page.getByLabel("Chọn câu 1 để duyệt")).not.toBeChecked();
   expect(state.reviewOpens).toBe(2);
 });
+
+test("lecturer practice deep link uses the question workspace", async ({ page }) => {
+  await installAcademicMock(page, academicState(), "LECTURER");
+  await signIn(page);
+  await goTo(page, "/practice/50?question_id=502");
+  const workspace = page.locator(".learning-workspace-body[data-context]");
+  const panel = workspace.locator(".learning-workspace-panel");
+  await expect(panel.getByRole("progressbar", { name: "Tiến độ trả lời" })).toBeVisible();
+  const index = panel.getByRole("navigation", { name: "Chuyển câu hỏi" });
+  if (await index.isHidden()) await panel.getByText("Mục lục câu hỏi", { exact: true }).click();
+  await expect(index.getByRole("button", { name: /^Câu 2 ·/ })).toHaveAttribute("aria-current", "step");
+  await expect(workspace.locator(".learning-workspace-main")).toContainText("Câu 2");
+});

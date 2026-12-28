@@ -10,22 +10,22 @@ import { Link, useLocation } from "react-router";
 import type { ReactNode } from "react";
 import { SearchTypeahead } from "./SearchTypeahead";
 
-export function RightRail({ lecturer = false, studyHighlights, searchQuery = "" }: {
+export function RightRail({ lecturer = false, contextualContent, searchQuery = "" }: {
   lecturer?: boolean;
-  studyHighlights?: ReactNode;
+  contextualContent?: ReactNode;
   searchQuery?: string;
 }) {
   const { pathname } = useLocation();
   const communityContext = /^\/(friends|users|me|rewards|badges|cosmetics)(\/|$)/.test(pathname);
 
   return (
-    <aside className="x-right-rail" aria-label="Khám phá và tiện ích">
+    <aside className={lecturer ? "x-right-rail x-right-rail-lecturer" : "x-right-rail"} aria-label="Khám phá và tiện ích">
       <div className="x-right-rail-sticky">
         <SearchTypeahead initialQuery={searchQuery} />
 
-        {studyHighlights}
+        {contextualContent}
 
-        {!lecturer && !studyHighlights && !communityContext && <section className="x-widget-card" aria-label="Không gian học tập">
+        {!lecturer && !contextualContent && !communityContext && <section className="x-widget-card" aria-label="Không gian học tập">
           <h2 className="x-widget-title">Học tập nổi bật</h2>
           <Link to="/question-bank" className="x-widget-row">
             <span className="x-widget-icon">
@@ -53,7 +53,7 @@ export function RightRail({ lecturer = false, studyHighlights, searchQuery = "" 
           </Link>
         </section>}
 
-        {!lecturer && !studyHighlights && communityContext && <section className="x-widget-card" aria-label="Cộng đồng và thành tích">
+        {!lecturer && !contextualContent && communityContext && <section className="x-widget-card" aria-label="Cộng đồng và thành tích">
           <h2 className="x-widget-title">Cộng đồng &amp; Thành tích</h2>
           <Link to="/friends" className="x-widget-row">
             <span className="x-widget-icon">

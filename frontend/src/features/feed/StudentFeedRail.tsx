@@ -9,6 +9,7 @@ import { validId } from "../../lib/cursor";
 import { useEnrolledCourseClasses } from "../academic/api";
 import { LeaderboardPodium, leaderboardPoints, podiumPlaces } from "../rewards/LeaderboardPodium";
 import { readRewards } from "../rewards/api";
+import { SocialRailLinkPanel } from "./SocialRailLinkPanel";
 
 const leaderboardPath = "/rewards?tab=leaderboard";
 
@@ -24,26 +25,19 @@ function EnrolledSubjects() {
     });
   }
   return (
-    <section className="home-rail-panel" aria-labelledby="home-subjects-title">
-      <h2 id="home-subjects-title">Môn học của bạn</h2>
-      {query.isPending ? <Loading label="Đang tải môn học…" />
+    <SocialRailLinkPanel
+      title="Môn học của bạn"
+      scrollable
+      links={(query.isError ? [] : [...subjects]).map(([id, subject]) => ({
+        label: subject.name || subject.code || "Môn học",
+        to: `/practice-catalog?subject=${id}`,
+        icon: BookOpen,
+        detail: subject.name ? subject.code : undefined,
+      }))}
+      fallback={query.isPending ? <Loading label="Đang tải môn học…" />
         : query.isError ? <QueryError error={query.error} retry={() => void query.refetch()} />
-        : subjects.size ? <ul className="home-rail-list home-subject-list">
-            {[...subjects].map(([id, subject]) => (
-              <li key={id}>
-                <Link to={`/practice-catalog?subject=${id}`} className="home-subject-link">
-                  <span className="home-subject-icon"><BookOpen size={17} aria-hidden="true" /></span>
-                  <span className="home-rail-copy">
-                    <strong>{subject.name || subject.code || "Môn học"}</strong>
-                    {subject.code && subject.name && <small>{subject.code}</small>}
-                  </span>
-                  <ChevronRight size={16} aria-hidden="true" />
-                </Link>
-              </li>
-            ))}
-          </ul>
         : <Link className="home-rail-link" to="/practice-catalog">Khám phá kho luyện tập <ChevronRight size={16} aria-hidden="true" /></Link>}
-    </section>
+    />
   );
 }
 

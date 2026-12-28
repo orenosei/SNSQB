@@ -13,7 +13,6 @@ import {
   MessageCircle,
   Monitor,
   Moon,
-  MoreHorizontal,
   PenSquare,
   Plus,
   School,
@@ -39,6 +38,7 @@ import { logout } from "../features/auth/api";
 import { setSession } from "../features/auth/session";
 import { useTheme } from "../lib/theme";
 import { useGlobalShortcuts } from "../lib/useShortcuts";
+import { LecturerSocialRail } from "../features/feed/LecturerSocialRail";
 import { StudentFeedRail } from "../features/feed/StudentFeedRail";
 import { isLearningRoute } from "./learningRoutes";
 
@@ -60,7 +60,6 @@ const drawerLearning = [
 const studentDrawerLearning = [
   { label: "Luyện tập", icon: BookOpen, to: "/practice-catalog" },
   { label: "Đóng góp của tôi", icon: GraduationCap, to: "/submissions" },
-  drawerLearning[3],
 ];
 
 const drawerTeaching = [
@@ -81,7 +80,6 @@ export function AppShell() {
   useGlobalShortcuts();
   const online = useSyncExternalStore(onlineManager.subscribe, () => onlineManager.isOnline());
   const [menuOpen, setMenuOpen] = useState(false);
-  const [moreOpen, setMoreOpen] = useState(false);
   const profile = useProfile();
   const { isDark, toggleTheme } = useTheme();
   const themeLabel = isDark ? "Chuyển sang chế độ sáng" : "Chuyển sang chế độ tối";
@@ -148,7 +146,6 @@ export function AppShell() {
     const previousSearch = lastPath.current.split("?")[1];
     lastPath.current = route;
     setMenuOpen(false);
-    setMoreOpen(false);
     if (samePage && (overlayPost || new URLSearchParams(previousSearch).has("viewPost"))) return;
     if (samePage && (teaching || exploring) && location.state?.preserveMainFocus) return;
     const frame = requestAnimationFrame(() =>
@@ -175,7 +172,7 @@ export function AppShell() {
         null,
         error
           ? "Đã đăng xuất trên trình duyệt này. Chưa thể xác nhận phiên đã kết thúc."
-          : "Bạn đã đăng xuất an toàn.",
+          : null,
       );
       client.clear();
       navigate("/login", { replace: true });
@@ -294,36 +291,6 @@ export function AppShell() {
                   {group.items.map(item => renderNavItem({ ...item, badge: item.to === "/notifications" ? unreadCount : undefined }))}
                 </div>
               )) : primaryNav.map(renderNavItem)}
-
-              {!isLecturer && (
-                <AccountMenu.Root modal={false} open={moreOpen} onOpenChange={setMoreOpen}>
-                  <AccountMenu.Trigger type="button" className="x-nav-item" aria-label="Thêm tùy chọn">
-                    <span className="x-nav-icon-wrap"><MoreHorizontal size={25} /></span>
-                    <span className="x-nav-label">Thêm</span>
-                  </AccountMenu.Trigger>
-                  <AccountMenu.Portal>
-                    <AccountMenu.Content className="x-popover-menu" aria-label="Tùy chọn mở rộng"
-                      side="top" align="start" sideOffset={8} collisionPadding={8} hideWhenDetached>
-                      <AccountMenu.Item className="x-popover-item" asChild>
-                        <Link to="/settings/notifications">
-                          <Settings size={18} aria-hidden="true" />
-                          <span>Cài đặt &amp; Quyền riêng tư</span>
-                        </Link>
-                      </AccountMenu.Item>
-                      <AccountMenu.Item className="x-popover-item" onSelect={toggleTheme}>
-                        {isDark ? <Sun size={18} aria-hidden="true" /> : <Moon size={18} aria-hidden="true" />}
-                        <span>{themeLabel}</span>
-                      </AccountMenu.Item>
-                      <AccountMenu.Separator className="x-popover-divider" />
-                      <AccountMenu.Item className="x-popover-item x-popover-item-danger" disabled={signOut.isPending}
-                        onSelect={() => signOut.mutate()}>
-                        <LogOut size={18} aria-hidden="true" />
-                        <span>{signOut.isPending ? "Đang đăng xuất…" : "Đăng xuất"}</span>
-                      </AccountMenu.Item>
-                    </AccountMenu.Content>
-                  </AccountMenu.Portal>
-                </AccountMenu.Root>
-              )}
             </nav>
 
             <Link to="/posts/new" className="x-post-cta" aria-label="Đăng bài mới">
@@ -335,50 +302,38 @@ export function AppShell() {
           </div>
 
           <div className="x-left-bottom">
-            {isLecturer ? (
-              <AccountMenu.Root>
-                <AccountMenu.Trigger className="x-account-pill x-lecturer-account-trigger" aria-label="Tùy chọn tài khoản">
-                  <span className="x-account-info">
-                    <Avatar name={profile.data?.full_name} url={profile.data?.avatar_url} frame={profile.data?.frame_url} />
-                    <span className="x-account-meta"><strong>{profile.data?.full_name || "Trang cá nhân"}</strong><span>{roleHandle}</span></span>
-                  </span>
-                </AccountMenu.Trigger>
-                <AccountMenu.Portal>
-                  <AccountMenu.Content className="x-lecturer-account-menu" side="top" align="start" sideOffset={8}>
-                    <AccountMenu.Item className="x-popover-item" asChild><Link to="/me"><UserRound size={18} /> Hồ sơ cá nhân</Link></AccountMenu.Item>
-                    {drawerAccount.filter(item => item.to.startsWith("/settings/")).map(({ label, icon: Icon, to }) => (
-                      <AccountMenu.Item key={to} className="x-popover-item" asChild>
-                        <Link to={to}><Icon size={18} aria-hidden="true" /> {label}</Link>
-                      </AccountMenu.Item>
-                    ))}
-                    <AccountMenu.Separator className="x-popover-divider" />
-                    <AccountMenu.Item className="x-popover-item" onSelect={toggleTheme}>
-                      {isDark ? <Sun size={18} /> : <Moon size={18} />} {themeLabel}
+            <AccountMenu.Root>
+              <AccountMenu.Trigger type="button" className="x-account-pill x-lecturer-account-trigger" aria-label="Tùy chọn tài khoản">
+                <span className="x-account-info">
+                  <Avatar name={profile.data?.full_name} url={profile.data?.avatar_url} frame={profile.data?.frame_url} />
+                  <span className="x-account-meta"><strong>{profile.data?.full_name || "Trang cá nhân"}</strong><span>{roleHandle}</span></span>
+                </span>
+              </AccountMenu.Trigger>
+              <AccountMenu.Portal>
+                <AccountMenu.Content className="x-lecturer-account-menu" side="top" align="start" sideOffset={8}>
+                  <AccountMenu.Item className="x-popover-item" asChild><Link to="/me"><UserRound size={18} /> Hồ sơ cá nhân</Link></AccountMenu.Item>
+                  {isLecturer ? drawerAccount.filter(item => item.to.startsWith("/settings/")).map(({ label, icon: Icon, to }) => (
+                    <AccountMenu.Item key={to} className="x-popover-item" asChild>
+                      <Link to={to}><Icon size={18} aria-hidden="true" /> {label}</Link>
                     </AccountMenu.Item>
-                    <AccountMenu.Separator className="x-popover-divider" />
-                    <AccountMenu.Item className="x-popover-item x-popover-item-danger" disabled={signOut.isPending} onSelect={() => signOut.mutate()}>
-                      <LogOut size={18} /> {signOut.isPending ? "Đang đăng xuất…" : "Đăng xuất"}
+                  )) : (
+                    <AccountMenu.Item className="x-popover-item" asChild>
+                      <Link to="/settings/notifications">
+                        <Settings size={18} aria-hidden="true" /> Cài đặt &amp; Quyền riêng tư
+                      </Link>
                     </AccountMenu.Item>
-                  </AccountMenu.Content>
-                </AccountMenu.Portal>
-              </AccountMenu.Root>
-            ) : <Link
-              to="/me"
-              className="x-account-pill"
-              aria-label="Hồ sơ cá nhân"
-            >
-              <div className="x-account-info">
-                <Avatar
-                  name={profile.data?.full_name}
-                  url={profile.data?.avatar_url}
-                  frame={profile.data?.frame_url}
-                />
-                <div className="x-account-meta">
-                  <strong>{profile.data?.full_name || "Trang cá nhân"}</strong>
-                  <span>{roleHandle}</span>
-                </div>
-              </div>
-            </Link>}
+                  )}
+                  <AccountMenu.Separator className="x-popover-divider" />
+                  <AccountMenu.Item className="x-popover-item" onSelect={toggleTheme}>
+                    {isDark ? <Sun size={18} /> : <Moon size={18} />} {themeLabel}
+                  </AccountMenu.Item>
+                  <AccountMenu.Separator className="x-popover-divider" />
+                  <AccountMenu.Item className="x-popover-item x-popover-item-danger" disabled={signOut.isPending} onSelect={() => signOut.mutate()}>
+                    <LogOut size={18} /> {signOut.isPending ? "Đang đăng xuất…" : "Đăng xuất"}
+                  </AccountMenu.Item>
+                </AccountMenu.Content>
+              </AccountMenu.Portal>
+            </AccountMenu.Root>
           </div>
         </aside>
 
@@ -424,7 +379,15 @@ export function AppShell() {
         {overlayPost && <PostOverlay key={overlayPost} id={overlayPost} editing={overlayParams.get("editPost") === "1"} />}
 
         {/* Right Context Rail (Hidden on Wide Workspaces & < 1024px) */}
-        {layout === "social" && <RightRail lecturer={isLecturer} studyHighlights={showStudentHighlights ? <StudentFeedRail /> : undefined} searchQuery={confirmedSearch.current} />}
+        {layout === "social" && (
+          <RightRail
+            lecturer={isLecturer}
+            searchQuery={confirmedSearch.current}
+            contextualContent={isLecturer
+              ? <LecturerSocialRail page={path.replace(/\/$/, "") || "/"} />
+              : showStudentHighlights ? <StudentFeedRail /> : undefined}
+          />
+        )}
 
         {/* Mobile Bottom Dock & FAB */}
         <nav className="x-mobile-dock" aria-label="Điều hướng nhanh">

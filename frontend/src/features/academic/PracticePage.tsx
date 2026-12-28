@@ -10,6 +10,7 @@ import { errorMessage } from "../../lib/api";
 import { routeId, validId } from "../../lib/cursor";
 import { useBackTarget } from "../../lib/useBackTarget";
 import { AcademicPage, QuestionContent } from "./components";
+import { LearningLayout } from "./LearningLayout";
 import { answerQuestion, practiceKey, requireResult, usePractice } from "./api";
 import type {
   AnswerQuestionResponse,
@@ -266,9 +267,8 @@ function PracticeSession({ id, initialQuestionId, backTo }: { id: number; initia
   );
 
   return (
-    <AcademicPage title={query.data.title || "Luyện tập"} subtitle={query.data.subject_name} backTo={backTo}
-      className="learning-practice-workspace" learningPanel={panel}>
-      {!student && panel}
+    <LearningLayout list={false} title={query.data.title || "Luyện tập"} subtitle={query.data.subject_name} backTo={backTo}
+      className="learning-practice-workspace" panel={panel}>
       {results ? (
         <section className="learning-practice-results" ref={resultsStart} tabIndex={-1} aria-labelledby="practice-results-title">
           <header className="learning-practice-card learning-result-summary">
@@ -378,7 +378,7 @@ function PracticeSession({ id, initialQuestionId, backTo }: { id: number; initia
           )}
         </>
       )}
-    </AcademicPage>
+    </LearningLayout>
   );
 }
 

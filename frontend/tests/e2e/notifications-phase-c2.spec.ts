@@ -130,7 +130,7 @@ test("browser permission and refreshed FID are scoped to the signed-in device", 
     await page.getByRole("dialog", { name: "Điều hướng SNSQB" })
       .getByRole("button", { name: "Đăng xuất", exact: true }).click();
   } else {
-    await page.getByRole("button", { name: "Thêm tùy chọn" }).click();
+    await page.getByRole("button", { name: "Tùy chọn tài khoản" }).click();
     await page.getByRole("menuitem", { name: "Đăng xuất", exact: true }).click();
   }
   await expect(page).toHaveURL("/login");

@@ -605,3 +605,56 @@
 }
 
 .home-rail-link:hover { text-decoration: underline; }
+
+.x-right-rail-lecturer .x-right-rail-sticky {
+  gap: var(--space-6);
+}
+
+.x-right-rail-lecturer .home-rail-panel {
+  padding: var(--space-4);
+}
+
+.x-right-rail-lecturer .home-rail-panel h2 {
+  margin-block-end: var(--space-4);
+}
+
+.x-right-rail-lecturer .home-rail-list {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.x-right-rail-lecturer .home-own-ranking {
+  gap: var(--space-2);
+  padding: var(--space-3);
+}
+
+.x-right-rail-lecturer .home-rail-link {
+  margin-block-start: var(--space-4);
+}
+
+.lecturer-rail-overview h2 > svg {
+  flex: none;
+  color: var(--home-ink);
+}
+
+.lecturer-rail-overview .home-own-ranking dd {
+  font-size: var(--text-lg, 1.125rem);
+}
+
+.lecturer-rail-identity,
+.lecturer-rail-classes li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding-block: var(--space-2);
+}
+
+.lecturer-rail-identity .avatar {
+  flex: none;
+  width: 48px;
+  height: 48px;
+}
+
+.lecturer-rail-classes li + li {
+  border-top: 1px solid var(--x-border);
+}

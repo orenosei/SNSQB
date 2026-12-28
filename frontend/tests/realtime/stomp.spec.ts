@@ -38,7 +38,7 @@ test.describe("Real STOMP connection", () => {
         timeout: 15_000,
       }).toEqual({ connected: true, subscribed: true });
     } finally {
-      await page.getByRole("button", { name: "Thêm tùy chọn" }).click();
+      await page.getByRole("button", { name: "Tùy chọn tài khoản" }).click();
       const logout = page.waitForResponse(response => response.url().endsWith("/api/v1/auth/logout"));
       await page.getByRole("menuitem", { name: "Đăng xuất", exact: true }).click();
       await logout;

@@ -221,7 +221,7 @@ test("buys, equips and removes a cosmetic using server state", async ({
   const mobileShop = page.getByRole("link", { name: "Vật phẩm trang trí" });
   if (await mobileShop.isVisible()) await mobileShop.click();
   else {
-    await page.getByRole("button", { name: "Thêm tùy chọn" }).click();
+    await page.getByRole("button", { name: "Tùy chọn tài khoản" }).click();
     await page.getByRole("menuitem", { name: "Cửa hàng trang bị" }).click();
   }
   await page.getByRole("button", { name: "Mua · 30 xu" }).click();

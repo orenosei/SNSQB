@@ -13,7 +13,7 @@ async function clickLogout(page: import("@playwright/test").Page) {
     await page.getByRole("dialog", { name: "Điều hướng SNSQB" })
       .getByRole("button", { name: "Đăng xuất", exact: true }).click();
   } else {
-    await page.getByRole("button", { name: "Thêm tùy chọn" }).click();
+    await page.getByRole("button", { name: "Tùy chọn tài khoản" }).click();
     await page.getByRole("menuitem", { name: "Đăng xuất", exact: true }).click();
   }
 }
@@ -192,7 +192,7 @@ for (const refreshToken of [null, undefined]) {
     ).toBeVisible();
     await clickLogout(page);
     await expect(page).toHaveURL("/login");
-    await expect(page.getByRole("status").filter({ hasText: "đăng xuất an toàn" })).toBeVisible();
+    await expect(page.getByRole("status").filter({ hasText: "đăng xuất an toàn" })).toHaveCount(0);
   });
 }
 
@@ -320,7 +320,7 @@ test("refreshes once on 401, retries with new token, then logs out without body"
   expect(request.headers().authorization).toBe("Bearer new-access");
   expect(request.postData()).toBeNull();
   await expect(page).toHaveURL("/login");
-  await expect(page.getByRole("status").filter({ hasText: "đăng xuất an toàn" })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "đăng xuất an toàn" })).toHaveCount(0);
 });
 
 test("expires session when refresh fails", async ({ page }) => {
