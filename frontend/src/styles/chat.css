@@ -591,10 +591,7 @@
     background-color var(--x-motion-fast) var(--x-motion-ease),
     border-color var(--x-motion-fast) var(--x-motion-ease);
 }
-.x-chat-compose:focus-within {
-  background-color: var(--x-bg);
-  border-color: var(--x-accent);
-}
+.x-chat-compose:focus-within { background-color: var(--x-bg); }
 .x-chat-compose input[type="text"],
 .x-chat-compose input:not([type]) {
   flex: 1;

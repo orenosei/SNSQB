@@ -10,6 +10,8 @@ export function SearchForm({
   required = false,
   maxLength,
   compact = false,
+  searchInput = false,
+  submitLabel = "Tìm kiếm",
 }: {
   label: string;
   value: string;
@@ -19,6 +21,8 @@ export function SearchForm({
   required?: boolean;
   maxLength?: number;
   compact?: boolean;
+  searchInput?: boolean;
+  submitLabel?: string;
 }) {
   const id = useId();
   const field = (
@@ -26,6 +30,7 @@ export function SearchForm({
       <label className="sr-only" htmlFor={id}>{label}</label>
       <input
         id={id}
+        type={searchInput ? "search" : undefined}
         className="search-form-input"
         value={value}
         onChange={(event) => onChange(event.target.value)}
@@ -45,7 +50,7 @@ export function SearchForm({
     >
       {compact ? (
         <>
-          <button className="x-icon-btn" type="submit" aria-label="Tìm kiếm">
+          <button className="x-icon-btn" type="submit" aria-label={submitLabel}>
             <Search className="x-search-pill-icon" size={18} aria-hidden="true" />
           </button>
           {field}

@@ -12,6 +12,7 @@ import {
 } from "../../features/search/api";
 import { validId } from "../../lib/cursor";
 import { useDebounce } from "../../lib/useDebounce";
+import { visibleTrendingSearches } from "../../features/search/trending";
 
 interface SuggestionItem {
   id: string;
@@ -28,15 +29,17 @@ interface SuggestionItem {
 export function SearchTypeahead({
   placeholder = "Tìm kiếm",
   ariaLabel = "Tìm kiếm trong SNSQB",
+  initialQuery = "",
 }: {
   placeholder?: string;
   ariaLabel?: string;
+  initialQuery?: string;
 }) {
   const navigate = useNavigate();
   const client = useQueryClient();
   const wrapRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-  const [value, setValue] = useState("");
+  const [value, setValue] = useState(initialQuery);
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
 
@@ -81,7 +84,7 @@ export function SearchTypeahead({
           savedSearchId: item.saved_search_id,
           searchText: item.query_text!,
         }));
-      const trending = (saved.data?.trending_searches || [])
+      const trending = visibleTrendingSearches(saved.data?.trending_searches)
         .slice(0, 5)
         .map((term) => ({
           id: `trending-${term}`,

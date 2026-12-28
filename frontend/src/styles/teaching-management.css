@@ -1,0 +1,643 @@
+.teaching-management-ui {
+  --management-gutter: var(--teaching-gutter, var(--space-5));
+  --management-line: color-mix(in srgb, var(--x-border-strong) 60%, var(--x-border));
+  --management-accent: color-mix(in srgb, var(--x-accent) 62%, var(--x-text));
+  --management-control: calc(var(--space-5) + var(--space-4));
+  font-size: var(--text-sm, 0.875rem);
+  line-height: 1.5;
+}
+
+.management-page {
+  display: flow-root;
+  min-height: 100dvh;
+  background: var(--x-surface);
+}
+
+.management-page .x-sticky-header .x-sticky-header-row {
+  padding: var(--space-3) var(--management-gutter);
+}
+
+.management-page .x-sticky-header .x-sticky-header-titles h1,
+.management-class-title h1 {
+  margin: 0;
+  font-size: var(--text-2xl, 1.5rem);
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.teaching-management-ui :is(.button, .x-select-trigger, .teaching-input) {
+  min-height: var(--management-control);
+  border-radius: var(--x-radius-control);
+  padding-inline: var(--space-3);
+  font-size: inherit;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.teaching-management-ui svg {
+  flex: none;
+}
+
+.management-content {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--management-gutter) var(--space-6);
+}
+
+.management-content > * {
+  min-width: 0;
+}
+
+.management-panel {
+  background: var(--x-bg);
+  border: 1px solid var(--management-line);
+  border-radius: var(--space-3);
+  min-width: 0;
+}
+
+.management-meta {
+  color: var(--x-text-muted);
+  font-size: var(--text-sm, 0.875rem);
+  overflow-wrap: anywhere;
+}
+
+.management-toolbar,
+.management-filters,
+.management-semester,
+.management-class-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.management-toolbar {
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.management-search {
+  flex: 0 1 24rem;
+  min-width: 0;
+  position: relative;
+}
+
+.teaching-management-ui .management-search .teaching-input {
+  height: var(--management-control);
+  padding-inline-start: calc(var(--space-5) + var(--space-3));
+}
+
+.management-class-page .management-search .teaching-input {
+  border: 1px solid var(--x-border-strong);
+}
+
+.management-search > svg {
+  position: absolute;
+  inset-inline-start: var(--space-3);
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--x-text-muted);
+  pointer-events: none;
+}
+
+.management-filters {
+  min-width: 0;
+}
+
+.management-filters .x-select-trigger {
+  width: auto;
+  min-width: 10rem;
+}
+
+.management-icon {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: var(--management-control);
+  height: var(--management-control);
+  color: var(--management-accent);
+  background: var(--x-accent-tint);
+  border-radius: var(--x-radius-control);
+}
+
+.subject-workspace {
+  grid-template-columns: clamp(18.75rem, 29%, 20rem) minmax(0, 1fr);
+  align-items: start;
+  gap: calc(var(--space-4) + var(--space-2) / 2);
+}
+
+.subject-master {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-3);
+}
+
+.subject-list {
+  display: grid;
+  gap: calc(var(--space-2) / 2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.subject-list-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  padding: var(--space-2);
+  border-radius: var(--x-radius-control);
+  background: transparent;
+  color: var(--x-text);
+  text-align: left;
+  transition: background-color var(--x-motion-fast) var(--x-motion-ease);
+  --focus-offset: -2px;
+}
+
+.subject-list-item:hover {
+  background: var(--x-surface-hover);
+}
+
+.subject-list-item[aria-current] {
+  background: var(--x-accent-tint);
+}
+
+.subject-list-item[aria-current] .management-icon {
+  background: transparent;
+}
+
+.subject-list-copy,
+.subject-overview-copy {
+  display: grid;
+  min-width: 0;
+  gap: calc(var(--space-2) / 4);
+  overflow-wrap: anywhere;
+}
+
+.subject-list-copy strong {
+  font-size: var(--text-sm, 0.875rem);
+  font-weight: 600;
+}
+
+.subject-list-copy .management-meta,
+.subject-code {
+  font-size: 0.8125rem;
+}
+
+.subject-code {
+  color: var(--management-accent);
+  font-weight: 500;
+}
+
+.subject-list-empty {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+  padding: var(--space-2);
+}
+
+.subject-detail {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.subject-overview,
+.subject-topics-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  padding: var(--space-4);
+}
+
+.subject-overview h2 {
+  font-size: var(--text-xl, 1.25rem);
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.subject-overview-heading {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: var(--space-3);
+}
+
+.subject-overview-heading .management-icon {
+  width: calc(var(--space-5) * 2);
+  height: calc(var(--space-5) * 2);
+}
+
+.subject-overview .subject-code {
+  font-size: var(--text-sm, 0.875rem);
+}
+
+.subject-topics-header {
+  border-bottom: 1px solid var(--x-border);
+}
+
+.subject-topics-header h2 {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  font-size: var(--text-lg, 1.125rem);
+  font-weight: 600;
+}
+
+.subject-topics-header h2 .management-meta {
+  font-weight: 500;
+}
+
+.subject-topics > :is(.notice, .query-error) {
+  margin: var(--space-3) var(--space-4);
+}
+
+.subject-topics > .empty-state {
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+}
+
+.management-topic-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.management-topic-list > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content auto;
+  gap: var(--space-3);
+  align-items: center;
+  min-height: calc(var(--space-6) + var(--space-5));
+  padding: var(--space-2) var(--space-4);
+}
+
+.management-topic-list > li + li {
+  border-top: 1px solid var(--x-border);
+}
+
+.subject-topic-name {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: var(--space-2);
+}
+
+.subject-topic-name svg {
+  color: var(--x-text-muted);
+}
+
+.subject-topic-name strong {
+  font-size: 0.9375rem;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.subject-topic-status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--x-text-muted);
+  font-size: 0.8125rem;
+}
+
+.subject-topic-status::before {
+  content: "";
+  flex: none;
+  width: calc(var(--space-3) / 2);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--x-text-muted);
+}
+
+.subject-topic-status[data-active="true"]::before {
+  background: var(--x-repost);
+}
+
+.management-topic-list .x-icon-btn {
+  border-radius: var(--x-radius-control);
+}
+
+.management-topic-list .x-icon-btn:hover {
+  background: var(--x-surface-hover);
+}
+
+.management-semester .academic-badge {
+  justify-self: start;
+  white-space: nowrap;
+}
+
+.teaching-management-ui .management-active-badge {
+  background: var(--x-repost-tint);
+  border-color: transparent;
+  color: color-mix(in srgb, var(--x-repost) 50%, var(--x-text));
+}
+
+.management-summary {
+  padding: var(--space-3) var(--space-4);
+}
+
+.management-summary ul {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0 0 var(--space-2);
+  padding: 0;
+  list-style: none;
+}
+
+.management-summary li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  align-items: center;
+  column-gap: var(--space-3);
+  padding-inline: var(--space-4);
+}
+
+.management-summary li:first-child { padding-inline-start: 0; }
+.management-summary li + li { border-inline-start: 1px solid var(--x-border); }
+
+.management-summary .management-icon {
+  grid-row: 1 / span 2;
+}
+
+.management-summary-label {
+  grid-column: 2;
+  color: var(--x-text-muted);
+  font-size: 0.8125rem;
+}
+
+.management-summary li > strong {
+  grid-column: 2;
+  margin: 0;
+  font-size: var(--text-2xl, 1.5rem);
+  font-weight: 600;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+
+.management-summary > p {
+  font-size: 0.8125rem;
+}
+
+.management-table-scroll {
+  overflow-x: auto;
+}
+
+.management-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  text-align: left;
+}
+
+.management-table :is(th, td) {
+  padding: var(--space-2) var(--space-4);
+}
+
+.management-table th {
+  font-weight: 600;
+  color: var(--x-text-muted);
+  background: var(--x-surface);
+  border-bottom: 1px solid var(--x-border);
+}
+
+.management-table td {
+  height: calc(var(--space-6) * 2);
+  vertical-align: middle;
+}
+
+.management-table tbody tr + tr td {
+  border-top: 1px solid var(--x-border);
+}
+
+.management-table tbody tr:hover td {
+  background: var(--x-surface-hover);
+}
+
+.management-table td strong {
+  font-weight: 600;
+}
+
+.management-table td .management-meta {
+  display: block;
+}
+
+.management-table td a:hover {
+  color: var(--management-accent);
+}
+
+.management-table :is(.management-number, .management-row-action) {
+  text-align: right;
+}
+
+.management-number,
+.management-student-code,
+.management-class-figures,
+.management-class-title h1,
+.management-enroll-count {
+  font-variant-numeric: tabular-nums;
+}
+
+.management-row-action {
+  width: 1%;
+}
+
+.management-identity {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.management-semester {
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.management-class-overview {
+  padding: var(--space-4);
+}
+
+.management-class-heading,
+.management-class-title > div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.management-class-heading {
+  gap: var(--space-3);
+}
+
+.management-class-title {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.management-class-title h1 {
+  overflow-wrap: anywhere;
+}
+
+.management-class-actions {
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.management-class-facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
+  gap: var(--space-3);
+  margin: var(--space-4) 0 0;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--x-border);
+}
+
+.management-class-facts > div {
+  display: grid;
+  gap: var(--spacing);
+}
+
+.management-class-facts dt {
+  color: var(--x-text-muted);
+}
+
+.management-class-facts dd {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.management-roster {
+  overflow: hidden;
+}
+
+.management-roster > .management-toolbar {
+  padding: var(--space-3) var(--space-4);
+}
+
+.management-roster h2 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+  font-size: var(--text-base, 1rem);
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.management-roster h2 .management-meta {
+  font-weight: 500;
+}
+
+.management-roster > :is(.query-error, .empty-state) {
+  margin: var(--space-4);
+}
+
+.management-roster > .empty-state {
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+}
+
+.teaching-dialog-content.teaching-management-dialog {
+  inset: 0;
+  transform: none;
+  margin: auto;
+  width: min(100% - var(--space-6), 35rem);
+  height: fit-content;
+  max-height: 85dvh;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: visible;
+  border-radius: var(--space-3);
+}
+
+.teaching-dialog-overlay:has(+ .teaching-management-dialog) {
+  backdrop-filter: none;
+}
+
+.teaching-management-dialog .teaching-dialog-header {
+  flex: none;
+  margin: 0;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--management-gutter);
+}
+
+.teaching-management-dialog .teaching-dialog-header h2 {
+  font-size: var(--text-xl, 1.25rem);
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.management-dialog-form {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.management-dialog-body {
+  display: grid;
+  gap: var(--space-3);
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: var(--management-gutter);
+}
+
+.management-dialog-footer {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--management-gutter);
+  border-top: 1px solid var(--x-border);
+}
+
+.management-field {
+  display: grid;
+  gap: var(--spacing);
+  min-width: 0;
+  font-weight: 500;
+}
+
+.management-field :is(.teaching-input, .x-select-trigger) {
+  height: var(--management-control);
+  width: 100%;
+}
+
+.management-field .teaching-input {
+  padding-block: var(--space-2);
+}
+
+.management-field textarea {
+  border-radius: var(--x-radius-control);
+  padding: var(--space-2) var(--space-3);
+  font: inherit;
+  font-weight: 400;
+  resize: vertical;
+}
+
+.management-check {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: var(--space-2);
+  font-weight: 500;
+}
+
+.management-conflict {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+}
+
+@media (max-width: 48rem) {
+  .subject-workspace { grid-template-columns: minmax(0, 1fr); }
+  .management-toolbar { flex-wrap: wrap; }
+  .management-filters { flex-wrap: wrap; }
+}

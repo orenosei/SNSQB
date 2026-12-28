@@ -2,6 +2,7 @@ import {
   useCallback,
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
   type KeyboardEvent,
@@ -12,6 +13,7 @@ import { Check, ChevronDown } from "lucide-react";
 export interface SelectOption {
   value: string;
   label: string;
+  description?: string;
   disabled?: boolean;
 }
 
@@ -34,13 +36,15 @@ export function SelectMenu({
   ariaLabel?: string;
   disabled?: boolean;
   required?: boolean;
-  variant?: "default" | "pill";
+  variant?: "default" | "pill" | "compact";
 }) {
+  const compact = variant === "compact";
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const listboxId = useId();
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
+  const [keyboardNavigation, setKeyboardNavigation] = useState(false);
   const [coords, setCoords] = useState<{
     top: number;
     left: number;
@@ -56,6 +60,28 @@ export function SelectMenu({
     if (!rect) return;
     const viewportWidth = document.documentElement.clientWidth;
     const viewportHeight = document.documentElement.clientHeight;
+    if (compact) {
+      const menu = menuRef.current;
+      if (!menu) return;
+      const style = getComputedStyle(menu);
+      // Read the spacing tokens in CSS pixels so positioning matches the theme.
+      const gutter = parseFloat(style.scrollMarginInlineStart);
+      const gap = parseFloat(style.scrollMarginBlockStart);
+      const maxWidth = Math.max(0, viewportWidth - gutter * 2);
+      menu.style.minWidth = `${Math.min(rect.width, maxWidth)}px`;
+      menu.style.maxWidth = `${maxWidth}px`;
+
+      const naturalHeight = menu.scrollHeight + parseFloat(style.borderTopWidth) + parseFloat(style.borderBottomWidth);
+      const preferredHeight = Math.min(naturalHeight, viewportHeight / 2);
+      const spaceBelow = viewportHeight - rect.bottom - gap - gutter;
+      const spaceAbove = rect.top - gap - gutter;
+      const above = spaceBelow < preferredHeight && spaceAbove > spaceBelow;
+      menu.style.maxHeight = `${Math.max(0, Math.min(preferredHeight, above ? spaceAbove : spaceBelow))}px`;
+      const bounds = menu.getBoundingClientRect();
+      menu.style.left = `${Math.max(gutter, Math.min(rect.left, viewportWidth - bounds.width - gutter))}px`;
+      menu.style.top = `${above ? rect.top - gap - bounds.height : rect.bottom + gap}px`;
+      return;
+    }
     const targetHeight = Math.min(280, viewportHeight / 2, options.length * 42 + 10);
     const spaceBelow = viewportHeight - rect.bottom - 18;
     const spaceAbove = rect.top - 18;
@@ -68,15 +94,25 @@ export function SelectMenu({
     );
     const top = above ? rect.top - 6 : rect.bottom + 6;
     setCoords({ top, left, width, maxHeight, above });
-  }, [options.length]);
+  }, [compact, options.length]);
 
-  function openMenu() {
+  function openMenu(viaKeyboard = false) {
     if (disabled || !options.length) return;
-    updatePosition();
+    if (!compact) updatePosition();
+    setKeyboardNavigation(viaKeyboard);
     const idx = options.findIndex((o) => o.value === value && !o.disabled);
     setActiveIndex(idx >= 0 ? idx : options.findIndex((option) => !option.disabled));
     setOpen(true);
   }
+
+  useLayoutEffect(() => {
+    if (!open || !compact || !menuRef.current || !triggerRef.current) return;
+    updatePosition();
+    const observer = new ResizeObserver(updatePosition);
+    observer.observe(triggerRef.current);
+    observer.observe(menuRef.current);
+    return () => observer.disconnect();
+  }, [open, compact, updatePosition]);
 
   useEffect(() => {
     if (!open) return;
@@ -94,21 +130,24 @@ export function SelectMenu({
         event.preventDefault();
         event.stopPropagation();
         setOpen(false);
-        triggerRef.current?.focus();
+        triggerRef.current?.focus({ preventScroll: true });
       }
     };
     updatePosition();
     document.addEventListener("pointerdown", onPointerDown);
     document.addEventListener("keydown", onKeyDown, true);
-    window.addEventListener("scroll", updatePosition, { passive: true, capture: true });
+    const onScroll = (event: Event) => {
+      if (!compact || event.target !== menuRef.current) updatePosition();
+    };
+    window.addEventListener("scroll", onScroll, { passive: true, capture: true });
     window.addEventListener("resize", updatePosition);
     return () => {
       document.removeEventListener("pointerdown", onPointerDown);
       document.removeEventListener("keydown", onKeyDown, true);
-      window.removeEventListener("scroll", updatePosition, true);
+      window.removeEventListener("scroll", onScroll, true);
       window.removeEventListener("resize", updatePosition);
     };
-  }, [open, updatePosition]);
+  }, [open, compact, updatePosition]);
 
   useEffect(() => {
     if (!open || activeIndex < 0) return;
@@ -117,10 +156,13 @@ export function SelectMenu({
     if (menu && option) {
       const bounds = menu.getBoundingClientRect();
       const item = option.getBoundingClientRect();
-      if (item.bottom > bounds.bottom) menu.scrollTop += item.bottom - bounds.bottom;
-      else if (item.top < bounds.top) menu.scrollTop -= bounds.top - item.top;
+      const padding = compact ? getComputedStyle(menu) : undefined;
+      const top = padding ? bounds.top + menu.clientTop + parseFloat(padding.paddingTop) : bounds.top;
+      const bottom = padding ? bounds.top + menu.clientTop + menu.clientHeight - parseFloat(padding.paddingBottom) : bounds.bottom;
+      if (item.bottom > bottom) menu.scrollTop += item.bottom - bottom;
+      else if (item.top < top) menu.scrollTop -= top - item.top;
     }
-  }, [open, activeIndex]);
+  }, [open, activeIndex, compact]);
 
   function handleTriggerKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
     if (disabled) return;
@@ -129,9 +171,10 @@ export function SelectMenu({
     } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
       if (!open) {
-        openMenu();
+        openMenu(true);
         return;
       }
+      setKeyboardNavigation(true);
       const step = event.key === "ArrowDown" ? 1 : -1;
       setActiveIndex((prev) => {
         let next = prev < 0 && step === -1 ? 0 : prev;
@@ -152,7 +195,7 @@ export function SelectMenu({
 
   const portalTarget =
     (typeof document !== "undefined"
-      ? triggerRef.current?.closest("dialog") ?? document.body
+      ? triggerRef.current?.closest("dialog, .teaching-dialog-content") ?? document.body
       : null);
 
   return (
@@ -168,9 +211,10 @@ export function SelectMenu({
         aria-activedescendant={open && options[activeIndex] ? `${listboxId}-${activeIndex}` : undefined}
         aria-controls={open ? listboxId : undefined}
         aria-haspopup="listbox"
+        data-keyboard={open && keyboardNavigation || undefined}
         disabled={disabled}
-        className={`x-select-trigger ${variant === "pill" ? "x-select-pill" : ""} ${open ? "x-select-open" : ""}`}
-        onClick={() => (open ? setOpen(false) : openMenu())}
+        className={`x-select-trigger ${variant === "default" ? "" : `x-select-${variant}`} ${open ? "x-select-open" : ""}`}
+        onClick={event => (open ? setOpen(false) : openMenu(event.detail === 0))}
         onKeyDown={handleTriggerKeyDown}
       >
         <span className="x-select-value">
@@ -191,8 +235,9 @@ export function SelectMenu({
             id={listboxId}
             role="listbox"
             aria-label={ariaLabel}
-            className={`x-select-menu ${coords.above ? "x-select-menu-above" : ""}`}
-            style={{
+            className={`x-select-menu ${compact ? "x-select-menu-compact" : coords.above ? "x-select-menu-above" : ""}`}
+            data-keyboard={keyboardNavigation || undefined}
+            style={compact ? undefined : {
               top: coords.top,
               left: coords.left,
               width: coords.width,
@@ -212,16 +257,23 @@ export function SelectMenu({
                   aria-selected={isSelected}
                   disabled={opt.disabled}
                   className={`x-select-option ${isSelected ? "x-select-option-selected" : ""} ${isActive ? "x-select-option-active" : ""}`}
-                  onMouseEnter={() => setActiveIndex(idx)}
+                  onPointerMove={() => {
+                    if (opt.disabled) return;
+                    setKeyboardNavigation(false);
+                    setActiveIndex(idx);
+                  }}
                   onClick={() => {
                     if (opt.disabled) return;
                     onChange(opt.value);
                     setOpen(false);
-                    triggerRef.current?.focus();
+                    triggerRef.current?.focus({ preventScroll: true });
                   }}
                 >
-                  <span>{opt.label}</span>
-                  {isSelected && (
+                  <span className={opt.description ? "x-select-option-copy" : undefined}>
+                    {opt.label}
+                    {opt.description && <span className="x-select-option-description">{opt.description}</span>}
+                  </span>
+                  {(isSelected || compact) && (
                     <Check size={16} className="x-select-check" aria-hidden="true" />
                   )}
                 </button>

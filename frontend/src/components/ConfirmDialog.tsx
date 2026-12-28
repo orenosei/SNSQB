@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { AlertTriangle, X } from "lucide-react";
+import { restoreFocus } from "../lib/focus";
 import { ErrorNotice } from "./Feedback";
 
 export function ConfirmDialog({
@@ -23,12 +24,12 @@ export function ConfirmDialog({
   const cancelButton = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     const dialog = ref.current;
-    const previous = document.activeElement as HTMLElement | null;
+    const previous = document.activeElement;
     dialog?.showModal();
     cancelButton.current?.focus();
     return () => {
       dialog?.close();
-      if (previous?.isConnected) previous.focus();
+      restoreFocus(previous);
     };
   }, []);
   return (

@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { BookOpen, Check, ChevronDown, Clock3, Flag, RefreshCw, X } from "lucide-react";
+import { useEffect, useState } from "react";
 import axios from "axios";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, ChevronDown, ChevronUp } from "lucide-react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
+import { Button } from "@/components/teaching/ui/button";
 import { Loading, ErrorNotice } from "../../components/Feedback";
 import { EmptyState, QueryError } from "../../components/SocialFeedback";
 import { SearchForm } from "../../components/SearchForm";
@@ -17,6 +18,7 @@ import {
 } from "./api";
 import { useAssignedClasses } from "../course-classes/api";
 import { QuestionContent } from "./components";
+import { ReviewQuestionPreview } from "./ReviewQuestionPreview";
 
 const statuses = { PENDING: "Chờ duyệt", CONFIRMED: "Đã xác nhận", REJECTED: "Đã bác bỏ" };
 const statusBadgeClass: Record<string, string> = {
@@ -36,11 +38,12 @@ function ReportDecision({ report, disabled, submit }: {
   return (
     <article className="x-report-decision">
       <div className="x-report-item-header">
-        <strong>{report.description || "Phiếu báo lỗi"}</strong>
+        <time dateTime={report.created_at}>{report.created_at ? formatTime(report.created_at) : ""}</time>
         <span className={`academic-badge ${badgeClass}`}>
           {report.status ? statuses[report.status] : "Chưa rõ trạng thái"}
         </span>
       </div>
+      <p className="moderation-report-description">{report.description || "Phiếu báo lỗi"}</p>
       {report.review_note && <p>Ghi chú duyệt: {report.review_note}</p>}
       {key && key.length <= 100 && report.status === "PENDING" && (
         <fieldset className="x-report-decision-form" disabled={disabled}>
@@ -50,14 +53,15 @@ function ReportDecision({ report, disabled, submit }: {
           </label>
           <div className="inline-actions">
             {[true, false].map(confirmed => (
-              <button
+              <Button
                 key={String(confirmed)}
                 type="button"
-                className={confirmed ? "button button-primary" : "button button-secondary"}
+                className={confirmed ? "moderation-approve" : "moderation-reject"}
                 onClick={() => submit({ report_key: key, confirmed, notes: notes.trim() })}
               >
+                {confirmed ? <Check size={16} aria-hidden="true" /> : <X size={16} aria-hidden="true" />}
                 {confirmed ? "Xác nhận có lỗi" : "Bác báo lỗi"}
-              </button>
+              </Button>
             ))}
           </div>
         </fieldset>
@@ -66,7 +70,7 @@ function ReportDecision({ report, disabled, submit }: {
   );
 }
 
-export function ErrorReportReview({ questionId, initiallyOpen = false }: { questionId: number; initiallyOpen?: boolean }) {
+export function ErrorReportReview({ questionId, initiallyOpen = false, embedded = false, workspace = embedded, rowContent, rowReportCount }: { questionId: number; initiallyOpen?: boolean; embedded?: boolean; workspace?: boolean; rowContent?: string; rowReportCount?: number }) {
   const [open, setOpen] = useState(initiallyOpen);
   const client = useQueryClient();
   const detail = useQuery({
@@ -82,7 +86,7 @@ export function ErrorReportReview({ questionId, initiallyOpen = false }: { quest
   });
   return (
     <section className="x-report-detail" aria-label="Xét phiếu báo lỗi">
-      <div className="x-report-item-header">
+      {!embedded && <div className="x-report-item-header">
         <button
           type="button"
           className="x-report-item-trigger"
@@ -92,19 +96,25 @@ export function ErrorReportReview({ questionId, initiallyOpen = false }: { quest
           Phiếu báo lỗi câu hỏi #{questionId}
         </button>
         <span className="x-question-set-meta">{open ? "Thu gọn" : "Mở xem"}</span>
-      </div>
+      </div>}
       {open && <>
         {review.error && <ErrorNotice message={errorMessage(review.error)} />}
         {review.isSuccess && <p role="status" className="notice notice-success">Đã ghi nhận kết quả xem xét báo lỗi.</p>}
         {detail.error ? <QueryError error={detail.error} retry={() => void detail.refetch()} /> :
-          detail.isPending ? <Loading label="Đang tải phiếu…" /> : <>
-            <QuestionContent content={detail.data.content} images={detail.data.image_urls} options={detail.data.options} reveal />
-            {detail.data.explanation && <p className="academic-help">Giải thích: {detail.data.explanation}</p>}
+          detail.isPending ? <Loading label="Đang tải phiếu…" /> : <div className="moderation-report-detail">
+            <div className="moderation-original"><h3>Câu hỏi gốc</h3>
+            {workspace ? <ReviewQuestionPreview question={detail.data} showStatement={!rowContent || rowContent !== detail.data.content} /> : <>
+              <QuestionContent content={detail.data.content} images={detail.data.image_urls} options={detail.data.options} reveal />
+              {detail.data.explanation && <p className="academic-help">Giải thích: {detail.data.explanation}</p>}
+            </>}
             {detail.data.confirmed_error && (
               <div>
                 <span className="academic-badge status-rejected">Đã thu hồi do sai sót</span>
               </div>
             )}
+            </div>
+            <div className="moderation-tickets">
+              <h3>{rowReportCount === detail.data.reports?.length && rowReportCount != null ? "Phiếu báo lỗi" : `${detail.data.reports?.length ?? 0} phiếu báo lỗi`}</h3>
             {!detail.data.reports?.length && <EmptyState title="Chưa có phiếu báo lỗi" />}
             {detail.data.reports?.map((report, index) =>
               <ReportDecision key={report.report_key ?? index} report={report}
@@ -112,7 +122,8 @@ export function ErrorReportReview({ questionId, initiallyOpen = false }: { quest
                   axios.isAxiosError(review.error) && review.error.response?.status === 403 &&
                   review.variables?.report_key === report.report_key
                 )} submit={decision => review.mutate(decision)} />)}
-          </>}
+            </div>
+          </div>}
       </>}
     </section>
   );
@@ -135,33 +146,11 @@ function ReportPagination({ page, hasMore, change }: {
   );
 }
 
-export function ErrorReportQueue() {
-  const [open, setOpen] = useState(false);
-  const counts = useQuery({
+export function useErrorReportCounts() {
+  return useQuery({
     queryKey: [...errorReportsKey, "counts"],
     queryFn: ({ signal }) => getErrorReportCounts(signal),
   });
-  const pendingCount = counts.data?.pending;
-  return (
-    <section className="x-report-queue">
-      <button
-        type="button"
-        className="x-report-queue-toggle"
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
-      >
-        <span className="x-report-queue-title">
-          <AlertTriangle size={18} aria-hidden="true" />
-          <span>Báo lỗi chờ duyệt</span>
-          {pendingCount != null && pendingCount > 0 && (
-            <span className="academic-badge status-pending">{pendingCount}</span>
-          )}
-        </span>
-        {open ? <ChevronUp size={18} aria-hidden="true" /> : <ChevronDown size={18} aria-hidden="true" />}
-      </button>
-      {open && <ErrorReportGroups />}
-    </section>
-  );
 }
 
 const statusOptions = [
@@ -170,9 +159,17 @@ const statusOptions = [
   ["REJECTED", "rejected"],
 ] as const;
 
-function ErrorReportGroups() {
-  const [filters, setFilters] = useState<ErrorReportFilters>({ status: "PENDING", page: 0 });
-  const [search, setSearch] = useState("");
+export function ErrorReportGroups() {
+  const [params, setParams] = useSearchParams();
+  const status = statusOptions.find(([id]) => id === params.get("reportStatus"))?.[0] ?? "PENDING";
+  const term = params.get("reportQ") || "";
+  const filters: ErrorReportFilters = {
+    status, q: term.trim().slice(0, 150) || undefined,
+    class_id: routeId(params.get("reportClass") || undefined),
+    page: routeId(params.get("reportPage") || undefined) ?? 0,
+  };
+  const [search, setSearch] = useState(term);
+  useEffect(() => setSearch(term), [term]);
   const [question, setQuestion] = useState<number>();
   const classes = useAssignedClasses();
   const counts = useQuery({
@@ -186,16 +183,26 @@ function ErrorReportGroups() {
 
   function update(next: Partial<ErrorReportFilters>) {
     setQuestion(undefined);
-    setFilters({ ...filters, page: 0, ...next });
+    const updated = { ...filters, page: 0, ...next };
+    const url = new URLSearchParams(params);
+    url.set("tab", "reports");
+    url.delete("reportQuestion");
+    for (const [key, value] of Object.entries({ reportStatus: updated.status, reportQ: updated.q, reportClass: updated.class_id, reportPage: updated.page })) {
+      if (value) url.set(key, String(value));
+      else url.delete(key);
+    }
+    setParams(url, { state: { preserveMainFocus: "status" in next || "class_id" in next } });
   }
 
   return (
     <div className="x-report-panel">
       {counts.isPending && <Loading label="Đang tải số phiếu…" />}
       {counts.error && <QueryError error={counts.error} retry={() => void counts.refetch()} />}
-      <div className="x-academic-toolbar">
+      <div className="x-academic-toolbar moderation-filters">
         <SearchForm
           compact
+          searchInput
+          submitLabel="Tìm câu hỏi"
           label="Tìm câu hỏi bị báo lỗi"
           placeholder="Tìm nội dung câu hỏi…"
           value={search}
@@ -208,7 +215,7 @@ function ErrorReportGroups() {
         />
         <div className="x-academic-filter">
           <SelectMenu
-            variant="pill"
+            variant="compact"
             ariaLabel="Trạng thái báo lỗi"
             value={filters.status}
             options={statusOptions.map(([status, countKey]) => ({
@@ -220,45 +227,64 @@ function ErrorReportGroups() {
         </div>
         <div className="x-academic-filter">
           <SelectMenu
-            variant="pill"
+            variant="compact"
             ariaLabel="Lớp của phiếu báo lỗi"
             value={String(filters.class_id ?? "")}
             options={[
               { value: "", label: "Tất cả lớp được phép" },
               ...(classes.data ?? []).filter(item => validId(item.course_class_id)).map(item => ({
-                value: String(item.course_class_id), label: `${item.class_code} · ${item.subject_name}`,
+                value: String(item.course_class_id), label: item.class_code ? `Lớp ${item.class_code}` : item.subject_name || "Lớp học phần",
+                description: item.class_code ? item.subject_name : undefined,
               })),
             ]}
             onChange={id => update({ class_id: routeId(id) })}
           />
         </div>
+        <button type="button" className="button button-secondary moderation-refresh" disabled={groups.isFetching}
+          onClick={() => { void groups.refetch(); void counts.refetch(); }}>
+          <RefreshCw size={16} aria-hidden="true" /> Làm mới
+        </button>
       </div>
       {classes.isPending && <Loading label="Đang tải lớp học phần…" />}
       {classes.error && <QueryError error={classes.error} retry={() => void classes.refetch()} />}
       {groups.error ? <QueryError error={groups.error} retry={() => void groups.refetch()} /> :
         groups.isPending ? <Loading label="Đang tải câu hỏi…" /> : <>
           {!groups.data.items?.length && <EmptyState title="Không có câu hỏi khớp bộ lọc" />}
-          <div className="x-report-list">
+          <div className="moderation-card-list">
             {groups.data.items?.map(group => {
               if (!validId(group.question_id)) return null;
-              const isOpen = question === group.question_id;
+              const questionId = group.question_id;
+              const isOpen = question === questionId;
+              const panelId = `moderation-report-panel-${questionId}`;
               return (
-                <div key={group.question_id}>
-                  <article className={`x-report-item ${isOpen ? "x-report-item-active" : ""}`}>
-                    <p className="x-question-set-meta">
-                      {[group.subject_name, group.class_code, group.report_count == null ? undefined : `${group.report_count} phiếu`].filter(Boolean).join(" · ")}
-                    </p>
-                    <button
-                      type="button"
-                      className="x-report-item-trigger"
-                      aria-expanded={isOpen}
-                      onClick={() => setQuestion(isOpen ? undefined : group.question_id)}
-                    >
-                      {group.content || `Câu hỏi #${group.question_id}`}
-                    </button>
-                  </article>
-                  {isOpen && <ErrorReportReview key={group.question_id} questionId={group.question_id} initiallyOpen />}
-                </div>
+                <article className="moderation-list-card moderation-report-card" key={questionId}>
+                  <button type="button" className="moderation-card-header moderation-report-trigger"
+                    aria-expanded={isOpen} aria-controls={panelId} onClick={() => setQuestion(isOpen ? undefined : questionId)}>
+                    <span className="moderation-entry-icon moderation-report-icon"><Flag size={18} aria-hidden="true" /></span>
+                    <span className="moderation-card-heading">
+                      <strong className="moderation-entry-title">{group.content || `Câu hỏi #${questionId}`}</strong>
+                      <span className="moderation-meta">
+                        {group.subject_name && <span><BookOpen size={16} aria-hidden="true" />{group.subject_name}</span>}
+                        {group.class_code && <span>Lớp {group.class_code}</span>}
+                        {group.last_activity && <time dateTime={group.last_activity}><Clock3 size={16} aria-hidden="true" />{formatTime(group.last_activity)}</time>}
+                      </span>
+                    </span>
+                    <span className="moderation-report-end">
+                      {group.report_count != null && <span className="academic-badge status-pending">{group.report_count} phiếu</span>}
+                      <span className="moderation-report-action">
+                        <span className="moderation-report-action-label">
+                          <span aria-hidden={isOpen}>Xem phiếu</span>
+                          <span aria-hidden={!isOpen}>Thu gọn</span>
+                        </span>
+                        <ChevronDown size={16} aria-hidden="true" />
+                      </span>
+                    </span>
+                  </button>
+                  <div id={panelId} hidden={!isOpen}>
+                    {isOpen && <ErrorReportReview questionId={questionId} initiallyOpen embedded
+                      rowContent={group.content} rowReportCount={group.report_count} />}
+                  </div>
+                </article>
               );
             })}
           </div>

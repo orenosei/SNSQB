@@ -11,10 +11,16 @@ import {
 } from "lucide-react";
 import { Link, useLocation } from "react-router";
 import { LearningSubjects } from "../../features/academic/LearningSubjects";
+import { StudentFeedRail } from "../../features/feed/StudentFeedRail";
 import { useTheme } from "../../lib/theme";
 import { SearchTypeahead } from "./SearchTypeahead";
 
-export function RightRail() {
+export function RightRail({ lecturer = false, showStudyHighlights = false, exploring = false, searchQuery = "" }: {
+  lecturer?: boolean;
+  showStudyHighlights?: boolean;
+  exploring?: boolean;
+  searchQuery?: string;
+}) {
   const { isDark, toggleTheme } = useTheme();
   const { pathname } = useLocation();
   const learningContext = ["/question-bank", "/practice-catalog", "/submissions"].includes(pathname.replace(/\/$/, ""));
@@ -23,11 +29,13 @@ export function RightRail() {
   return (
     <aside className="x-right-rail" aria-label="Khám phá và tiện ích">
       <div className="x-right-rail-sticky">
-        <SearchTypeahead />
+        {!exploring && <SearchTypeahead initialQuery={searchQuery} />}
 
-        {learningContext && <LearningSubjects />}
+        {showStudyHighlights && <StudentFeedRail />}
 
-        {!learningContext && !communityContext && <section className="x-widget-card" aria-label="Không gian học tập">
+        {!lecturer && learningContext && <LearningSubjects />}
+
+        {!lecturer && !showStudyHighlights && !learningContext && !communityContext && <section className="x-widget-card" aria-label="Không gian học tập">
           <h2 className="x-widget-title">Học tập nổi bật</h2>
           <Link to="/question-bank" className="x-widget-row">
             <span className="x-widget-icon">
@@ -63,7 +71,7 @@ export function RightRail() {
           </Link>
         </section>}
 
-        {communityContext && <section className="x-widget-card" aria-label="Cộng đồng và thành tích">
+        {!lecturer && communityContext && <section className="x-widget-card" aria-label="Cộng đồng và thành tích">
           <h2 className="x-widget-title">Cộng đồng &amp; Thành tích</h2>
           <Link to="/friends" className="x-widget-row">
             <span className="x-widget-icon">
@@ -100,13 +108,13 @@ export function RightRail() {
           >
             {isDark ? <Sun size={18} aria-hidden="true" /> : <Moon size={18} aria-hidden="true" />}
           </button>
-          <div className="x-right-links">
+          {!lecturer && <div className="x-right-links">
             <Link to="/settings/devices">Thiết bị</Link>
             <span>·</span>
             <Link to="/settings/notifications">Thông báo</Link>
             <span>·</span>
             <Link to="/badges">Huy hiệu</Link>
-          </div>
+          </div>}
           <p className="x-right-copy">© 2026 SNSQB Learning Community</p>
         </div>
       </div>

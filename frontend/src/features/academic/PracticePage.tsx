@@ -1,7 +1,7 @@
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useParams } from "react-router";
-import { ArrowLeft, ArrowRight, CheckCircle2, RefreshCw } from "lucide-react";
+import { useParams, useSearchParams } from "react-router";
+import { ArrowLeft, ArrowRight, Check, CircleMinus, RefreshCw, X } from "lucide-react";
 import axios from "axios";
 import { imageUrl } from "../../components/Avatar";
 import { ErrorNotice, Loading } from "../../components/Feedback";
@@ -16,6 +16,7 @@ import type {
   PracticeQuestionDto,
   SessionQuestionsResponse,
 } from "./types";
+import { useProfile } from "../profile/api";
 import { QuestionInsights } from "./QuestionInsights";
 
 interface SavedAnswer {
@@ -24,6 +25,10 @@ interface SavedAnswer {
   updatedAt?: string;
 }
 type SavedAnswers = Record<number, SavedAnswer>;
+function answerResult(question: PracticeQuestionDto, answer?: SavedAnswer) {
+  return answer?.response.is_correct ?? question.hidden_fields?.was_correct;
+}
+
 function AnswerFeedback({
   question,
   answer,
@@ -31,35 +36,37 @@ function AnswerFeedback({
   question: PracticeQuestionDto;
   answer?: SavedAnswer;
 }) {
-  const result = answer?.response;
+  const correct = answerResult(question, answer);
+  const fields = question.hidden_fields;
+  const choices = answer?.selected ?? fields?.selected_options?.map(option => option.key || option.text).filter(Boolean);
+  const solution = answer?.response.correct_answer || fields?.correct_answer;
+  const explanation = answer?.response.explanation || fields?.explanation;
   return (
     <div
-      className={`answer-feedback ${result?.is_correct === true ? "answer-correct" : result?.is_correct === false ? "answer-incorrect" : ""}`}
+      className={`answer-feedback ${correct === true ? "answer-correct" : correct === false ? "answer-incorrect" : ""}`}
       role="status"
     >
       <strong>
-        {result?.is_correct === true
+        {correct === true
           ? "Chính xác!"
-          : result?.is_correct === false
+          : correct === false
             ? "Chưa chính xác."
             : "Bạn đã trả lời câu hỏi này."}
       </strong>
-      {answer ? (
-        <p>Lựa chọn trong lượt này: {answer.selected.join(", ")}</p>
-      ) : (
-        <p>Chưa có thông tin lựa chọn và kết quả đúng/sai của lượt trước.</p>
-      )}
-      {(result?.correct_answer || question.hidden_fields?.correct_answer) && (
+      {choices?.length ? <p>Bạn đã chọn {choices.join(", ")}</p>
+        : correct == null && <p>Chưa có chi tiết kết quả của lượt trước.</p>}
+      {fields?.question_updated_since_answer && !answer && <p>Câu hỏi đã thay đổi kể từ lần trả lời này.</p>}
+      {solution && (
         <p>
           Đáp án đúng:{" "}
           <strong>
-            {result?.correct_answer || question.hidden_fields?.correct_answer}
+            {solution}
           </strong>
         </p>
       )}
-      {(result?.explanation || question.hidden_fields?.explanation) && (
+      {explanation && (
         <p className="answer-explanation">
-          {result?.explanation || question.hidden_fields?.explanation}
+          {explanation}
         </p>
       )}
     </div>
@@ -68,30 +75,30 @@ function AnswerFeedback({
 export function PracticePage() {
   const { sessionId } = useParams();
   const id = routeId(sessionId);
+  const [params] = useSearchParams();
+  const initialQuestionId = routeId(params.get("question_id") ?? undefined);
   const backTo = useBackTarget("/question-bank", ["/practice-catalog", "/search"]);
-  return (
-    <AcademicPage backTo={backTo}>
-      {id ? (
-        <PracticeSession key={id} id={id} />
-      ) : (
-        <ErrorNotice message="Mã bộ câu hỏi không hợp lệ." />
-      )}
-    </AcademicPage>
-  );
+  if (!id) return <AcademicPage backTo={backTo}><ErrorNotice message="Mã bộ câu hỏi không hợp lệ." /></AcademicPage>;
+  return <PracticeSession key={`${id}:${initialQuestionId ?? ""}`} id={id} initialQuestionId={initialQuestionId} backTo={backTo} />;
 }
-function PracticeSession({ id }: { id: number }) {
+
+function PracticeSession({ id, initialQuestionId, backTo }: { id: number; initialQuestionId?: number; backTo: string }) {
+  const student = useProfile().data?.role === "STUDENT";
+  const taskStart = useRef<HTMLElement>(null);
   const query = usePractice(id);
   const client = useQueryClient();
   const answerKey = ["academic", "answers", id] as const;
   const [answers, setAnswers] = useState<SavedAnswers>(
     () => client.getQueryData<SavedAnswers>(answerKey) || {},
   );
-  const [index, setIndex] = useState(0);
+  const [position, setIndex] = useState<number>();
   const [selected, setSelected] = useState<string[]>([]);
   const [results, setResults] = useState(false);
   const [validation, setValidation] = useState("");
   const [reloadRequired, setReloadRequired] = useState(new Set<number>());
   const questions = query.data?.questions || [];
+  const index = position ?? (initialQuestionId === undefined ? 0
+    : Math.max(0, questions.findIndex((item) => item.question_id === initialQuestionId)));
   const question =
     questions[Math.min(index, Math.max(0, questions.length - 1))];
   const mutation = useMutation({
@@ -192,245 +199,198 @@ function PracticeSession({ id }: { id: number }) {
       updatedAt: question.updated_at,
     });
   }
-  if (query.isPending) return <Loading label="Đang mở bộ câu hỏi luyện tập…" />;
-  if (query.error || !query.data)
+  if (query.isPending || query.error || !query.data || !questions.length) {
     return (
-      <QueryError error={query.error} retry={() => void query.refetch()} />
+      <AcademicPage backTo={backTo} className="learning-practice-workspace">
+        {query.isPending ? <Loading label="Đang mở bộ câu hỏi luyện tập…" />
+          : query.error || !query.data ? <QueryError error={query.error} retry={() => void query.refetch()} />
+          : <EmptyState title="Bộ câu hỏi chưa có câu luyện tập"
+            description="Hãy chọn một bộ khác hoặc quay lại sau khi các câu hỏi được duyệt." />}
+      </AcademicPage>
     );
-  if (!questions.length)
-    return (
-      <EmptyState
-        title="Bộ câu hỏi chưa có câu luyện tập"
-        description="Hãy chọn một bộ khác hoặc quay lại sau khi các câu hỏi được duyệt."
-      />
-    );
-  const completed = questions.filter(
-    (item) => item.my_interaction?.answered,
-  ).length;
+  }
+
+  const completed = questions.filter(item => item.my_interaction?.answered).length;
   const saved = (item: PracticeQuestionDto) =>
-    validId(item.question_id) &&
-    answers[item.question_id]?.updatedAt === item.updated_at
-      ? answers[item.question_id]
-      : undefined;
-  return (
-    <div className="practice-session">
-      <header className="practice-session-heading">
-        <div className="practice-session-identity">
-          {query.data.subject_name && <p>{query.data.subject_name}</p>}
-          <h2>{query.data.title || "Bộ câu hỏi luyện tập"}</h2>
-          {query.data.session_code && <p className="practice-code">{query.data.session_code}</p>}
+    validId(item.question_id) && answers[item.question_id]?.updatedAt === item.updated_at
+      ? answers[item.question_id] : undefined;
+  const graded = questions.map(item => item.my_interaction?.answered ? answerResult(item, saved(item)) : undefined);
+  const correctCount = graded.filter(value => value === true).length;
+  const incorrectCount = graded.filter(value => value === false).length;
+
+  function jump(next: number) {
+    if (mutation.isPending) return;
+    move(next);
+    if (!results) {
+      taskStart.current?.focus({ preventScroll: true });
+      taskStart.current?.scrollIntoView({ block: "start" });
+    }
+  }
+
+  const panel = (
+    <div className="learning-practice-panel">
+      <h2>Tiến độ luyện tập</h2>
+      <p className="learning-review-ratio"><strong>{completed}/{questions.length}</strong> câu đã trả lời</p>
+      <progress value={completed} max={questions.length} aria-label="Tiến độ trả lời" />
+      <nav className="learning-review-index" aria-label="Chuyển câu hỏi">
+        <h3>Mục lục câu hỏi</h3>
+        <div className="learning-question-index-links">
+          {questions.map((item, order) => {
+            const state = graded[order] === true ? "correct" : graded[order] === false ? "incorrect"
+              : item.my_interaction?.answered ? "answered" : undefined;
+            const label = `Câu ${order + 1} · ${state === "correct" ? "Đúng" : state === "incorrect" ? "Sai" : state === "answered" ? "Đã trả lời" : "Chưa trả lời"}`;
+            const Icon = state === "correct" ? Check : state === "incorrect" ? X : state === "answered" ? CircleMinus : undefined;
+            return (
+              <button key={item.question_id ?? order} type="button" title={label} aria-label={label}
+                aria-current={!results && index === order ? "step" : undefined}
+                data-practice-state={state} disabled={mutation.isPending} onClick={() => {
+                  jump(order);
+                  setResults(false);
+                }}>
+                {order + 1}{Icon && <Icon size={13} aria-hidden="true" />}
+              </button>
+            );
+          })}
         </div>
-        <button
-          className="button button-secondary"
-          onClick={() => setResults(!results)}
-          disabled={mutation.isPending}
-        >
-          {results ? "Trở lại câu hỏi" : "Xem kết quả"}
-        </button>
-      </header>
-      <div className="practice-progress">
-        <strong>Đã trả lời {completed}/{questions.length} câu</strong>
-        <progress
-          value={completed}
-          max={questions.length}
-          aria-label="Tiến độ trả lời"
-        />
-      </div>
+      </nav>
+      <button type="button" className="button button-secondary" disabled={mutation.isPending}
+        onClick={() => setResults(!results)}>{results ? "Trở lại câu hỏi" : "Xem kết quả"}</button>
+    </div>
+  );
+
+  return (
+    <AcademicPage title={query.data.title || "Luyện tập"} subtitle={query.data.subject_name} backTo={backTo}
+      className="learning-practice-workspace" learningPanel={panel}>
+      {!student && panel}
       {results ? (
-        <section aria-label="Kết quả luyện tập">
-          <div className="results-heading">
-            <CheckCircle2 size={27} />
-            <div>
-              <h2>Kết quả luyện tập</h2>
-              <p>Bộ câu hỏi chưa có điểm tổng.</p>
-            </div>
-          </div>
-          <div className="question-stack">
-            {questions.map((item, position) => (
-              <article
-                className="surface question-detail"
-                key={item.question_id || position}
-              >
-                <h3>Câu {position + 1}</h3>
-                <QuestionContent
-                  content={item.content}
-                  images={item.image_urls}
-                  options={item.options}
-                />
-                {item.confirmed_error && <p>Đã thu hồi do sai sót</p>}
-                {item.my_interaction?.answered ? (
-                  <AnswerFeedback question={item} answer={saved(item)} />
-                ) : (
-                  <p className="notice">Bạn chưa trả lời câu này.</p>
-                )}
-                <button
-                  className="text-button"
-                  onClick={() => {
-                    move(position);
-                    setResults(false);
-                  }}
-                >
-                  Xem lại câu {position + 1} →
+        <section className="learning-practice-results" aria-labelledby="practice-results-title">
+          <header className="learning-practice-card">
+            <h2 id="practice-results-title">Kết quả luyện tập</h2>
+            <dl className="learning-result-totals">
+              <div><dt>Đã trả lời</dt><dd>{completed}/{questions.length}</dd></div>
+              {correctCount + incorrectCount > 0 && <>
+                <div data-practice-state="correct"><dt>Đúng</dt><dd>{correctCount}</dd></div>
+                <div data-practice-state="incorrect"><dt>Sai</dt><dd>{incorrectCount}</dd></div>
+              </>}
+            </dl>
+            {completed > correctCount + incorrectCount && (
+              <p className="learning-list-meta">{completed - correctCount - incorrectCount} câu đã trả lời chưa có kết quả đúng/sai.</p>
+            )}
+          </header>
+          {questions.map((item, order) => (
+            <article className="learning-practice-card" key={item.question_id ?? order}>
+              <header className="learning-submission-section-title">
+                <h3>Câu {order + 1}</h3>
+                <button type="button" className="text-button" onClick={() => { move(order); setResults(false); }}>
+                  Xem lại câu {order + 1} <ArrowRight size={15} aria-hidden="true" />
                 </button>
-              </article>
-            ))}
-          </div>
+              </header>
+              <QuestionContent content={item.content} images={item.image_urls} options={item.options} />
+              {item.confirmed_error && <p>Đã thu hồi do sai sót</p>}
+              {item.my_interaction?.answered ? <AnswerFeedback question={item} answer={saved(item)} />
+                : <p className="learning-list-meta">Bạn chưa trả lời câu này.</p>}
+            </article>
+          ))}
         </section>
-      ) : (
-        question && (
-          <>
-            <nav className="question-map" aria-label="Chuyển câu hỏi">
-              {questions.map((item, position) => (
-                <button
-                  key={item.question_id || position}
-                  type="button"
-                  aria-label={`Đến câu ${position + 1}${item.my_interaction?.answered ? ", đã trả lời" : ""}`}
-                  aria-current={index === position ? "step" : undefined}
-                  className={item.my_interaction?.answered ? "question-done" : ""}
-                  disabled={mutation.isPending}
-                  onClick={() => move(position)}
-                >
-                  {position + 1}
-                  {item.my_interaction?.answered && <CheckCircle2 size={12} aria-hidden="true" />}
-                </button>
-              ))}
-            </nav>
-            <section className="practice-question">
-              <div className="section-title">
-                <span className="academic-badge">
-                  Câu {index + 1} / {questions.length}
-                </span>
-                {question.question_code && <span className="practice-code">{question.question_code}</span>}
-              </div>
-              <QuestionContent
-                content={question.content}
-                images={question.image_urls}
-              />
-              {question.confirmed_error && <p role="status">Câu hỏi đã bị thu hồi do sai sót.</p>}
-              <form onSubmit={submit} aria-label="Trả lời câu hỏi">
-                <fieldset
-                  disabled={
-                    mutation.isPending ||
-                    question.confirmed_error ||
-                    !!question.my_interaction?.answered ||
-                    (validId(question.question_id) &&
-                      reloadRequired.has(question.question_id))
-                  }
-                >
-                  <legend className="practice-instruction">
-                    Chọn một hoặc nhiều đáp án
-                  </legend>
-                  {question.options?.map((option, position) => (
-                    <label
-                      className={`practice-choice ${option.key && selected.includes(option.key) ? "choice-selected" : ""}`}
-                      key={`${option.key}-${position}`}
-                    >
-                      <input
-                        type="checkbox"
-                        disabled={!option.key}
-                        checked={!!option.key && selected.includes(option.key)}
-                        onChange={(event) =>
-                          setSelected((current) =>
-                            event.target.checked
-                              ? [...current, option.key!]
-                              : current.filter((value) => value !== option.key),
-                          )
-                        }
-                      />
-                      <span className="option-key">
-                        {option.key || position + 1}
-                      </span>
-                      <span>
-                        {option.text}
-                        {imageUrl(option.media_url) && (
-                          <img
-                            className="practice-option-image"
-                            src={imageUrl(option.media_url)}
-                            alt={`Hình phương án ${option.key || position + 1}`}
-                          />
-                        )}
-                      </span>
-                    </label>
-                  ))}
-                </fieldset>
-                {validation && <ErrorNotice message={validation} />}
-                {mutation.isError &&
-                  mutation.variables?.questionId === question.question_id && (
-                    <ErrorNotice
-                      message={
-                        axios.isAxiosError(mutation.error) &&
-                        mutation.error.response?.status === 409
-                          ? "Câu hỏi này đã được trả lời. Tải lại để xem trạng thái mới nhất; không gửi lại đáp án."
-                          : axios.isAxiosError(mutation.error) &&
-                              !mutation.error.response
-                            ? "Chưa xác nhận được việc ghi nhận đáp án. Hãy tải lại câu hỏi để kiểm tra trước khi gửi tiếp."
-                            : errorMessage(mutation.error)
-                      }
-                    />
-                  )}
-                {!question.confirmed_error && !question.my_interaction?.answered && (
-                  <div className="practice-submit">
-                    <p>Mỗi câu chỉ được gửi đáp án một lần.</p>
-                    <button
-                      type="submit"
-                      className="button button-primary"
-                      disabled={
-                        mutation.isPending ||
-                        !validId(question.question_id) ||
-                        reloadRequired.has(question.question_id!)
-                      }
-                    >
-                      {mutation.isPending ? "Đang chấm…" : "Gửi đáp án"}
-                    </button>
-                  </div>
-                )}
-                {validId(question.question_id) &&
-                  reloadRequired.has(question.question_id) && (
-                    <button
-                      type="button"
-                      className="button button-secondary"
-                      disabled={query.isFetching}
-                      onClick={() => void reload()}
-                    >
-                      <RefreshCw size={16} />
-                      Tải lại câu hỏi
-                    </button>
-                  )}
-              </form>
-              {question.my_interaction?.answered && (
-                <AnswerFeedback question={question} answer={saved(question)} />
+      ) : question && (
+        <>
+          <section className="learning-practice-card learning-practice-question" ref={taskStart} tabIndex={-1}
+            aria-labelledby="practice-question-number">
+            <h2 id="practice-question-number">Câu {index + 1} <span>/ {questions.length}</span></h2>
+            <QuestionContent content={question.content} images={question.image_urls} />
+            {question.confirmed_error && <p role="status">Câu hỏi đã bị thu hồi do sai sót.</p>}
+            <form id="learning-practice-answer" onSubmit={submit} aria-label="Trả lời câu hỏi">
+              <fieldset disabled={mutation.isPending || question.confirmed_error || !!question.my_interaction?.answered ||
+                (validId(question.question_id) && reloadRequired.has(question.question_id))}>
+                <legend className="practice-instruction">Chọn một hoặc nhiều đáp án</legend>
+                <PracticeChoices question={question} answer={saved(question)} selected={selected}
+                  onSelect={(key, checked) => setSelected(current => checked ? [...current, key] : current.filter(value => value !== key))} />
+              </fieldset>
+              {validation && <ErrorNotice message={validation} />}
+              {mutation.isError && mutation.variables?.questionId === question.question_id && (
+                <ErrorNotice message={
+                  axios.isAxiosError(mutation.error) && mutation.error.response?.status === 409
+                    ? "Câu hỏi này đã được trả lời. Tải lại để xem trạng thái mới nhất; không gửi lại đáp án."
+                    : axios.isAxiosError(mutation.error) && !mutation.error.response
+                      ? "Chưa xác nhận được việc ghi nhận đáp án. Hãy tải lại câu hỏi để kiểm tra trước khi gửi tiếp."
+                      : errorMessage(mutation.error)
+                } />
               )}
-              <div className="practice-navigation">
-                <button
-                  className="button button-secondary"
-                  disabled={index === 0 || mutation.isPending}
-                  onClick={() => move(index - 1)}
-                >
-                  <ArrowLeft size={16} />
-                  Câu trước
+              {validId(question.question_id) && reloadRequired.has(question.question_id) && (
+                <button type="button" className="button button-secondary" disabled={query.isFetching} onClick={() => void reload()}>
+                  <RefreshCw size={16} /> Tải lại câu hỏi
                 </button>
-                <button
-                  className="button button-secondary"
-                  disabled={index >= questions.length - 1 || mutation.isPending}
-                  onClick={() => move(index + 1)}
-                >
-                  Câu tiếp <ArrowRight size={16} />
-                </button>
-              </div>
-              {validId(question.question_id) && (
-                <QuestionInsights
-                  key={question.question_id}
-                  questionId={question.question_id}
-                  canRate={!question.my_interaction?.rated}
-                  withdrawn={question.confirmed_error}
-                  interaction={question.my_interaction}
-                  withDiscussion
-                />
               )}
-            </section>
-          </>
-        )
+            </form>
+            {question.my_interaction?.answered ? <AnswerFeedback question={question} answer={saved(question)} />
+              : !question.confirmed_error && <p className="learning-list-meta">Mỗi câu chỉ được gửi đáp án một lần.</p>}
+            <footer className="learning-practice-actions">
+              <button type="button" className="button button-ghost" disabled={index === 0 || mutation.isPending} onClick={() => jump(index - 1)}>
+                <ArrowLeft size={16} /> Câu trước
+              </button>
+              <button type="button" className={question.my_interaction?.answered && index < questions.length - 1 ? "button button-primary" : "button button-secondary"}
+                disabled={index >= questions.length - 1 || mutation.isPending} onClick={() => jump(index + 1)}>
+                Câu tiếp <ArrowRight size={16} />
+              </button>
+              {!question.confirmed_error && !question.my_interaction?.answered && (
+                <button type="submit" form="learning-practice-answer" className="button button-primary"
+                  disabled={mutation.isPending || !validId(question.question_id) || reloadRequired.has(question.question_id!)}>
+                  {mutation.isPending ? "Đang chấm…" : "Gửi đáp án"}
+                </button>
+              )}
+            </footer>
+            {(query.data.session_code || question.question_code) && <details className="learning-submission-code">
+              <summary>Mã bộ và câu hỏi</summary>
+              {query.data.session_code && <div>Mã bộ <code>{query.data.session_code}</code></div>}
+              {question.question_code && <div>Mã câu hỏi <code>{question.question_code}</code></div>}
+            </details>}
+          </section>
+          {validId(question.question_id) && (
+            <QuestionInsights key={question.question_id} questionId={question.question_id}
+              canRate={!question.my_interaction?.rated} withdrawn={question.confirmed_error}
+              interaction={question.my_interaction} withDiscussion compact={student} />
+          )}
+        </>
       )}
+    </AcademicPage>
+  );
+}
+
+function PracticeChoices({ question, answer, selected, onSelect }: {
+  question: PracticeQuestionDto;
+  answer?: SavedAnswer;
+  selected: string[];
+  onSelect: (key: string, checked: boolean) => void;
+}) {
+  const answered = !!question.my_interaction?.answered;
+  const history = question.hidden_fields;
+  const comparable = answered && (answer || history?.question_updated_since_answer !== true);
+  const options = question.options ?? [];
+  const correct = comparable ? (answer?.response.correct_answer ?? history?.correct_answer)?.trim().split(/[,;\s]+/) : undefined;
+  const confirmed = correct?.every(key => options.some(option => option.key === key)) ? correct : undefined;
+  const submitted = comparable ? answer?.selected ?? history?.selected_options?.map(option => option.key) : undefined;
+
+  return (
+    <div className="learning-practice-choices">
+      {options.map((option, order) => {
+        const key = option.key;
+        const chosen = !!key && (answered ? submitted?.includes(key) === true : selected.includes(key));
+        const right = !!key && confirmed?.includes(key);
+        const wrong = answered && chosen && !!confirmed && !right;
+        return (
+          <label key={`${key}-${order}`} className="practice-choice" data-selected={chosen || undefined}
+            data-practice-state={right ? "correct" : wrong ? "incorrect" : undefined}>
+            <input type="checkbox" disabled={!key} checked={chosen} onChange={event => key && onSelect(key, event.target.checked)} />
+            <span className="option-key">{key || order + 1}</span>
+            <span>
+              {option.text}
+              {imageUrl(option.media_url) && <img className="practice-option-image" src={imageUrl(option.media_url)}
+                alt={`Hình phương án ${key || order + 1}`} />}
+              {answered && (right || chosen) && <small>{[chosen ? "Bạn đã chọn" : undefined, right ? "Đáp án đúng" : wrong ? "Không đúng" : undefined].filter(Boolean).join(" · ")}</small>}
+            </span>
+          </label>
+        );
+      })}
     </div>
   );
 }

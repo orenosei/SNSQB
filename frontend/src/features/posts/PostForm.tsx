@@ -1,10 +1,12 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ImagePlus, LoaderCircle, Send, X } from "lucide-react";
+import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
+import { Check, ChevronDown, Globe2, ImagePlus, LoaderCircle, LockKeyhole, Paperclip, Send, Users, Video, X } from "lucide-react";
 import { Avatar, imageUrl } from "../../components/Avatar";
 import { ErrorNotice } from "../../components/Feedback";
 import { QueryError } from "../../components/SocialFeedback";
 import { SelectMenu } from "../../components/ui/SelectMenu";
+import { Tooltip } from "../../components/teaching/ui/tooltip";
 import { errorMessage } from "../../lib/api";
 import { validId } from "../../lib/cursor";
 import { useSubjects } from "../academic/api";
@@ -27,16 +29,25 @@ export const visibilityLabels = {
   ONLY_ME: "Chỉ mình tôi",
 };
 
+const visibilityIcons = { PUBLIC: Globe2, FRIENDS: Users, ONLY_ME: LockKeyhole };
+const attachmentActions = [
+  { label: "Thêm ảnh", Icon: ImagePlus, accept: "image/*" },
+  { label: "Thêm video", Icon: Video, accept: "video/*" },
+  { label: "Đính kèm tệp", Icon: Paperclip, accept: "" },
+];
+
 export function PostForm({
   initial,
   onSaved,
   onCancel,
   defaultType = "SOCIAL_POST",
+  homeFeed = false,
 }: {
   initial?: PostResponseDto;
   onSaved?: (id?: number) => void;
   onCancel?: () => void;
   defaultType?: "SOCIAL_POST" | "LEARNING_VIDEO";
+  homeFeed?: boolean;
 }) {
   const profile = useProfile();
   const lecturer = profile.data?.role === "LECTURER";
@@ -54,11 +65,19 @@ export function PostForm({
   const [media, setMedia] = useState<MediaItem[]>(initial?.media_urls || []);
   const [validation, setValidation] = useState("");
   const fileInput = useRef<HTMLInputElement>(null);
+  const composerText = useRef<HTMLTextAreaElement>(null);
   const [lecture, setLecture] = useState<{ id: string; file: File }>();
   const [progress, setProgress] = useState(0);
   const controller = useRef<AbortController>(null);
   const startedUpload = useRef<string | undefined>(undefined);
   useEffect(() => () => controller.current?.abort(), []);
+  useLayoutEffect(() => {
+    const textarea = composerText.current;
+    if (!homeFeed || !textarea || CSS.supports("field-sizing", "content")) return;
+    textarea.style.height = "auto";
+    textarea.style.height = `${textarea.scrollHeight}px`;
+    return () => { textarea.style.height = ""; };
+  }, [homeFeed, content]);
 
   const cancelUpload = useMutation({
     mutationFn: cancelLectureUpload,
@@ -128,6 +147,14 @@ export function PostForm({
     save.isPending ||
     publishVideo.isPending ||
     cancelUpload.isPending;
+  const attachmentsDisabled = pending || !!lecture || upload.remaining.length > 0;
+  const VisibilityIcon = visibilityIcons[visibility];
+  const showWordCount = !homeFeed || content.length > 0;
+  const wordCount = (
+    <p className="x-post-meta home-word-count" id={`${id}-words`} data-over-limit={overLimit || undefined}>
+      {words}/{socialWordLimit} từ{overLimit && <span className={homeFeed ? "sr-only" : undefined}> · Nội dung vượt quá 500 từ.</span>}
+    </p>
+  );
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -159,7 +186,7 @@ export function PostForm({
     >
       <Avatar name={profile.data?.full_name} url={profile.data?.avatar_url} />
       <div className="x-composer-body">
-        <div className="x-composer-top">
+        {!homeFeed && <div className="x-composer-top">
           <SelectMenu
             variant="pill"
             ariaLabel="Quyền riêng tư"
@@ -171,7 +198,7 @@ export function PostForm({
               label,
             }))}
           />
-        </div>
+        </div>}
 
         {!initial && lecturer && (
           <div className="x-composer-options">
@@ -218,19 +245,18 @@ export function PostForm({
           Nội dung bài viết
         </label>
         <textarea
+          ref={composerText}
           id={id}
-          aria-describedby={`${id}-words`}
+          aria-describedby={showWordCount ? `${id}-words` : undefined}
           aria-invalid={overLimit || undefined}
-          rows={initial ? 4 : 3}
-          placeholder="Bạn đang khám phá điều gì? Chia sẻ cùng mọi người nhé…"
+          rows={homeFeed ? 1 : initial ? 4 : 3}
+          placeholder={homeFeed ? "Bạn muốn chia sẻ điều gì?" : "Bạn đang khám phá điều gì? Chia sẻ cùng mọi người nhé…"}
           value={content}
           onChange={(event) => setContent(event.target.value)}
           disabled={pending}
         />
 
-        <p className="x-post-meta" id={`${id}-words`}>
-          {words}/{socialWordLimit} từ{overLimit && " · Nội dung vượt quá 500 từ."}
-        </p>
+        {!homeFeed && wordCount}
 
         {media.length > 0 && (
           <ul className="x-attachment-list">
@@ -309,11 +335,12 @@ export function PostForm({
             <input
               ref={fileInput}
               className="sr-only"
+              tabIndex={homeFeed ? -1 : undefined}
               type="file"
               multiple={!isVideo}
               accept={isVideo ? "video/mp4,video/webm" : undefined}
               aria-label="Chọn tệp đính kèm"
-              disabled={pending || !!lecture || upload.remaining.length > 0}
+              disabled={attachmentsDisabled}
               onChange={(event) => {
                 const files = Array.from(event.target.files || []);
                 event.target.value = "";
@@ -340,10 +367,23 @@ export function PostForm({
                 void upload.upload(files);
               }}
             />
-            <button
+            {homeFeed ? attachmentActions.map(({ label, Icon, accept }) => (
+              <Tooltip key={label} label={label}>
+                <button type="button" className="x-tool-btn home-attachment-action" aria-label={label}
+                  disabled={attachmentsDisabled}
+                  onClick={() => {
+                    if (!fileInput.current) return;
+                    fileInput.current.accept = accept;
+                    fileInput.current.click();
+                  }}>
+                  {upload.pending && Icon === Paperclip ? <LoaderCircle size={20} className="animate-spin" aria-hidden="true" />
+                    : <Icon size={20} aria-hidden="true" />}
+                </button>
+              </Tooltip>
+            )) : <button
               type="button"
               className="x-tool-btn"
-              disabled={pending || !!lecture || upload.remaining.length > 0}
+              disabled={attachmentsDisabled}
               onClick={() => fileInput.current?.click()}
             >
               {upload.pending ? (
@@ -352,10 +392,36 @@ export function PostForm({
                 <ImagePlus size={19} />
               )}
               <span>{upload.pending ? "Đang tải tệp…" : "Ảnh / Video / Tệp"}</span>
-            </button>
+            </button>}
+            {homeFeed && <DropdownMenu.Root>
+              <DropdownMenu.Trigger asChild>
+                <button type="button" className="home-privacy-trigger" aria-label={`Quyền riêng tư: ${visibilityLabels[visibility]}`} disabled={pending}>
+                  <VisibilityIcon size={16} aria-hidden="true" />
+                  <span>{visibilityLabels[visibility]}</span>
+                  <ChevronDown size={14} aria-hidden="true" />
+                </button>
+              </DropdownMenu.Trigger>
+              <DropdownMenu.Portal>
+                <DropdownMenu.Content className="home-feed-menu" align="start" sideOffset={6} collisionPadding={12}>
+                  <DropdownMenu.RadioGroup value={visibility} onValueChange={value => setVisibility(value as typeof visibility)}>
+                    {(Object.keys(visibilityLabels) as Array<keyof typeof visibilityLabels>).map(value => {
+                      const Icon = visibilityIcons[value];
+                      return (
+                        <DropdownMenu.RadioItem className="home-feed-menu-item" key={value} value={value}>
+                          <Icon size={16} aria-hidden="true" />
+                          <span>{visibilityLabels[value]}</span>
+                          <DropdownMenu.ItemIndicator><Check size={16} aria-hidden="true" /></DropdownMenu.ItemIndicator>
+                        </DropdownMenu.RadioItem>
+                      );
+                    })}
+                  </DropdownMenu.RadioGroup>
+                </DropdownMenu.Content>
+              </DropdownMenu.Portal>
+            </DropdownMenu.Root>}
           </div>
 
           <div className="inline-actions">
+            {homeFeed && showWordCount && wordCount}
             {onCancel && (
               <button
                 type="button"
@@ -370,13 +436,14 @@ export function PostForm({
               className="button button-primary"
               type="submit"
               disabled={
-                pending || overLimit || !!lecture || !!upload.remaining.length || (isVideo && (subjects.isPending || subjects.isError))
+                pending || overLimit || !!lecture || !!upload.remaining.length || (homeFeed && !content.trim() && !media.length) ||
+                (isVideo && (subjects.isPending || subjects.isError))
               }
             >
               <Send size={15} />
               <span>
                 {save.isPending
-                  ? "Đang lưu…"
+                  ? (homeFeed ? "Đang đăng…" : "Đang lưu…")
                   : initial
                     ? "Lưu bài viết"
                     : "Đăng bài"}

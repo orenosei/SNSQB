@@ -87,21 +87,6 @@ input::placeholder,
 textarea::placeholder {
   color: var(--text-muted);
 }
-input:focus,
-textarea:focus,
-select:focus {
-  border-color: var(--brand-primary);
-  box-shadow: 0 0 0 3px var(--brand-wash);
-}
-button:focus-visible,
-a:focus-visible,
-input:focus-visible,
-textarea:focus-visible,
-select:focus-visible,
-summary:focus-visible {
-  outline: 3px solid var(--info);
-  outline-offset: 3px;
-}
 input[type="checkbox"],
 input[type="radio"] {
   width: auto;
@@ -301,10 +286,7 @@ input[type="radio"] {
   opacity: 1;
   transform: scaleY(1);
 }
-.workspace-shell .nav-item:focus-visible {
-  outline: 2px solid var(--brand-primary);
-  outline-offset: -2px;
-}
+.workspace-shell .nav-item { --focus-offset: -2px; }
 .workspace-shell .nav-divider {
   margin: 16px 10px;
   background: var(--border);

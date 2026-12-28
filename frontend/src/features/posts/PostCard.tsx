@@ -1,14 +1,20 @@
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import {
+  BadgeCheck,
   BookOpen,
   FileText,
   Globe2,
+  Info,
   LockKeyhole,
   MessageCircle,
+  MoreHorizontal,
   Pencil,
+  Play,
   Share2,
   Trash2,
+  Trophy,
   Users,
 } from "lucide-react";
 import { Link, useLocation, useNavigate } from "react-router";
@@ -20,6 +26,7 @@ import { errorMessage } from "../../lib/api";
 import { formatTime, validId } from "../../lib/cursor";
 import { useProfile } from "../profile/api";
 import type { PostResponseDto } from "../social/types";
+import { FeedTimestamp } from "../feed/FeedTimestamp";
 import { deletePost, refreshPosts } from "./api";
 import { ReactionPicker } from "./ReactionPicker";
 import { visibilityLabels } from "./PostForm";
@@ -47,9 +54,13 @@ function PostText({ content, detail }: { content: string; detail: boolean }) {
 export function PostCard({
   post,
   detail = false,
+  homeFeed = false,
+  feedTitle,
 }: {
   post: PostResponseDto;
   detail?: boolean;
+  homeFeed?: boolean;
+  feedTitle?: string;
 }) {
   const me = useProfile();
   const client = useQueryClient();
@@ -82,14 +93,29 @@ export function PostCard({
   const authorName = post.author?.full_name || (post.author?.role === "SYSTEM" ? "Hệ thống" : "Thành viên");
   const authorId = post.author?.role !== "SYSTEM" ? post.author?.user_id : undefined;
   const authorHref = validId(authorId) ? `/users/${authorId}` : undefined;
+  const approved = post.post_type === "QUESTION_APPROVED_NOTIFICATION";
+  const honor = post.post_type === "LEADERBOARD_HONOR";
+  const lectureVideo = post.post_type === "LEARNING_VIDEO";
+  const systemStyle = homeFeed && (post.author?.role === "SYSTEM" || approved || honor);
+  const SystemIcon = approved ? BadgeCheck : honor ? Trophy : Info;
+  const status = approved ? "Đã duyệt vào ngân hàng" : honor ? "Vinh danh bảng xếp hạng" : undefined;
+  const videoTitle = homeFeed && lectureVideo && feedTitle && feedTitle.trim() !== post.content?.trim() ? feedTitle : undefined;
+  function confirmRemoval() {
+    remove.reset();
+    setConfirm(true);
+  }
 
   return (
     <article
-      className={`x-post ${detail ? "x-post-detail" : ""}`}
+      className={`x-post${detail ? " x-post-detail" : ""}${systemStyle ? " home-system-post" : ""}`}
       aria-label={`Bài viết của ${authorName}`}
     >
       <div className="x-post-avatar-col">
-        <UserHoverCard
+        {systemStyle ? (
+          <span className="home-event-icon" data-tone={honor ? "honor" : approved ? "approved" : undefined}>
+            <SystemIcon size={21} aria-hidden="true" />
+          </span>
+        ) : <UserHoverCard
           userId={authorId}
           name={authorName}
           avatarUrl={post.author?.avatar_url}
@@ -99,11 +125,11 @@ export function PostCard({
               <Avatar name={authorName} url={post.author?.avatar_url} frame={post.author?.frame_url} />
             </Link>
           ) : <Avatar name={authorName} url={post.author?.avatar_url} frame={post.author?.frame_url} />}
-        </UserHoverCard>
+        </UserHoverCard>}
       </div>
 
       <div className="x-post-body-col">
-        {post.post_type === "LEADERBOARD_HONOR" && <p className="x-post-meta">Vinh danh bảng xếp hạng</p>}
+        {!homeFeed && honor && <p className="x-post-meta">Vinh danh bảng xếp hạng</p>}
         <div className="x-post-header">
           <div className="x-post-author-row">
             <UserHoverCard
@@ -115,13 +141,13 @@ export function PostCard({
             </UserHoverCard>
             {roleLabel && roleLabel !== authorName && <span className="x-post-meta">{roleLabel}</span>}
             <span className="x-post-meta">
-              <span>·</span>
-              <time
+              {(!homeFeed || post.created_at) && <span aria-hidden="true">·</span>}
+              {homeFeed ? <FeedTimestamp value={post.created_at} /> : <time
                 dateTime={post.created_at}
                 title={formatTime(post.created_at)}
               >
                 {formatTime(post.created_at)}
-              </time>
+              </time>}
               {post.visibility && (
                 <>
                   <span>·</span>
@@ -131,8 +157,23 @@ export function PostCard({
               )}
             </span>
           </div>
-          {owner && validId(id) && (
-            <div className="x-post-owner-actions">
+          {owner && validId(id) && (homeFeed ? (
+            <DropdownMenu.Root>
+              <DropdownMenu.Trigger asChild><button type="button" className="x-icon-btn home-post-menu-trigger" aria-label="Thao tác bài viết">
+                <MoreHorizontal size={19} aria-hidden="true" />
+              </button></DropdownMenu.Trigger>
+              <DropdownMenu.Portal>
+                <DropdownMenu.Content className="home-feed-menu" align="end" sideOffset={6} collisionPadding={12}>
+                  <DropdownMenu.Item asChild className="home-feed-menu-item">
+                    <Link to={`/posts/${id}/edit`}><Pencil size={16} aria-hidden="true" /> Sửa bài viết</Link>
+                  </DropdownMenu.Item>
+                  <DropdownMenu.Item className="home-feed-menu-item home-post-delete" onSelect={confirmRemoval}>
+                    <Trash2 size={16} aria-hidden="true" /> Xóa bài viết
+                  </DropdownMenu.Item>
+                </DropdownMenu.Content>
+              </DropdownMenu.Portal>
+            </DropdownMenu.Root>
+          ) : <div className="x-post-owner-actions">
               <Link
                 className="x-icon-btn"
                 to={`/posts/${id}/edit`}
@@ -143,10 +184,7 @@ export function PostCard({
               <button
                 type="button"
                 className="x-icon-btn"
-                onClick={() => {
-                  remove.reset();
-                  setConfirm(true);
-                }}
+                onClick={confirmRemoval}
                 aria-label="Xóa bài viết"
               >
                 <Trash2 size={16} />
@@ -155,9 +193,15 @@ export function PostCard({
           )}
         </div>
 
-        {post.subject_name && (
-          <span className="x-subject-pill">{post.subject_name}</span>
-        )}
+        {homeFeed ? ((status || post.subject_name || post.subject_code) && (
+          <div className="home-post-context">
+            {status && <span className="home-event-status" data-tone={honor ? "honor" : "approved"}>{status}</span>}
+            {(post.subject_code || post.subject_name) && <span className="x-subject-pill"
+              title={post.subject_code ? post.subject_name : undefined}>{post.subject_code || post.subject_name}</span>}
+          </div>
+        )) : post.subject_name && <span className="x-subject-pill">{post.subject_name}</span>}
+
+        {videoTitle && <h2 className="home-video-title">{videoTitle}</h2>}
 
         {post.content && <PostText key={id} content={post.content} detail={detail} />}
 
@@ -193,6 +237,20 @@ export function PostCard({
                 );
               }
               if (media.type === "VIDEO") {
+                if (homeFeed) {
+                  const seconds = typeof media.duration === "number" && media.duration > 0 && Number.isFinite(media.duration)
+                    ? Math.floor(media.duration) : undefined;
+                  const duration = seconds !== undefined
+                    ? `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}` : undefined;
+                  return (
+                    <div className="home-video" key={media.key || index}>
+                      <video src={url} poster={imageUrl(media.thumbnail_url)} controls playsInline
+                        preload={media.thumbnail_url ? "none" : "metadata"}
+                        aria-label={videoTitle || media.name || "Video đính kèm"} />
+                      {duration && <span className="home-video-duration"><Play size={14} aria-hidden="true" />{duration}</span>}
+                    </div>
+                  );
+                }
                 return (
                   <video
                     key={media.key || index}
@@ -217,6 +275,12 @@ export function PostCard({
               );
             })}
           </div>
+        )}
+
+        {homeFeed && approved && validId(post.session_id) && (
+          <Link className="home-study-action" to={`/practice/${post.session_id}`}>
+            <BookOpen size={17} aria-hidden="true" /> Luyện tập ngay
+          </Link>
         )}
 
         {post.lecturer_note && (

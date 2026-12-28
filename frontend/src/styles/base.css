@@ -47,16 +47,50 @@
     background-color: var(--x-accent-tint);
     color: var(--x-text);
   }
+}
 
-  button:focus-visible,
-  a:focus-visible,
-  input:focus-visible,
-  textarea:focus-visible,
-  select:focus-visible,
-  [tabindex]:focus-visible {
-    outline: 2px solid var(--x-accent);
-    outline-offset: 2px;
-  }
+:root {
+  --focus-width: 1px;
+}
+
+:root[data-focus-modality="pointer"] {
+  --focus-width: 0px;
+}
+
+:where(button, a[href], input, textarea, select, summary, [tabindex], [contenteditable]):focus-visible,
+:where(.x-search-pill, .search-form-field, .x-chat-compose):has(input:focus-visible),
+label:has(> input.sr-only:focus-visible),
+.question-rating-options label:has(input:focus-visible),
+.x-switch-control input:focus-visible + .x-switch-track,
+.moderation-report-trigger:focus-visible .moderation-report-action,
+.x-select-menu[data-keyboard] .x-select-option-active {
+  outline: var(--focus-width) solid var(--focus-color, var(--x-accent));
+  outline-offset: var(--focus-offset, 2px);
+}
+
+/* Composite controls show the ring on exactly one visible surface. */
+dialog:focus-visible,
+[role="dialog"]:focus-visible,
+:where(label, .x-switch-control) > input.sr-only:focus-visible,
+:where(.x-search-pill, .search-form-field, .x-chat-compose) input:focus-visible,
+.x-select-trigger[data-keyboard][aria-activedescendant]:focus-visible,
+.moderation-report-trigger:focus-visible {
+  outline: none;
+}
+
+:where(dialog, [role="dialog"]) :is(.button-secondary, .x-select-trigger, .teaching-input, textarea) {
+  --focus-offset: -1px;
+}
+
+:where(dialog, [role="dialog"]) :is(.button-primary, .button-danger, .teaching-checkbox[data-state="checked"]) {
+  --focus-offset: -2px;
+  --focus-color: currentColor;
+}
+
+.question-rating-options label,
+.x-select-menu .x-select-option,
+.x-overflow-actions-panel > :is(a, button) {
+  --focus-offset: -2px;
 }
 
 @media (prefers-reduced-motion: reduce) {

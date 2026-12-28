@@ -1,7 +1,7 @@
 import { useId, useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import axios from "axios";
-import { Star } from "lucide-react";
+import { ChevronDown, Star } from "lucide-react";
 import { ErrorNotice, Loading } from "../../components/Feedback";
 import { LoadMore, QueryError } from "../../components/SocialFeedback";
 import { Avatar } from "../../components/Avatar";
@@ -23,17 +23,21 @@ export function QuestionInsights({
   withdrawn,
   canRate = true,
   withDiscussion = false,
+  compact = false,
 }: {
   questionId: number;
   interaction?: MyInteractionDto;
   withdrawn?: boolean;
   canRate?: boolean;
   withDiscussion?: boolean;
+  compact?: boolean;
 }) {
   const toast = useToast();
   const ratingField = useId();
   const discussionPanel = useId();
   const ratingsPanel = useId();
+  const insightsBody = useId();
+  const [expanded, setExpanded] = useState(!compact);
   const [tab, setTab] = useState("ratings");
   const [visitedDiscussion, setVisitedDiscussion] = useState(false);
   const stats = useQuestionStats(questionId);
@@ -73,12 +77,30 @@ export function QuestionInsights({
   }
   const items = ratings.data?.pages.flatMap((page) => page.items || []) ?? [];
   const hasRated = !canRate || mutation.isSuccess;
+  const average = stats.data?.rating_summary?.total_ratings !== 0 ? stats.data?.rating_summary?.avg_rating : undefined;
+  const total = stats.data?.total_answer;
+  const rate = stats.data?.correct_rate;
+  const percent = new Intl.NumberFormat("vi-VN", { style: "percent", maximumFractionDigits: 1 });
 
   return (
-    <section className="question-insights" aria-label="Đánh giá và thảo luận câu hỏi">
+    <section className={compact ? "question-insights learning-insights" : "question-insights"} aria-label="Đánh giá và thảo luận câu hỏi">
       <header className="question-insights-header">
-        <h3>Đánh giá câu hỏi</h3>
-        {!withdrawn && interaction?.can_report !== false && <QuestionReport key={questionId} questionId={questionId} initialDescription={interaction?.report_description} />}
+        <div>
+          <h3>{compact ? "Đánh giá và thảo luận" : "Đánh giá câu hỏi"}</h3>
+          {compact && !stats.isPending && !stats.error && (
+            <p className="learning-insights-summary">
+              {average != null && <span><Star size={14} aria-hidden="true" /><strong>{average}/4</strong></span>}
+              {total != null && <span>{total} lượt trả lời</span>}
+              {rate != null && <span>{percent.format(rate)} trả lời đúng</span>}
+            </p>
+          )}
+        </div>
+        <div className={compact ? "learning-insights-actions" : undefined}>
+          {!withdrawn && interaction?.can_report !== false && <QuestionReport key={questionId} questionId={questionId} initialDescription={interaction?.report_description} />}
+          {compact && <button type="button" className="x-icon-btn learning-insights-expand" aria-controls={insightsBody}
+            aria-expanded={expanded} aria-label={expanded ? "Thu gọn đánh giá và thảo luận" : "Mở đánh giá và thảo luận"}
+            onClick={() => setExpanded(!expanded)}><ChevronDown size={18} aria-hidden="true" /></button>}
+        </div>
       </header>
       {interaction?.reported && <p>Đã báo lỗi{interaction.report_description ? ` · ${interaction.report_description}` : ""}</p>}
       {reviewer && <ErrorReportReview key={questionId} questionId={questionId} />}
@@ -86,7 +108,7 @@ export function QuestionInsights({
         <Loading label="Đang tải thống kê…" />
       ) : stats.error ? (
         <QueryError error={stats.error} retry={() => void stats.refetch()} />
-      ) : (
+      ) : !compact && (
         <div className="question-stats">
           <div>
             <strong>{stats.data?.total_answer ?? "—"}</strong>
@@ -111,6 +133,7 @@ export function QuestionInsights({
           </div>
         </div>
       )}
+      <div id={compact ? insightsBody : undefined} hidden={!expanded}>
       {withDiscussion && (
         <TabBar
           ariaLabel="Trao đổi về câu hỏi"
@@ -160,7 +183,7 @@ export function QuestionInsights({
             <label>
               Nhận xét (tùy chọn)
               <textarea
-                rows={3}
+                rows={compact ? 2 : 3}
                 placeholder="Bạn nghĩ gì về câu hỏi này?"
                 maxLength={500}
                 value={comment}
@@ -169,7 +192,7 @@ export function QuestionInsights({
               />
             </label>
             <button
-              className="button button-primary"
+              className={compact ? "button button-secondary" : "button button-primary"}
               disabled={mutation.isPending}
             >
               {mutation.isPending ? "Đang gửi…" : "Gửi đánh giá"}
@@ -229,9 +252,10 @@ export function QuestionInsights({
       </div>
       {withDiscussion && (
         <div id={discussionPanel} hidden={tab !== "discussion"} role="tabpanel" aria-label="Thảo luận">
-          {visitedDiscussion && <CommentSection postId={questionId} targetType="QUESTION" />}
+          {visitedDiscussion && <CommentSection postId={questionId} targetType="QUESTION" embedded={compact} />}
         </div>
       )}
+      </div>
     </section>
   );
 }

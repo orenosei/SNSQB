@@ -54,14 +54,6 @@ h2,
 p {
   margin: 0;
 }
-button:focus-visible,
-a:focus-visible,
-input:focus-visible,
-textarea:focus-visible,
-select:focus-visible {
-  outline: 3px solid #2563eb;
-  outline-offset: 4px;
-}
 input,
 textarea,
 select {
@@ -80,12 +72,6 @@ input:hover,
 textarea:hover,
 select:hover {
   border-color: var(--x-text-muted);
-}
-input:focus,
-textarea:focus,
-select:focus {
-  border-color: var(--brand-primary);
-  box-shadow: 0 0 0 3px var(--brand-wash);
 }
 input::placeholder,
 textarea::placeholder {

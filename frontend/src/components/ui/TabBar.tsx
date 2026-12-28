@@ -22,6 +22,7 @@ export function TabBar({
   ariaLabel?: string;
 }) {
   function handleTabKey(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
     if (!(event.target instanceof HTMLButtonElement) || event.target.getAttribute("role") !== "tab") return;
     const buttons = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('button[role="tab"]'));
     const current = buttons.indexOf(event.target);

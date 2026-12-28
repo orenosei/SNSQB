@@ -46,7 +46,6 @@
   color: var(--x-accent);
   font-weight: 700;
   font-size: 13px;
-  outline: none;
   cursor: pointer;
 }
 .x-visibility-pill select option {
@@ -89,7 +88,6 @@
   resize: vertical;
   min-height: 56px;
   padding: 6px 0 !important;
-  outline: none;
 }
 .x-composer textarea::placeholder {
   color: var(--x-text-muted);
@@ -550,7 +548,6 @@
   font-size: 15px;
   line-height: 20px;
   resize: vertical;
-  outline: none;
 }
 .x-comment-editor textarea::placeholder {
   color: var(--x-text-muted);
@@ -727,8 +724,6 @@
 
 .x-comment-item[aria-current="location"] {
   background: var(--x-accent-tint);
-  outline: 2px solid var(--x-accent);
-  outline-offset: -2px;
 }
 
 .x-report-evidence-preview {

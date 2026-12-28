@@ -903,7 +903,7 @@ test("review opens only by explicit action and approve/reject never reopen it au
     .getByRole("button", { name: "Mở phiên và bắt đầu duyệt", exact: true })
     .click();
   await expect(
-    page.getByText("Cảnh báo trùng lặp từ hệ thống", { exact: true }),
+    page.getByText(/Phát hiện 1 cảnh báo trùng lặp/),
   ).toBeVisible();
   expect(state.reviewOpens).toBe(1);
   await page.getByLabel("Chọn câu 1 để duyệt").check();
@@ -921,15 +921,13 @@ test("review opens only by explicit action and approve/reject never reopen it au
   ).toBeVisible();
   await page.getByLabel("Chọn câu 2 để duyệt").check();
   await page
-    .getByLabel("Lý do từ chối (tùy chọn)")
-    .fill("Cần bổ sung dẫn chứng.");
-  const request = page.waitForRequest("**/sessions/reject");
-  await page
     .getByRole("button", { name: "Từ chối câu đã chọn", exact: true })
     .click();
-  await page
-    .getByRole("dialog")
-    .getByRole("button", { name: "Xác nhận", exact: true })
+  const rejection = page.getByRole("dialog", { name: "Từ chối các câu đã chọn?" });
+  await rejection.getByLabel("Lý do từ chối (tùy chọn)").fill("Cần bổ sung dẫn chứng.");
+  const request = page.waitForRequest("**/sessions/reject");
+  await rejection
+    .getByRole("button", { name: "Xác nhận từ chối", exact: true })
     .click();
   expect((await request).postDataJSON()).toEqual({
     question_ids: [702],

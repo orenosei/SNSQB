@@ -68,6 +68,7 @@ export interface SubmissionSessionSummaryDto {
   semester_name?: string;
   status?: "PENDING" | "REVIEWING" | "RESOLVED";
   question_counts?: number;
+  approved_question_count?: number;
   created_at?: string;
   react_count?: number;
   comment_count?: number;
@@ -173,6 +174,9 @@ export interface QuestionRatingsResponse {
 export interface PendingSessionItemDto {
   session_id?: number;
   topic?: string;
+  subject_code?: string;
+  class_code?: string;
+  semester_name?: string;
   title?: string;
   content?: string;
   author?: AuthorDto;
@@ -279,6 +283,7 @@ export interface ExamDetailResponse {
   question_count?: number;
   questions?: Array<ExamQuestionDto>;
   statistic?: Statistic;
+  difficulty_matrix?: { actual?: Statistic };
   created_at?: string;
 }
 

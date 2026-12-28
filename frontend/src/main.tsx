@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { App } from "./app/App";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { ToastProvider } from "./components/ui/Toast";
+import { initFocusModality } from "./lib/focus";
 import { initTheme } from "./lib/theme";
 import "@fontsource-variable/inter";
 import "@fontsource-variable/plus-jakarta-sans";
@@ -23,8 +24,10 @@ import "./styles/feed.css";
 import "./styles/chat.css";
 import "./styles/profile.css";
 import "./styles/academic.css";
-
+import "./styles/teaching.css";
+import "./styles/moderation.css";
 initTheme();
+initFocusModality();
 
 const queryClient = new QueryClient({
   defaultOptions: {

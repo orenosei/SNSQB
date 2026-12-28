@@ -10,17 +10,60 @@ import {
   QueryError,
 } from "../../components/SocialFeedback";
 import { validId } from "../../lib/cursor";
+import { useProfile } from "../profile/api";
 import { DiscussionToggle } from "../posts/DiscussionToggle";
 import type { QuestionSearchResultDto } from "../social/types";
 import { useBankSearch, useSubjects } from "./api";
 import { AcademicPage, QuestionContent, questionStatus, sessionStatus, StatusBadge } from "./components";
+import { LearningQuestionSetCard } from "./LearningQuestionSetCard";
+import { PracticeModeNav } from "./PracticeModeNav";
 import { QuestionSetRow } from "./QuestionSetRow";
 import { QuestionInsights } from "./QuestionInsights";
 
 const bankSessionStatus: Record<string, string> = sessionStatus;
 const bankQuestionStatus: Record<string, string> = questionStatus;
 
+const difficultyLabels = { EASY: "Dễ", MEDIUM: "Trung bình", HARD: "Khó", UNCLASSIFIED: "Chưa phân loại" };
+const ratingFormat = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 2 });
+
+function LearningQuestionRow({ question, backTo, onOpen }: {
+  question: QuestionSearchResultDto;
+  backTo: string;
+  onOpen: () => void;
+}) {
+  const difficulty = question.difficulty && difficultyLabels[question.difficulty];
+  const rating = typeof question.avg_rating === "number" && Number.isFinite(question.avg_rating)
+    && question.rating_count !== 0
+    ? `${ratingFormat.format(question.avg_rating)}/4${question.rating_count ? ` (${question.rating_count} đánh giá)` : ""}`
+    : undefined;
+  const metadata = [question.subject_name, question.topic_name, difficulty, rating].filter(Boolean);
+  const canPractice = validId(question.session_id) && validId(question.question_id)
+    && !question.confirmed_error && question.status !== "PENDING" && question.status !== "REJECTED";
+
+  return (
+    <article className="learning-question-row">
+      {(metadata.length > 0 || question.confirmed_error || question.status) && (
+        <div className="learning-question-meta">
+          {metadata.length > 0 && <span className="learning-list-meta">{metadata.join(" · ")}</span>}
+          {question.confirmed_error ? <span className="learning-list-meta">Đã thu hồi do sai sót</span>
+            : question.status && <StatusBadge value={question.status} inline />}
+        </div>
+      )}
+      <QuestionContent content={question.content} images={question.image_urls} />
+      <div className="learning-question-actions">
+        {canPractice && (
+          <Link className="text-button" to={`/practice/${question.session_id}?question_id=${question.question_id}`} state={{ backTo }}>
+            Luyện tập câu hỏi
+          </Link>
+        )}
+        <button type="button" className="text-button" onClick={onOpen}>Xem chi tiết câu hỏi</button>
+      </div>
+    </article>
+  );
+}
+
 export function BankPage() {
+  const student = useProfile().data?.role === "STUDENT";
   const [params, setParams] = useSearchParams();
   const type = params.get("type") === "QUESTION" ? "QUESTION" : "SESSION";
   const term = params.get("query") || "";
@@ -49,6 +92,11 @@ export function BankPage() {
     setParams({ type, ...(draft.trim() ? { query: draft.trim() } : {}) });
   }
 
+  function openQuestion(question: QuestionSearchResultDto | undefined) {
+    setSelected(question);
+    setInsights(false);
+  }
+
   function closeQuestion() {
     setSelected(undefined);
     setInsights(false);
@@ -59,23 +107,26 @@ export function BankPage() {
       title={selection ? "Chi tiết câu hỏi" : undefined}
       onBack={selection ? closeQuestion : undefined}
       tabsOnly={!selection}
+      className={student ? (!selection ? "learning-set-page learning-bank" : "learning-bank-detail") : undefined}
     >
       {!selection && (
         <>
-          <div className="x-academic-toolbar">
+          {student && <PracticeModeNav mode={type === "QUESTION" ? "questions" : "bank-sets"} term={term} />}
+          <div className={student ? "x-academic-toolbar learning-practice-toolbar" : "x-academic-toolbar"}>
             <SearchForm
               compact
-              label="Tìm câu hỏi hoặc bộ câu hỏi"
+              searchInput={student}
+              label={student ? (type === "QUESTION" ? "Tìm câu hỏi" : "Tìm bộ câu hỏi") : "Tìm câu hỏi hoặc bộ câu hỏi"}
               value={draft}
               onChange={setDraft}
               onSubmit={submit}
-              placeholder="Tìm câu hỏi hoặc bộ"
+              placeholder={student ? (type === "QUESTION" ? "Tìm nội dung câu hỏi" : "Tìm bộ câu hỏi trong ngân hàng") : "Tìm câu hỏi hoặc bộ"}
             />
-            <Link className="button button-primary" to="/submissions/new">
+            {!student && <Link className="button button-primary" to="/submissions/new">
               <Plus size={16} aria-hidden="true" />
               Đóng góp
-            </Link>
-            <div className="x-academic-filter-group" role="group" aria-label="Loại nội dung học tập">
+            </Link>}
+            {!student && <div className="x-academic-filter-group" role="group" aria-label="Loại nội dung học tập">
               {([
                 { value: "SESSION", label: "Bộ câu hỏi" },
                 { value: "QUESTION", label: "Câu hỏi" },
@@ -90,7 +141,7 @@ export function BankPage() {
                   {label}
                 </button>
               ))}
-            </div>
+            </div>}
           </div>
         </>
       )}
@@ -115,7 +166,7 @@ export function BankPage() {
               <span className="x-post-meta">{selected.topic_name}</span>
             )}
             {selected.difficulty && (
-              <span className="x-post-meta">· {selected.difficulty}</span>
+              <span className="x-post-meta">· {student ? difficultyLabels[selected.difficulty] : selected.difficulty}</span>
             )}
           </div>
           <QuestionContent
@@ -163,9 +214,24 @@ export function BankPage() {
           {!items.length && !query.isError && (
             <EmptyState title="Chưa có kết quả phù hợp" />
           )}
-          <div className="x-post-list">
+          <div className={student ? (type === "SESSION" ? "learning-set-grid" : "learning-question-list") : "x-post-list"}>
             {items.map((item, index) =>
-              item.type === "SESSION" && item.session ? (
+              item.type === "SESSION" && item.session ? student ? (
+                <LearningQuestionSetCard key={item.session.session_id || index}
+                  ready={item.session.status === "RESOLVED"} backTo={backToBank} set={{
+                    id: item.session.session_id,
+                    code: item.session.session_code,
+                    title: item.session.title,
+                    description: item.session.content,
+                    subjectCode: subjects.data?.find(subject => subject.subject_id === item.session?.subject_id)?.code,
+                    subjectName: item.session.subject_name,
+                    questionCount: item.session.question_count,
+                    status: item.session.status,
+                    createdAt: item.session.created_at,
+                    reactions: item.session.react_count,
+                    comments: item.session.comment_count,
+                  }} />
+              ) : (
                 <QuestionSetRow
                   key={item.session.session_id || index}
                   title={item.session.title || "Bộ câu hỏi chưa có tiêu đề"}
@@ -183,7 +249,10 @@ export function BankPage() {
                     label: "Mở bộ & luyện tập",
                   } : undefined}
                 />
-              ) : item.type === "QUESTION" && item.question ? (
+              ) : item.type === "QUESTION" && item.question ? student ? (
+                <LearningQuestionRow key={item.question.question_id || index} question={item.question}
+                  backTo={backToBank} onOpen={() => openQuestion(item.question)} />
+              ) : (
                 <QuestionSetRow
                   key={item.question.question_id || index}
                   kind="question"
@@ -197,10 +266,7 @@ export function BankPage() {
                   ]}
                   action={{
                     label: "Xem chi tiết câu hỏi",
-                    onClick: () => {
-                      setSelected(item.question);
-                      setInsights(false);
-                    },
+                    onClick: () => openQuestion(item.question),
                   }}
                 />
               ) : null,

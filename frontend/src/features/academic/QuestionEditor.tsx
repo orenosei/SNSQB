@@ -1,6 +1,9 @@
-import { useId, useRef } from "react";
+import { useId, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { ImagePlus, Plus, Trash2 } from "lucide-react";
+import { Checkbox } from "@/components/teaching/ui/checkbox";
+import { Input } from "@/components/teaching/ui/input";
+import { Tooltip } from "@/components/teaching/ui/tooltip";
 import { ErrorNotice } from "../../components/Feedback";
 import { SelectMenu } from "../../components/ui/SelectMenu";
 import { errorMessage } from "../../lib/api";
@@ -44,40 +47,54 @@ export const imageLines = (value: string) =>
     .split("\n")
     .map((line) => line.trim())
     .filter(Boolean);
-export function validateQuestion(question: QuestionDraft) {
-  if (!question.content.trim()) return "Vui lòng nhập nội dung câu hỏi.";
-  if (!question.options.length) return "Mỗi câu hỏi cần ít nhất một phương án.";
-  if (
-    question.options.some(
-      (option) =>
-        !option.key?.trim() || (!option.text?.trim() && !option.media_url),
-    )
-  )
-    return "Mỗi phương án cần có khóa và nội dung chữ hoặc ảnh.";
-  const keys = question.options.map((option) => option.key?.trim());
-  if (new Set(keys).size !== keys.length)
-    return "Khóa các phương án trong một câu hỏi phải khác nhau.";
-  if (!question.options.some((option) => option.is_correct))
-    return "Hãy đánh dấu ít nhất một đáp án đúng.";
-  if (
-    question.confidence !== "" &&
-    (!Number.isFinite(Number(question.confidence)) ||
-      Number(question.confidence) < 0 ||
-      Number(question.confidence) > 4)
-  )
-    return "Mức tự tin phải nằm trong khoảng 0 đến 4.";
-  for (const value of [
-    ...imageLines(question.images),
-    ...question.options.map((option) => option.media_url).filter(Boolean),
+type QuestionIssue = {
+  field: "content" | "options" | "confidence" | "images";
+  message: string;
+  option?: number;
+  optionControl?: "key" | "text";
+};
+
+export function questionIssue(question: QuestionDraft): QuestionIssue | undefined {
+  if (!question.content.trim())
+    return { field: "content", message: "Vui lòng nhập nội dung câu hỏi." };
+  if (!question.options.length)
+    return { field: "options", message: "Mỗi câu hỏi cần ít nhất một phương án." };
+  const incomplete = question.options.findIndex(option =>
+    !option.key?.trim() || (!option.text?.trim() && !option.media_url),
+  );
+  if (incomplete >= 0)
+    return {
+      field: "options", option: incomplete, optionControl: question.options[incomplete].key?.trim() ? "text" : "key",
+      message: "Mỗi phương án cần có khóa và nội dung chữ hoặc ảnh.",
+    };
+  const keys = question.options.map(option => option.key?.trim());
+  const duplicate = keys.findIndex((key, index) => keys.indexOf(key) !== index);
+  if (duplicate >= 0)
+    return { field: "options", option: duplicate, optionControl: "key", message: "Khóa các phương án trong một câu hỏi phải khác nhau." };
+  if (!question.options.some(option => option.is_correct))
+    return { field: "options", message: "Hãy đánh dấu ít nhất một đáp án đúng." };
+  if (question.confidence !== "" && (!Number.isFinite(Number(question.confidence)) ||
+    Number(question.confidence) < 0 || Number(question.confidence) > 4))
+    return { field: "confidence", message: "Mức tự tin phải nằm trong khoảng 0 đến 4." };
+
+  for (const [option, value] of [
+    ...imageLines(question.images).map(value => [undefined, value] as const),
+    ...question.options.map((item, index) => [index, item.media_url] as const),
   ]) {
+    if (!value) continue;
+    let message: string;
     try {
-      if (!["http:", "https:"].includes(new URL(value!).protocol))
-        return "Đường dẫn ảnh phải bắt đầu bằng http:// hoặc https://.";
+      if (["http:", "https:"].includes(new URL(value).protocol)) continue;
+      message = "Đường dẫn ảnh phải bắt đầu bằng http:// hoặc https://.";
     } catch {
-      return "Đường dẫn ảnh không hợp lệ.";
+      message = "Đường dẫn ảnh không hợp lệ.";
     }
+    return { field: "images", option, message };
   }
-  return "";
+}
+
+export function validateQuestion(question: QuestionDraft) {
+  return questionIssue(question)?.message ?? "";
 }
 
 export function QuestionEditor({
@@ -86,6 +103,7 @@ export function QuestionEditor({
   index = 0,
   disabled = false,
   compact = false,
+  reviewLayout = false,
   onUploading,
 }: {
   onUploading?: (pending: boolean) => void;
@@ -94,22 +112,25 @@ export function QuestionEditor({
   index?: number;
   disabled?: boolean;
   compact?: boolean;
+  reviewLayout?: boolean;
 }) {
   const id = useId();
+  const OptionInput = reviewLayout ? Input : "input";
+  const [imageVisibility, setImageVisibility] = useState<Array<boolean | undefined>>([]);
   const fileInput = useRef<HTMLInputElement>(null);
   const upload = useMutation({
-    mutationFn: async (file: File) => {
+    mutationFn: async ({ file }: { file: File; position?: number }) => {
       if (!file.type.startsWith("image/"))
         throw new Error("Chỉ chọn ảnh minh họa cho câu hỏi.");
       return uploadMedia(file, "QUESTION");
     },
     onMutate: () => onUploading?.(true),
     onSettled: () => onUploading?.(false),
-    onSuccess: (media) =>
-      onChange({
-        ...value,
-        images: [...imageLines(value.images), media.url!].join("\n"),
-      }),
+    onSuccess: (media, { position }) => {
+      if (!media.url) return;
+      if (position !== undefined) optionChange(position, { media_url: media.url });
+      else onChange({ ...value, images: [...imageLines(value.images), media.url].join("\n") });
+    },
   });
   const pending = disabled || upload.isPending;
   function optionChange(position: number, patch: Partial<QuestionOption>) {
@@ -122,11 +143,12 @@ export function QuestionEditor({
   }
   return (
     <fieldset className="question-editor" disabled={pending}>
-      <legend>Câu hỏi {index + 1}</legend>
+      <legend className={reviewLayout ? "sr-only" : undefined}>Câu hỏi {index + 1}</legend>
       <div className="field">
-        <label htmlFor={`${id}-content`}>Nội dung câu hỏi {index + 1}</label>
+        <label htmlFor={`${id}-content`}>{reviewLayout ? "Nội dung câu hỏi" : `Nội dung câu hỏi ${index + 1}`}</label>
         <textarea
           id={`${id}-content`}
+          aria-label={reviewLayout ? `Nội dung câu hỏi ${index + 1}` : undefined}
           rows={3}
           required
           value={value.content}
@@ -136,74 +158,118 @@ export function QuestionEditor({
           placeholder="Viết một câu hỏi rõ ràng, có ý nghĩa…"
         />
       </div>
+      {reviewLayout && <h3>Phương án trả lời</h3>}
       <div className="option-editor-list">
-        {value.options.map((option, position) => (
-          <div className="option-editor" key={position}>
-            <div className="option-editor-main">
-              <label>
-                <span className="sr-only">
-                  Khóa phương án {position + 1} câu {index + 1}
-                </span>
-                <input
-                  className="option-key-input"
-                  value={option.key || ""}
-                  required
-                  onChange={(event) =>
-                    optionChange(position, { key: event.target.value })
-                  }
+        {value.options.map((option, position) => {
+          const imageOpen = imageVisibility[position] ?? !!option.media_url;
+          const imageId = `${id}-option-image-${position}`;
+          const imageLabel = `${imageOpen ? "Ẩn ảnh" : option.media_url ? "Sửa ảnh" : "Thêm ảnh"} phương án ${position + 1}`;
+          const deleteLabel = `Gỡ phương án ${position + 1} câu ${index + 1}`;
+          const imageUrlField = (
+              <label className="option-image-label">
+                <span>Ảnh phương án {position + 1} (tùy chọn)</span>
+                <OptionInput
+                  id={reviewLayout ? imageId : undefined}
+                  type="url"
+                  placeholder="https://…"
+                  value={option.media_url || ""}
+                  onChange={event => optionChange(position, { media_url: event.target.value })}
                 />
               </label>
-              <label className="option-text-label">
-                <span className="sr-only">
-                  Nội dung phương án {position + 1} câu {index + 1}
-                </span>
-                <input
-                  value={option.text || ""}
-                  onChange={(event) =>
-                    optionChange(position, { text: event.target.value })
-                  }
-                  placeholder="Nội dung phương án"
-                />
-              </label>
-              <label className="check-label option-correct-toggle">
-                <input
-                  type="checkbox"
-                  checked={!!option.is_correct}
-                  onChange={(event) =>
-                    optionChange(position, { is_correct: event.target.checked })
-                  }
-                />
-                <span>Đúng</span>
-              </label>
-              <button
-                type="button"
-                className="icon-button"
-                aria-label={`Gỡ phương án ${position + 1} câu ${index + 1}`}
-                onClick={() =>
-                  onChange({
-                    ...value,
-                    options: value.options.filter(
-                      (_, item) => item !== position,
-                    ),
-                  })
-                }
-              >
-                <Trash2 size={16} />
-              </button>
+          );
+          const imageField = reviewLayout ? (
+            <div className="moderation-option-image-field">
+              {imageUrlField}
+                <label className="button button-secondary moderation-option-upload">
+                  <ImagePlus size={16} aria-hidden="true" />
+                  <span>{upload.isPending && upload.variables?.position === position ? "Đang tải…" : "Tải ảnh"}</span>
+                  <input type="file" accept="image/*" className="sr-only"
+                    aria-label={`Tải ảnh phương án ${position + 1}`}
+                    onChange={event => {
+                      const file = event.target.files?.[0];
+                      if (file) upload.mutate({ file, position });
+                      event.target.value = "";
+                    }}
+                  />
+                </label>
             </div>
-            <label className="option-image-label">
-              <span>Ảnh phương án {position + 1} (tùy chọn)</span>
-              <input
-                type="url"
-                placeholder="https://…"
-                value={option.media_url || ""}
-                onChange={(event) =>
-                  optionChange(position, { media_url: event.target.value })
+          ) : imageUrlField;
+          const removeButton = (
+            <button type="button" className="icon-button" aria-label={deleteLabel}
+              onClick={() => {
+                if (reviewLayout) {
+                  setImageVisibility(previous => {
+                    const next = [...previous];
+                    next.splice(position, 1);
+                    return next;
+                  });
                 }
-              />
-            </label>
-          </div>
-        ))}
+                onChange({ ...value, options: value.options.filter((_, item) => item !== position) });
+              }}>
+              <Trash2 size={16} aria-hidden="true" />
+            </button>
+          );
+          return (
+            <div className="option-editor" key={position}>
+              <div className="option-editor-main">
+                <label>
+                  <span className="sr-only">
+                    Khóa phương án {position + 1} câu {index + 1}
+                  </span>
+                  <OptionInput
+                    className="option-key-input"
+                    value={option.key || ""}
+                    required
+                    onChange={(event) =>
+                      optionChange(position, { key: event.target.value })
+                    }
+                  />
+                </label>
+                <label className="option-text-label">
+                  <span className="sr-only">
+                    Nội dung phương án {position + 1} câu {index + 1}
+                  </span>
+                  <OptionInput
+                    value={option.text || ""}
+                    onChange={(event) =>
+                      optionChange(position, { text: event.target.value })
+                    }
+                    placeholder="Nội dung phương án"
+                  />
+                </label>
+                <label className="check-label option-correct-toggle">
+                  {reviewLayout ? (
+                    <Checkbox
+                      aria-label={`Phương án ${option.key || position + 1} đúng`}
+                      checked={!!option.is_correct}
+                      disabled={pending}
+                      onCheckedChange={checked => optionChange(position, { is_correct: checked === true })}
+                    />
+                  ) : (
+                    <input type="checkbox" checked={!!option.is_correct}
+                      onChange={event => optionChange(position, { is_correct: event.target.checked })} />
+                  )}
+                  <span>Đúng</span>
+                </label>
+                {reviewLayout && (
+                  <Tooltip label={imageLabel}>
+                    <button type="button" className="icon-button" aria-label={imageLabel}
+                      aria-expanded={imageOpen} aria-controls={imageOpen ? imageId : undefined}
+                      onClick={() => setImageVisibility(previous => {
+                        const next = [...previous];
+                        next[position] = !imageOpen;
+                        return next;
+                      })}>
+                      <ImagePlus size={16} aria-hidden="true" />
+                    </button>
+                  </Tooltip>
+                )}
+                {reviewLayout ? <Tooltip label={deleteLabel}>{removeButton}</Tooltip> : removeButton}
+              </div>
+              {(!reviewLayout || imageOpen) && imageField}
+            </div>
+          );
+        })}
       </div>
       <button
         type="button"
@@ -228,7 +294,7 @@ export function QuestionEditor({
         Thêm phương án
       </button>
       <div className="field">
-        <label htmlFor={`${id}-explanation`}>Giải thích câu {index + 1}</label>
+        <label htmlFor={`${id}-explanation`}>{reviewLayout ? "Lời giải" : `Giải thích câu ${index + 1}`}</label>
         <textarea
           id={`${id}-explanation`}
           rows={2}
@@ -238,6 +304,7 @@ export function QuestionEditor({
           }
         />
       </div>
+      {reviewLayout && upload.isError && <ErrorNotice message={errorMessage(upload.error)} />}
       {!compact && (
         <>
           <div className="academic-form-grid">
@@ -300,7 +367,7 @@ export function QuestionEditor({
               aria-label={`Chọn ảnh câu ${index + 1}`}
               onChange={(event) => {
                 const file = event.target.files?.[0];
-                if (file) upload.mutate(file);
+                if (file) upload.mutate({ file });
                 event.target.value = "";
               }}
             />

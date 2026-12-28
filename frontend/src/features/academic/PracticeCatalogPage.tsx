@@ -11,20 +11,28 @@ import {
 import { nextCursor, routeId, validId } from "../../lib/cursor";
 import { useBackTarget } from "../../lib/useBackTarget";
 import type { CursorPaginationDto } from "../social/types";
+import { useProfile } from "../profile/api";
 import { getAcademic, useSubjects } from "./api";
 import { AcademicPage, SubjectSelect } from "./components";
+import { LearningQuestionSetCard } from "./LearningQuestionSetCard";
+import { PracticeModeNav } from "./PracticeModeNav";
 import { QuestionSetRow } from "./QuestionSetRow";
 
 interface PracticeSet {
-  session_id: number;
+  session_id?: number;
   session_code?: string;
   title?: string;
   content?: string;
   subject_name?: string;
+  subject_code?: string;
   question_counts?: number;
+  created_at?: string;
+  react_count?: number;
+  comment_count?: number;
 }
 
 export function PracticeCatalogPage() {
+  const student = useProfile().data?.role === "STUDENT";
   const [params, setParams] = useSearchParams();
   const { state } = useLocation();
   const term = (params.get("q") || "").trim().slice(0, 120);
@@ -69,16 +77,27 @@ export function PracticeCatalogPage() {
 
   const sets =
     practice.data?.pages.flatMap((page) => page.contents || []) || [];
+  const seen = new Set<number>();
+  const visibleSets = student ? sets.filter(item => {
+    if (!validId(item.session_id)) return true;
+    if (seen.has(item.session_id)) return false;
+    seen.add(item.session_id);
+    return true;
+  }) : sets;
+  const returnToCatalog = params.size ? `/practice-catalog?${params}` : "/practice-catalog";
 
   return (
     <AcademicPage
       title={subject ? subjectName || "Bộ luyện tập theo môn" : undefined}
       backTo={subject ? backTo : undefined}
       tabsOnly={!subject}
+      className={student ? "learning-set-page" : undefined}
     >
-      <div className="x-academic-toolbar">
+      {student && <PracticeModeNav mode="catalog" term={term} subject={subject} />}
+      <div className={`x-academic-toolbar${student ? " learning-practice-toolbar" : ""}`}>
         <SearchForm
           compact
+          searchInput={student}
           label="Tìm bộ luyện tập"
           maxLength={120}
           value={draft}
@@ -97,6 +116,7 @@ export function PracticeCatalogPage() {
         />
         <SubjectSelect
           compact
+          selectVariant={student ? "compact" : undefined}
           subjects={subjects.data?.filter((item) => validId(item.subject_id))}
           value={subject ? String(subject) : ""}
           onChange={(value) => {
@@ -157,8 +177,21 @@ export function PracticeCatalogPage() {
           {!sets.length && !practice.isError && (
             <EmptyState title="Chưa tìm thấy bộ luyện tập" />
           )}
-          <div className="x-post-list">
-            {sets.map((item) => (
+          <div className={student ? "learning-set-grid" : "x-post-list"}>
+            {visibleSets.map((item, index) => student ? (
+              <LearningQuestionSetCard key={item.session_id ?? `set-${index}`} ready backTo={returnToCatalog} set={{
+                id: item.session_id,
+                code: item.session_code,
+                title: item.title,
+                description: item.content,
+                subjectCode: item.subject_code,
+                subjectName: item.subject_name,
+                questionCount: item.question_counts,
+                createdAt: item.created_at,
+                reactions: item.react_count,
+                comments: item.comment_count,
+              }} />
+            ) : (
               <QuestionSetRow
                 key={item.session_id}
                 title={item.title || "Bộ câu hỏi luyện tập"}
@@ -167,7 +200,7 @@ export function PracticeCatalogPage() {
                 questionCount={item.question_counts}
                 action={validId(item.session_id) ? {
                   to: `/practice/${item.session_id}`,
-                  backTo: params.size ? `/practice-catalog?${params}` : "/practice-catalog",
+                  backTo: returnToCatalog,
                   label: "Mở bộ & luyện tập",
                 } : undefined}
               />

@@ -845,10 +845,6 @@
   cursor: inherit;
   margin: 0;
 }
-.question-rating-options label:has(input:focus-visible) {
-  outline: 2px solid var(--x-accent);
-  outline-offset: -2px;
-}
 .question-rating-options .rating-selected,
 .question-rating-value {
   color: var(--x-accent);

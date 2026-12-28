@@ -45,7 +45,7 @@ test("review queue sends q and navigates each cursor direction without opening a
   await expect.poll(() => requests.some(query =>
     query.get("before") === "8" && !query.has("after") && query.get("q") === "cấu trúc",
   )).toBe(true);
-  await page.getByRole("link", { name: /Xem phiên/ }).click();
+  await page.getByRole("link", { name: "Bắt đầu duyệt" }).click();
   await expect(page.getByRole("button", { name: "Mở phiên và bắt đầu duyệt" })).toBeVisible();
   expect(opens).toBe(0);
 });

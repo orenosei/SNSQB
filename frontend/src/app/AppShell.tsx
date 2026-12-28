@@ -1,3 +1,4 @@
+import * as AccountMenu from "@radix-ui/react-dropdown-menu";
 import { Suspense, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { onlineManager, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -40,6 +41,7 @@ import { setSession } from "../features/auth/session";
 import { useTheme } from "../lib/theme";
 import { useGlobalShortcuts } from "../lib/useShortcuts";
 import { useSurfaceEntrance } from "./useSurfaceEntrance";
+import { isLearningRoute } from "./learningRoutes";
 
 const drawerCommunity = [
   { label: "Trang chủ", icon: House, to: "/", end: true },
@@ -57,10 +59,16 @@ const drawerLearning = [
   { label: "Video bài giảng", icon: Video, to: "/videos" },
 ];
 
+const studentDrawerLearning = [
+  { label: "Luyện tập", icon: BookOpen, to: "/practice-catalog" },
+  { label: "Đóng góp của tôi", icon: GraduationCap, to: "/submissions" },
+  drawerLearning[3],
+];
+
 const drawerTeaching = [
-  { label: "Duyệt câu hỏi", icon: ClipboardCheck, to: "/lecturer/reviews" },
+  { label: "Kiểm duyệt", icon: ClipboardCheck, to: "/lecturer/reviews" },
+  { label: "Môn học", icon: BookOpen, to: "/lecturer/topics" },
   { label: "Đề thi", icon: FileCheck2, to: "/lecturer/exams" },
-  { label: "Chủ đề môn học", icon: BookOpen, to: "/lecturer/topics" },
   { label: "Lớp học phần", icon: School, to: "/lecturer/course-classes" },
 ];
 
@@ -118,24 +126,43 @@ export function AppShell() {
   }, [client, pushUserId]);
 
   const path = location.pathname;
+  const exploring = path.replace(/\/$/, "") === "/search";
   const surfaceRef = useRef<HTMLElement>(null);
   useSurfaceEntrance(surfaceRef, path);
   const isLecturer = profile.data?.role === "LECTURER";
+  const isStudent = profile.data?.role === "STUDENT";
+  const learningHome = isStudent ? "/practice-catalog" : "/question-bank";
+  const studentHome = path === "/" && profile.data?.role === "STUDENT";
   const unreadCount = isAccessDenied(notifications.error) ? 0 : notifications.data?.unread_count ?? 0;
-  const wide = isWideRoute(path);
+  const teaching = path.startsWith("/lecturer/");
+  const learningRoute = isLearningRoute(path);
+  const learning = profile.data?.role === "STUDENT" && learningRoute;
+  const workspace = teaching || learning;
+  const wide = workspace || isWideRoute(path);
+  const confirmedSearch = useRef("");
+  useEffect(() => {
+    if (exploring) confirmedSearch.current = new URLSearchParams(location.search).get("query") ?? "";
+  }, [exploring, location.search]);
+  const teachingSearch = useRef<Record<string, string>>({});
+  useEffect(() => {
+    if (drawerTeaching.some(item => item.to === path)) teachingSearch.current[path] = location.search;
+  }, [path, location.search]);
+
 
   const lastPath = useRef(path + location.search);
   useEffect(() => {
     const route = path + location.search;
     if (lastPath.current === route) return;
+    const samePage = lastPath.current.split("?", 1)[0] === path;
     lastPath.current = route;
     setMenuOpen(false);
     setMoreOpen(false);
+    if (samePage && (teaching || exploring) && location.state?.preserveMainFocus) return;
     const frame = requestAnimationFrame(() =>
       document.getElementById("main-content")?.focus({ preventScroll: true }),
     );
     return () => cancelAnimationFrame(frame);
-  }, [path, location.search]);
+  }, [path, location.search, location.state, teaching, exploring]);
 
   useEffect(() => {
     if (!moreOpen) return;
@@ -196,8 +223,8 @@ export function AppShell() {
     {
       label: "Học tập",
       icon: BookOpen,
-      to: "/question-bank",
-      active: /^\/(question-bank|practice-catalog|practice|submissions|videos)(\/|$)/.test(path),
+      to: learningHome,
+      active: learningRoute,
     },
     {
       label: "Thông báo",
@@ -224,16 +251,6 @@ export function AppShell() {
       to: "/rewards",
       active: /^\/(rewards|badges|cosmetics)(\/|$)/.test(path),
     },
-    ...(isLecturer
-      ? [
-          {
-            label: "Giảng dạy",
-            icon: GraduationCap,
-            to: "/lecturer/reviews",
-            active: path.startsWith("/lecturer/"),
-          },
-        ]
-      : []),
     {
       label: "Hồ sơ",
       icon: UserRound,
@@ -242,11 +259,20 @@ export function AppShell() {
     },
   ];
 
+  const lecturerGroups = [
+    { label: "Cộng đồng", items: [
+      drawerCommunity[0], { ...drawerCommunity[1], label: "Khám phá" },
+      { ...drawerCommunity[3], label: "Bạn bè" },
+      drawerCommunity[4], drawerCommunity[5],
+    ] },
+    { label: "Giảng dạy", items: drawerTeaching },
+  ];
+
   const roleHandle = isLecturer ? "@giangvien" : "@sinhvien";
 
   return (
     <ChatConnectionProvider>
-      <div className="x-shell">
+      <div className={`x-shell${workspace ? " x-workspace-shell" : ""}${teaching ? " x-teaching-shell" : ""}${!wide ? " x-social-shell" : ""}${studentHome || exploring ? " x-social-context" : ""}`}>
         <a className="x-skip-link" href="#main-content">
           Đến nội dung chính
         </a>
@@ -259,7 +285,21 @@ export function AppShell() {
             </Link>
 
             <nav className="x-nav-list" aria-label="Menu điều hướng">
-              {primaryNav.map((item) => {
+              {isLecturer && lecturerGroups.map(group => (
+                <div className="x-lecturer-nav-group" role="group" aria-label={group.label} key={group.label}>
+                  {group.items.map(({ label, icon: Icon, to }) => (
+                    <NavLink key={to} to={to + (teachingSearch.current[to] || "")} end={to === "/"}
+                      className={({ isActive }) => `x-nav-item ${isActive ? "x-nav-item-active" : ""}`}
+                      aria-label={to === "/notifications" && unreadCount ? `${label}, ${unreadCount} chưa đọc` : label}>
+                      <span className="x-nav-icon-wrap"><Icon size={21} aria-hidden="true" />
+                        {to === "/notifications" && !!unreadCount && <span className="x-nav-badge">{unreadCount > 99 ? "99+" : unreadCount}</span>}
+                      </span>
+                      <span className="x-nav-label">{label}</span>
+                    </NavLink>
+                  ))}
+                </div>
+              ))}
+              {!isLecturer && primaryNav.map((item) => {
                 const Icon = item.icon;
                 return (
                   <NavLink
@@ -291,6 +331,7 @@ export function AppShell() {
                 );
               })}
 
+              {!isLecturer && (
               <div className="x-more-wrap" ref={moreRef}>
                 <button
                   type="button"
@@ -380,6 +421,7 @@ export function AppShell() {
                   </div>
                 )}
               </div>
+              )}
             </nav>
 
             <Link to="/posts/new" className="x-post-cta" aria-label="Đăng bài mới">
@@ -391,7 +433,35 @@ export function AppShell() {
           </div>
 
           <div className="x-left-bottom">
-            <Link
+            {isLecturer ? (
+              <AccountMenu.Root>
+                <AccountMenu.Trigger className="x-account-pill x-lecturer-account-trigger" aria-label="Tùy chọn tài khoản">
+                  <span className="x-account-info">
+                    <Avatar name={profile.data?.full_name} url={profile.data?.avatar_url} frame={profile.data?.frame_url} />
+                    <span className="x-account-meta"><strong>{profile.data?.full_name || "Trang cá nhân"}</strong><span>{roleHandle}</span></span>
+                  </span>
+                  <MoreHorizontal size={18} className="x-account-more" aria-hidden="true" />
+                </AccountMenu.Trigger>
+                <AccountMenu.Portal>
+                  <AccountMenu.Content className="x-lecturer-account-menu" side="top" align="start" sideOffset={8}>
+                    <AccountMenu.Item className="x-popover-item" asChild><Link to="/me"><UserRound size={18} /> Hồ sơ cá nhân</Link></AccountMenu.Item>
+                    {drawerAccount.filter(item => item.to.startsWith("/settings/")).map(({ label, icon: Icon, to }) => (
+                      <AccountMenu.Item key={to} className="x-popover-item" asChild>
+                        <Link to={to}><Icon size={18} aria-hidden="true" /> {label}</Link>
+                      </AccountMenu.Item>
+                    ))}
+                    <AccountMenu.Separator className="x-popover-divider" />
+                    <AccountMenu.Item className="x-popover-item" onSelect={toggleTheme}>
+                      {isDark ? <Sun size={18} /> : <Moon size={18} />} {themeLabel}
+                    </AccountMenu.Item>
+                    <AccountMenu.Separator className="x-popover-divider" />
+                    <AccountMenu.Item className="x-popover-item x-popover-item-danger" disabled={signOut.isPending} onSelect={() => signOut.mutate()}>
+                      <LogOut size={18} /> {signOut.isPending ? "Đang đăng xuất…" : "Đăng xuất"}
+                    </AccountMenu.Item>
+                  </AccountMenu.Content>
+                </AccountMenu.Portal>
+              </AccountMenu.Root>
+            ) : <Link
               to="/me"
               className="x-account-pill"
               aria-label="Hồ sơ cá nhân"
@@ -408,12 +478,12 @@ export function AppShell() {
                 </div>
               </div>
               <MoreHorizontal size={18} className="x-account-more" />
-            </Link>
+            </Link>}
           </div>
         </aside>
 
         {/* Center Main Column */}
-        <div className={`x-main-column ${wide ? "x-main-wide" : ""}`}>
+        <div className={`x-main-column ${wide ? "x-main-wide" : ""}${workspace ? " x-main-workspace" : ""}${teaching ? " teaching-column" : ""}`}>
           {/* Mobile Top Sticky Bar */}
           <header className="x-mobile-bar">
             <button
@@ -452,7 +522,8 @@ export function AppShell() {
         </div>
 
         {/* Right Context Rail (Hidden on Wide Workspaces & < 1024px) */}
-        {!wide && <RightRail />}
+        {!wide && <RightRail lecturer={isLecturer} showStudyHighlights={studentHome || (exploring && !isLecturer)}
+          exploring={exploring} searchQuery={confirmedSearch.current} />}
 
         {/* Mobile Bottom Dock & FAB */}
         <nav className="x-mobile-dock" aria-label="Điều hướng nhanh">
@@ -472,11 +543,11 @@ export function AppShell() {
             <Search size={22} />
           </NavLink>
           <NavLink
-            to="/question-bank"
-            className={({ isActive }) => (isActive ? "x-dock-active" : "")}
-            aria-label="Ngân hàng câu hỏi"
+            to={isLecturer ? "/lecturer/reviews" + (teachingSearch.current["/lecturer/reviews"] || "") : learningHome}
+            className={({ isActive }) => ((isLecturer ? isActive : learningRoute) ? "x-dock-active" : "")}
+            aria-label={isLecturer ? "Kiểm duyệt" : "Học tập"}
           >
-            <BookOpen size={22} />
+            {isLecturer ? <ClipboardCheck size={22} /> : <BookOpen size={22} />}
           </NavLink>
           <NavLink
             to="/notifications"
@@ -516,18 +587,18 @@ export function AppShell() {
           >
             <nav id="mobile-navigation" className="x-drawer-groups" aria-label="Điều hướng đầy đủ">
               <div>
-                <p className="x-drawer-group-title">Cộng đồng</p>
+                {!isLecturer && <p className="x-drawer-group-title">Cộng đồng</p>}
                 {path === "/chat" && (
                   <Link to="/posts/new" className="x-drawer-link" onClick={() => setMenuOpen(false)}>
                     <Plus size={20} aria-hidden="true" />
                     <span>Đăng bài mới</span>
                   </Link>
                 )}
-                {drawerCommunity.map(({ label, icon: Icon, to, end }) => (
+                {(isLecturer ? lecturerGroups[0].items : drawerCommunity).map(({ label, icon: Icon, to }) => (
                   <NavLink
                     key={to}
                     to={to}
-                    end={end}
+                    end={to === "/" || to === "/me"}
                     className={({ isActive }) =>
                       `x-drawer-link ${isActive ? "x-drawer-link-active" : ""}`
                     }
@@ -537,9 +608,9 @@ export function AppShell() {
                   </NavLink>
                 ))}
               </div>
-              <div>
+              {!isLecturer && <div>
                 <p className="x-drawer-group-title">Học tập</p>
-                {drawerLearning.map(({ label, icon: Icon, to }) => (
+                {(isStudent ? studentDrawerLearning : drawerLearning).map(({ label, icon: Icon, to }) => (
                   <NavLink
                     key={to}
                     to={to}
@@ -551,14 +622,13 @@ export function AppShell() {
                     <span>{label}</span>
                   </NavLink>
                 ))}
-              </div>
+              </div>}
               {isLecturer && (
                 <div>
-                  <p className="x-drawer-group-title">Giảng dạy</p>
-                  {drawerTeaching.map(({ label, icon: Icon, to }) => (
+                  {lecturerGroups[1].items.map(({ label, icon: Icon, to }) => (
                     <NavLink
                       key={to}
-                      to={to}
+                      to={to + (teachingSearch.current[to] || "")}
                       className={({ isActive }) =>
                         `x-drawer-link ${isActive ? "x-drawer-link-active" : ""}`
                       }
@@ -570,12 +640,12 @@ export function AppShell() {
                 </div>
               )}
               <div>
-                <p className="x-drawer-group-title">Tài khoản</p>
-                {drawerAccount.map(({ label, icon: Icon, to, end }) => (
+                {!isLecturer && <p className="x-drawer-group-title">Tài khoản</p>}
+                {(isLecturer ? drawerAccount.filter(item => item.to === "/me" || item.to.startsWith("/settings/")) : drawerAccount).map(({ label, icon: Icon, to }) => (
                   <NavLink
                     key={to}
                     to={to}
-                    end={end}
+                    end={to === "/" || to === "/me"}
                     className={({ isActive }) =>
                       `x-drawer-link ${isActive ? "x-drawer-link-active" : ""}`
                     }

@@ -35,11 +35,22 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.x-sticky-header-row:has(.x-sticky-header-sub) {
+  padding-block: 12px;
+}
+.x-sticky-header-titles:has(.x-sticky-header-sub) {
+  display: grid;
+  gap: 6px;
+}
+.x-sticky-header-titles:has(.x-sticky-header-sub) h1 {
+  line-height: 1.3;
+  letter-spacing: normal;
+}
 .x-sticky-header-sub {
   margin: 0;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--x-text-muted);
-  line-height: 16px;
+  line-height: 1.5;
 }
 .x-sticky-header-end {
   display: flex;
@@ -74,9 +85,7 @@
   white-space: nowrap;
   transition: background-color var(--x-motion-fast) var(--x-motion-ease);
 }
-.x-tab:focus-visible {
-  outline-offset: -2px;
-}
+.x-tab { --focus-offset: -2px; }
 .x-tab:hover {
   background-color: var(--x-surface-hover);
 }
@@ -793,11 +802,8 @@ dialog.confirm-dialog p {
 .x-select-trigger:hover:not(:disabled) {
   background-color: var(--x-surface-hover);
 }
-.x-select-trigger.x-select-open,
-.x-select-trigger:focus-visible {
-  border-color: var(--x-accent);
-  outline: none;
-  box-shadow: inset 0 0 0 1px var(--x-accent);
+.x-select-trigger.x-select-open {
+  background-color: var(--x-surface-hover);
 }
 .x-select-trigger:disabled {
   opacity: 0.55;
@@ -878,7 +884,7 @@ dialog.confirm-dialog p {
   opacity: 0.55;
 }
 .x-select-option:hover:not(:disabled),
-.x-select-option-active {
+.x-select-menu[data-keyboard] .x-select-option-active:not([aria-selected="true"]) {
   background-color: var(--x-surface-hover);
 }
 .x-select-option-selected {
@@ -939,10 +945,6 @@ dialog.confirm-dialog p {
 .x-switch-track.x-switch-on .x-switch-thumb {
   transform: translateX(20px);
 }
-.x-switch-control input:focus-visible + .x-switch-track {
-  outline: 2px solid var(--x-accent);
-  outline-offset: 2px;
-}
 
 
 .x-overflow-actions {
@@ -981,8 +983,7 @@ dialog.confirm-dialog p {
   font-weight: 600;
   cursor: pointer;
 }
-.x-overflow-actions-panel > :is(a, button):hover,
-.x-overflow-actions-panel > :is(a, button):focus-visible {
+.x-overflow-actions-panel > :is(a, button):hover {
   background: var(--x-surface-hover);
 }
 .x-overflow-actions-panel > .x-overflow-danger {

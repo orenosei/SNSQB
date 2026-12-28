@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import { X } from "lucide-react";
+import { restoreFocus } from "../lib/focus";
 
 function focusableControls(dialog: HTMLDialogElement | null) {
   return Array.from(dialog?.querySelectorAll<HTMLElement>(
@@ -31,13 +32,13 @@ export function Modal({
   const titleId = useId();
   useEffect(() => {
     const dialog = ref.current;
-    const previous = document.activeElement as HTMLElement | null;
+    const previous = document.activeElement;
     dialog?.showModal();
     const controls = focusableControls(dialog);
     (controls.find(control => control.hasAttribute("autofocus")) ?? controls[0])?.focus();
     return () => {
       dialog?.close();
-      previous?.focus();
+      restoreFocus(previous);
     };
   }, []);
   return (

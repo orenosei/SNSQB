@@ -340,6 +340,7 @@ export interface QuestionSearchResultDto extends V2.QuestionSearchResultDto {
 
 export interface SessionSearchResultDto {
   session_id?: number;
+  session_code?: string;
   title?: string;
   content?: string;
   subject_id?: number;

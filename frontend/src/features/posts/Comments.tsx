@@ -8,7 +8,7 @@ import {
   type FormEvent,
 } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ImagePlus, Send, X } from "lucide-react";
+import { ChevronDown, ImagePlus, Send, X } from "lucide-react";
 import { Link, useParams } from "react-router";
 import { Avatar, imageUrl } from "../../components/Avatar";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
@@ -46,12 +46,14 @@ function CommentEditor({
   initial,
   onDone,
   onCancel,
+  compact = false,
 }: {
   postId: number;
   parentId?: number;
   initial?: CommentResponseDto;
   onDone?: () => void;
   onCancel?: () => void;
+  compact?: boolean;
 }) {
   const targetType = useContext(TargetContext);
   const [content, setContent] = useState(initial?.content || "");
@@ -109,9 +111,15 @@ function CommentEditor({
     mutation.mutate();
   }
 
+  const counter = (
+    <p className="x-post-meta" id={`${id}-words`}>
+      {words}/{socialWordLimit} từ{overLimit && " · Bình luận vượt quá 500 từ."}
+    </p>
+  );
+
   return (
     <form
-      className="x-comment-editor"
+      className={compact ? "x-comment-editor x-comment-editor-compact" : "x-comment-editor"}
       onSubmit={submit}
       aria-label={
         initial
@@ -132,17 +140,15 @@ function CommentEditor({
         id={id}
         aria-describedby={`${id}-words`}
         aria-invalid={overLimit || undefined}
-        rows={2}
+        rows={compact ? 1 : 2}
         placeholder={
-          parentId ? "Viết phản hồi của bạn…" : "Đăng câu trả lời của bạn…"
+          parentId ? "Viết phản hồi của bạn…" : compact ? "Viết bình luận…" : "Đăng câu trả lời của bạn…"
         }
         value={content}
         disabled={pending}
         onChange={(event) => setContent(event.target.value)}
       />
-      <p className="x-post-meta" id={`${id}-words`}>
-        {words}/{socialWordLimit} từ{overLimit && " · Bình luận vượt quá 500 từ."}
-      </p>
+      {!compact && counter}
       {media && (
         <div className="x-attachment-item">
           {imageUrl(media) && <img src={imageUrl(media)} alt="Ảnh bình luận" />}
@@ -182,6 +188,7 @@ function CommentEditor({
           <ImagePlus size={18} />
         </button>
         <div className="inline-actions">
+          {compact && counter}
           {onCancel && (
             <button
               className="button button-secondary"
@@ -204,7 +211,7 @@ function CommentEditor({
                 ? "Lưu bình luận"
                 : parentId
                   ? "Phản hồi"
-                  : "Trả lời"}
+                  : compact ? "Gửi" : "Trả lời"}
           </button>
         </div>
       </div>
@@ -442,70 +449,79 @@ function CommentThread({
 export function CommentSection({
   postId,
   targetType = "POST",
+  collapsible = false,
+  embedded = false,
 }: {
   postId: number;
   targetType?: DiscussionTarget;
+  collapsible?: boolean;
+  embedded?: boolean;
 }) {
   return (
     <TargetContext.Provider value={targetType}>
-      <DiscussionContent key={`${targetType}:${postId}`} postId={postId} />
+      <DiscussionContent key={`${targetType}:${postId}`} postId={postId} collapsible={collapsible} embedded={embedded} />
     </TargetContext.Provider>
   );
 }
 
-function DiscussionContent({ postId }: { postId: number }) {
+function DiscussionContent({ postId, collapsible, embedded }: { postId: number; collapsible: boolean; embedded: boolean }) {
+  const compact = collapsible || embedded;
   const targetType = useContext(TargetContext);
   const [sort, setSort] = useState("newest");
-  const query = useComments(postId, undefined, sort, true, targetType);
+  const [expanded, setExpanded] = useState(!collapsible);
+  const [opened, setOpened] = useState(!collapsible);
+  const region = useId();
+  const query = useComments(postId, undefined, sort, expanded, targetType);
 
-  return (
-    <section className="x-comments-section" aria-label="Bình luận">
-      <div className="x-comments-bar">
-        <h2>Thảo luận</h2>
-        <SelectMenu
-          variant="pill"
-          ariaLabel="Sắp xếp bình luận"
-          value={sort}
-          onChange={setSort}
-          options={[
-            { value: "newest", label: "Mới nhất" },
-            { value: "oldest", label: "Cũ nhất" },
-          ]}
-        />
-      </div>
-      <CommentEditor postId={postId} />
-      {query.isPending ? (
-        <Loading label="Đang tải bình luận…" />
-      ) : (
+  const sortControl = (
+    <SelectMenu
+      variant={compact ? "compact" : "pill"}
+      ariaLabel="Sắp xếp bình luận"
+      value={sort}
+      onChange={setSort}
+      options={[{ value: "newest", label: "Mới nhất" }, { value: "oldest", label: "Cũ nhất" }]}
+    />
+  );
+  const comments = opened && (
+    <>
+      <CommentEditor postId={postId} compact={compact} />
+      {query.isPending ? <Loading label="Đang tải bình luận…" /> : (
         <>
-          {!query.isError &&
-            !query.data?.pages.some((page) => page.items?.length) && (
-              <p className="x-post-meta" style={{ padding: "24px 16px" }}>
-                Chưa có bình luận
-              </p>
-            )}
-          {query.data?.pages
-            .flatMap((page) => page.items || [])
-            .map((comment, index) => (
-              <CommentThread
-                key={comment.comment_id || index}
-                comment={comment}
-                postId={postId}
-              />
-            ))}
-          {query.isError && (
-            <QueryError
-              error={query.error}
-              retry={() => void query.refetch()}
-            />
+          {!query.isError && !query.data?.pages.some((page) => page.items?.length) && (
+            <p className={compact ? "x-post-meta x-discussion-empty" : "x-post-meta"}
+              style={compact ? undefined : { padding: "24px 16px" }}>Chưa có bình luận</p>
           )}
-          <LoadMore
-            hasNext={!!query.hasNextPage}
-            pending={query.isFetchingNextPage}
-            load={() => void query.fetchNextPage()}
-          />
+          {query.data?.pages.flatMap((page) => page.items || []).map((comment, index) => (
+            <CommentThread key={comment.comment_id || index} comment={comment} postId={postId} />
+          ))}
+          {query.isError && <QueryError error={query.error} retry={() => void query.refetch()} />}
+          <LoadMore hasNext={!!query.hasNextPage} pending={query.isFetchingNextPage}
+            load={() => void query.fetchNextPage()} />
         </>
       )}
+    </>
+  );
+  return (
+    <section className="x-comments-section" aria-label={collapsible ? undefined : "Bình luận"}
+      aria-labelledby={collapsible ? `${region}-heading` : undefined}>
+      <div className="x-comments-bar">
+        {!embedded && <h2 id={collapsible ? `${region}-heading` : undefined}>Thảo luận</h2>}
+        {collapsible ? (
+          <div className="x-comments-header-actions">
+            {expanded && sortControl}
+            <button type="button" className="x-icon-btn x-discussion-collapse"
+              aria-expanded={expanded} aria-controls={region}
+              aria-label={expanded ? "Thu gọn thảo luận" : "Mở thảo luận"}
+              onClick={() => {
+                setOpened(true);
+                setExpanded(!expanded);
+              }}>
+              <ChevronDown size={17} aria-hidden="true" />
+            </button>
+          </div>
+        ) : sortControl}
+      </div>
+      {collapsible ? <div id={region} hidden={!expanded}>{comments}</div> : comments}
     </section>
   );
 }

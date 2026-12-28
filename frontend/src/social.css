@@ -830,11 +830,7 @@
   background: var(--x-bg);
   color: var(--x-text-muted);
 }
-.search-form-field:focus-within {
-  border-color: var(--x-accent);
-  box-shadow: inset 0 0 0 1px var(--x-accent);
-  color: var(--x-accent);
-}
+.search-form-field:focus-within { color: var(--x-accent); }
 .search-form-field > svg {
   flex-shrink: 0;
 }

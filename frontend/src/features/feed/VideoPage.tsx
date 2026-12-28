@@ -1,5 +1,5 @@
 import { useSubjects } from "../academic/api";
-import { SubjectSelect } from "../academic/components";
+import { AcademicPage, SubjectSelect } from "../academic/components";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { Link, useSearchParams } from "react-router";
@@ -42,21 +42,8 @@ export function VideoPage() {
       .filter((item) => validId(item.post_id)).map((item) => [item.post_id, item]),
   ).values()];
 
-  return (
-    <div className="x-feed-page">
-      <StickyHeader
-        title="Video bài giảng"
-        backTo="/question-bank"
-        rightAction={
-          me.data?.role === "LECTURER" ? (
-            <Link className="button button-primary" to="/posts/new?type=video">
-              <Plus size={16} />
-              <span>Đăng video</span>
-            </Link>
-          ) : undefined
-        }
-      />
-
+  const content = (
+    <>
       <div className="academic-filters">
         <SubjectSelect subjects={subjects.data} value={subject}
           onChange={(value) => setParams(value ? { subject_id: value } : {})} />
@@ -98,6 +85,20 @@ export function VideoPage() {
         pending={query.isFetchingNextPage}
         load={() => void query.fetchNextPage()}
       />
+    </>
+  );
+  if (me.data?.role === "STUDENT") {
+    return <AcademicPage className="learning-video-page">{content}</AcademicPage>;
+  }
+  return (
+    <div className="x-feed-page">
+      <StickyHeader title="Video bài giảng" backTo="/question-bank"
+        rightAction={me.data?.role === "LECTURER" ? (
+          <Link className="button button-primary" to="/posts/new?type=video">
+            <Plus size={16} /><span>Đăng video</span>
+          </Link>
+        ) : undefined} />
+      {content}
     </div>
   );
 }

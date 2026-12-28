@@ -1,28 +1,22 @@
-import { lazy, Suspense, useEffect, useState, type FormEvent } from "react";
+import { isAxiosError } from "axios";
+import { lazy, Suspense, useEffect, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { BookOpen, Clock, FileQuestion, FileText, Layers, Search, TrendingUp, Users, X } from "lucide-react";
 import { useSearchParams } from "react-router";
 import { ErrorNotice, Loading } from "../../components/Feedback";
 import { FieldFeedback } from "../../components/FieldFeedback";
-import { SearchForm } from "../../components/SearchForm";
-import {
-  EmptyState,
-  LoadMore,
-  QueryError,
-} from "../../components/SocialFeedback";
+import { EmptyState, LoadMore, QueryError } from "../../components/SocialFeedback";
 import { StickyHeader } from "../../components/ui/StickyHeader";
 import { TabBar } from "../../components/ui/TabBar";
-import { errorMessage } from "../../lib/api";
+import { errorMessage, isAccessDenied } from "../../lib/api";
+import { validId } from "../../lib/cursor";
 import { UserCard } from "../people/UserCard";
+import { usePost } from "../posts/api";
 import { PostCard } from "../posts/PostCard";
-import {
-  deleteSavedSearch,
-  getSavedSearches,
-  saveSearch,
-  searchTypes,
-  searchItems,
-  searchResultId,
-  useSearch,
-} from "./api";
+import type { PostSearchResultDto, UserSearchResultDto } from "../social/types";
+import { deleteSavedSearch, getSavedSearches, saveSearch, searchTypes, searchItems, searchResultId, useSearch } from "./api";
+import { visibleTrendingSearches } from "./trending";
+import "../../styles/explore.css";
 
 const AcademicSearchResult = lazy(() =>
   import("./AcademicSearchResult").then((module) => ({
@@ -38,236 +32,198 @@ const typeLabels = {
   SESSION: "Bộ câu hỏi",
   SUBJECT: "Môn học",
 };
+const typeIcons = { ALL: Search, USER: Users, POST: FileText, QUESTION: FileQuestion, SESSION: Layers, SUBJECT: BookOpen };
+const roleLabels = { STUDENT: "Sinh viên", LECTURER: "Giảng viên", ADMIN: "Quản trị viên" };
+const tabs = searchTypes.map(id => ({ id, label: typeLabels[id] }));
+
+function SearchPerson({ user, backTo }: { user: UserSearchResultDto; backTo: string }) {
+  const identity = [user.student_lecturer_code, user.role && roleLabels[user.role]].filter(Boolean).join(" · ");
+  return <UserCard person={user} backTo={backTo} subtitle={identity || user.school_faculty || user.bio} />;
+}
+
+function SearchPost({ result }: { result: PostSearchResultDto }) {
+  const post = usePost(result.post_id);
+  if (isAccessDenied(post.error) || (isAxiosError(post.error) && post.error.response?.status === 404)) {
+    return <p className="explore-post-unavailable">Bài viết này không còn khả dụng.</p>;
+  }
+  return <PostCard homeFeed post={post.data ?? {
+    post_id: result.post_id,
+    post_type: result.post_type,
+    content: result.content,
+    created_at: result.created_at,
+    react_count: result.react_count,
+    comment_count: result.comment_count,
+    media_urls: result.media_urls?.map(url => ({ url })),
+    author: {
+      user_id: result.author_id,
+      full_name: result.author_name,
+      avatar_url: result.author_avatar_url,
+      frame_url: result.author_frame_url,
+    },
+  }} />;
+}
 
 export function SearchPage() {
   const [params, setParams] = useSearchParams();
   const term = params.get("query") || "";
-  const type =
-    searchTypes.find((value) => value === params.get("type")) || "USER";
+  const type = searchTypes.find(value => value === params.get("type")) || "ALL";
   const [draft, setDraft] = useState(term);
   const [validation, setValidation] = useState("");
+  const searchInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     setDraft(term);
-    setValidation(
-      term.trim().length === 1 ? "Vui lòng nhập từ 2 ký tự trở lên." : "",
-    );
+    setValidation(term.trim().length === 1 ? "Vui lòng nhập từ 2 ký tự trở lên." : "");
   }, [term]);
 
   const trimmedTerm = term.trim();
-  const isTermTooShort = trimmedTerm.length === 1;
   const query = useSearch(term, type);
-  const saved = useQuery({
-    queryKey: ["saved-searches"],
-    queryFn: getSavedSearches,
-  });
+  const saved = useQuery({ queryKey: ["saved-searches"], queryFn: getSavedSearches, enabled: !trimmedTerm });
   const client = useQueryClient();
   const recordSearch = useMutation({
     mutationFn: saveSearch,
-    onSuccess: () =>
-      void client.invalidateQueries({ queryKey: ["saved-searches"] }),
+    onSuccess: () => void client.invalidateQueries({ queryKey: ["saved-searches"] }),
   });
   const removeSaved = useMutation({
     mutationFn: deleteSavedSearch,
-    onSuccess: () =>
-      void client.invalidateQueries({ queryKey: ["saved-searches"] }),
+    onSuccess: () => void client.invalidateQueries({ queryKey: ["saved-searches"] }),
   });
 
+  const recent = saved.data?.saved_searches?.filter(item => item.query_text?.trim()) ?? [];
+  const trending = visibleTrendingSearches(saved.data?.trending_searches);
   const items = searchItems(query.data?.pages);
   const groups = (type === "ALL" ? searchTypes.filter(kind => kind !== "ALL") : [type])
     .map(kind => ({ kind, items: items.filter(item => item.type === kind) }))
     .filter(group => group.items.length);
+  const total = query.data?.pages[0]?.total_hits;
   const backTo = params.size ? `/search?${params}` : "/search";
 
-  function submit(event: FormEvent) {
-    event.preventDefault();
-    const keyword = draft.trim();
+  function changeSearch(values: Record<string, string>) {
+    setParams(values, { state: { preserveMainFocus: true } });
+  }
+
+  function clearTerm() {
+    setDraft("");
+    setValidation("");
+    recordSearch.reset();
+    changeSearch({ type });
+    searchInput.current?.focus();
+  }
+
+  function runSearch(value: string, record = false) {
+    const keyword = value.trim();
     recordSearch.reset();
     if (!keyword) {
-      setValidation("");
+      clearTerm();
       return;
     }
     if (keyword.length < 2) {
       setValidation("Vui lòng nhập từ 2 ký tự trở lên.");
       return;
     }
+    setDraft(keyword);
     setValidation("");
-    setParams({ query: keyword, type });
-    recordSearch.mutate(keyword);
+    changeSearch({ query: keyword, type });
+    if (record) recordSearch.mutate(keyword);
   }
 
-  const tabs = searchTypes.map((value) => ({
-    id: value,
-    label: typeLabels[value],
-  }));
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    runSearch(draft, true);
+  }
 
   return (
-    <div className="x-feed-page">
-      <StickyHeader title="Khám phá &amp; Tìm kiếm">
-        <div className="x-search-header-box">
-          <SearchForm
-            label="Từ khóa tìm kiếm"
-            value={draft}
-            onChange={(value) => {
-              setDraft(value);
-              if (validation && (!value.trim() || value.trim().length >= 2)) {
-                setValidation("");
-              }
-            }}
-            onSubmit={submit}
-            placeholder="Nhập tên, chủ đề hoặc nội dung (tối thiểu 2 ký tự)…"
-            required
-          />
-          <FieldFeedback id="global-search-error" message={validation || undefined} />
-          {(draft || term) && (
-            <button type="button" className="text-button" onClick={() => {
-              setDraft("");
-              setValidation("");
-              recordSearch.reset();
-              setParams({ type });
-            }}>Xóa từ khóa</button>
-          )}
+    <div className="x-feed-page explore-page">
+      <StickyHeader title="Khám phá">
+        <div className="explore-search-header">
+          <form className="x-search-pill explore-search" role="search" aria-label="Tìm kiếm trên SNSQB" onSubmit={submit}>
+            <Search size={18} className="x-search-pill-icon" aria-hidden="true" />
+            <input ref={searchInput} type="search" name="query" aria-label="Từ khóa tìm kiếm"
+              data-global-search-input="true" autoComplete="off" value={draft}
+              aria-invalid={!!validation || undefined} aria-describedby={validation ? "global-search-error" : undefined}
+              onChange={event => {
+                const value = event.target.value;
+                if (!value && term) {
+                  clearTerm();
+                  return;
+                }
+                setDraft(value);
+                if (validation && value.trim().length !== 1) setValidation("");
+              }}
+              placeholder="Tìm kiếm trên SNSQB" />
+            {(draft || term) && <button type="button" className="x-icon-btn explore-clear" aria-label="Xóa từ khóa" onClick={clearTerm}>
+              <X size={17} aria-hidden="true" />
+            </button>}
+          </form>
+          {validation && <FieldFeedback id="global-search-error" message={validation} />}
         </div>
-        <TabBar
-          tabs={tabs}
-          activeId={type}
-          onChange={(nextType) =>
-            setParams({ ...(term ? { query: term } : {}), type: nextType })
-          }
-          ariaLabel="Loại kết quả tìm kiếm"
-        />
+        <TabBar tabs={tabs} activeId={type}
+          onChange={nextType => changeSearch({ ...(term ? { query: term } : {}), type: nextType })}
+          ariaLabel="Loại kết quả tìm kiếm" />
       </StickyHeader>
 
-      {recordSearch.isError && (
-        <p role="status" className="x-filter-hint">
-          Chưa lưu được lượt tìm kiếm này.
-        </p>
-      )}
+      {recordSearch.isError && <p role="status" className="x-filter-hint">Chưa lưu được lượt tìm kiếm này.</p>}
 
-      {!!saved.data?.saved_searches?.length && (
-        <section className="x-search-section">
-          <h2>Tìm kiếm gần đây</h2>
-          <div className="x-chip-wrap">
-            {saved.data.saved_searches.map((item) => (
-              <span key={item.saved_search_id} className="x-chip">
-                <button
-                  type="button"
-                  onClick={() =>
-                    item.query_text &&
-                    setParams({ query: item.query_text, type })
-                  }
-                >
-                  {item.query_text}
-                </button>
-                <button
-                  type="button"
-                  aria-label={`Xóa ${item.query_text} khỏi lịch sử`}
-                  disabled={removeSaved.isPending}
-                  onClick={() =>
-                    item.saved_search_id &&
-                    removeSaved.mutate(item.saved_search_id)
-                  }
-                >
-                  ×
-                </button>
-              </span>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {!!saved.data?.trending_searches?.length && (
-        <section className="x-search-section">
-          <h2>Đang được tìm kiếm</h2>
-          <div className="x-chip-wrap">
-            {saved.data.trending_searches.map((item) => (
-              <button
-                type="button"
-                key={item}
-                className="x-chip"
-                onClick={() => setParams({ query: item, type })}
-              >
-                {item}
-              </button>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {removeSaved.isError && (
-        <ErrorNotice message={errorMessage(removeSaved.error)} />
-      )}
-      {saved.isError && (
-        <QueryError error={saved.error} retry={() => void saved.refetch()} />
-      )}
-
-      {!trimmedTerm || isTermTooShort ? null : query.isPending ? (
-        <Loading label="Đang tìm kiếm…" />
-      ) : (
+      {!trimmedTerm ? (
         <>
-          <p className="x-search-summary">
-            Kết quả cho “{term}”
-            {query.data?.pages[0]?.total_hits !== undefined
-              ? ` · ${query.data.pages[0].total_hits} kết quả`
-              : ""}
-          </p>
-          {!items.length && !query.isError && (
-            <EmptyState title="Chưa tìm thấy kết quả" />
-          )}
-          {groups.map(group => (
-            <section key={group.kind} aria-label={typeLabels[group.kind]}>
-              {type === "ALL" && <h2 className="x-search-summary">{typeLabels[group.kind]}</h2>}
-              <div className={group.kind === "USER" ? "people-grid" : "x-post-list"}>
-                {group.items.map((item) =>
-                  item.type === "USER" && item.user ? (
-                    <UserCard
-                      key={`USER-${searchResultId(item)}`}
-                      person={item.user}
-                      backTo={backTo}
-                      subtitle={item.user.school_faculty || item.user.bio}
-                    />
-                  ) : item.type === "POST" && item.post ? (
-                    <PostCard
-                      key={`POST-${searchResultId(item)}`}
-                      post={{
-                        post_id: item.post.post_id,
-                        content: item.post.content,
-                        created_at: item.post.created_at,
-                        react_count: item.post.react_count,
-                        comment_count: item.post.comment_count,
-                        author: {
-                          full_name: item.post.author_name,
-                          avatar_url: item.post.author_avatar_url,
-                        },
-                      }}
-                    />
-                  ) : (
-                    <Suspense
-                      key={`${item.type}-${searchResultId(item)}`}
-                      fallback={<Loading label="Đang mở kết quả học tập…" />}
-                    >
+          {saved.isPending && <Loading label="Đang tải lịch sử tìm kiếm…" />}
+          {saved.isError && <QueryError error={saved.error} retry={() => void saved.refetch()} />}
+          {!!recent.length && <section className="explore-discovery" aria-labelledby="explore-recent">
+            <h2 id="explore-recent">Tìm kiếm gần đây</h2>
+            <ul>
+              {recent.map((item, index) => (
+                <li className="explore-keyword-row" key={item.saved_search_id ?? index}>
+                  <button type="button" className="explore-keyword" onClick={() => runSearch(item.query_text ?? "")}>
+                    <Clock size={18} aria-hidden="true" /><span>{item.query_text}</span>
+                  </button>
+                  {validId(item.saved_search_id) && <button type="button" className="x-icon-btn"
+                    aria-label={`Xóa ${item.query_text} khỏi lịch sử`} disabled={removeSaved.isPending}
+                    onClick={() => removeSaved.mutate(item.saved_search_id!)}>
+                    <X size={17} aria-hidden="true" />
+                  </button>}
+                </li>
+              ))}
+            </ul>
+            {removeSaved.isError && <ErrorNotice message={errorMessage(removeSaved.error)} />}
+          </section>}
+          {!!trending.length && <section className="explore-discovery" aria-labelledby="explore-trending">
+            <h2 id="explore-trending">Đang được tìm kiếm</h2>
+            <ul>
+              {trending.map(keyword => <li className="explore-keyword-row" key={keyword}>
+                <button type="button" className="explore-keyword" onClick={() => runSearch(keyword)}>
+                  <TrendingUp size={18} aria-hidden="true" /><span>{keyword}</span>
+                </button>
+              </li>)}
+            </ul>
+          </section>}
+        </>
+      ) : trimmedTerm.length < 2 ? null : query.isPending ? <Loading label="Đang tìm kiếm…" /> : (
+        <>
+          {query.data && <p className="x-search-summary">
+            Kết quả cho “{trimmedTerm}”{typeof total === "number" ? ` · ${total} kết quả` : ""}
+          </p>}
+          {!items.length && !query.isError && <EmptyState title="Chưa tìm thấy kết quả" />}
+          {groups.map(({ kind, items: results }) => {
+            const Icon = typeIcons[kind];
+            return (
+              <section key={kind} aria-label={typeLabels[kind]}>
+                {type === "ALL" && <h2 className="explore-result-kind"><Icon size={16} aria-hidden="true" />{typeLabels[kind]}</h2>}
+                <div className="x-post-list">
+                  {results.map(item => {
+                    const key = `${item.type}-${searchResultId(item)}`;
+                    if (item.type === "USER" && item.user) return <SearchPerson key={key} user={item.user} backTo={backTo} />;
+                    if (item.type === "POST" && item.post) return <SearchPost key={key} result={item.post} />;
+                    return <Suspense key={key} fallback={<Loading label="Đang mở kết quả học tập…" />}>
                       <AcademicSearchResult item={item} />
-                    </Suspense>
-                  ),
-                )}
-              </div>
-            </section>
-          ))}
-          {query.isError && (
-            <QueryError
-              error={query.error}
-              retry={() =>
-                void (query.isFetchNextPageError
-                  ? query.fetchNextPage()
-                  : query.refetch())
-              }
-            />
-          )}
-          <LoadMore
-            hasNext={!!query.hasNextPage}
-            pending={query.isFetchingNextPage}
-            load={() => void query.fetchNextPage()}
-          />
+                    </Suspense>;
+                  })}
+                </div>
+              </section>
+            );
+          })}
+          {query.isError && <QueryError error={query.error} retry={() =>
+            void (query.isFetchNextPageError ? query.fetchNextPage() : query.refetch())} />}
+          <LoadMore hasNext={!!query.hasNextPage} pending={query.isFetchingNextPage} load={() => void query.fetchNextPage()} />
         </>
       )}
     </div>
