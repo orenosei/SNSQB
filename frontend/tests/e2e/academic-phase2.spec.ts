@@ -111,6 +111,8 @@ for (const action of ["WITHDRAW", "REQUEST_REVIEW"] as const) {
 }
 
 test("lecturer creates and updates a course topic using the latest version", async ({ page }) => {
+  await page.route("**/api/v1/lecturer/course-classes/my-classes**", route =>
+    route.fulfill({ json: ok([{ subject_id: 10, subject_code: "DB", subject_name: "Cơ sở dữ liệu" }]) }));
   await page.route("**/api/v1/users/me", route =>
     route.fulfill({ json: ok({ ...profile, role: "LECTURER" }) }));
   await page.route("**/api/v1/subjects", route =>
@@ -124,21 +126,25 @@ test("lecturer creates and updates a course topic using the latest version", asy
     }
     if (route.request().method() === "PUT") {
       expect(route.request().url()).toMatch(/\/topics\/5$/);
-      expect(route.request().postDataJSON()).toEqual({ name: "Chỉ mục B-tree", active: true, version: 0 });
-      topic = { id: 5, name: "Chỉ mục B-tree", active: true, version: 1 };
+      expect(route.request().postDataJSON()).toEqual({ name: "Chỉ mục B-tree", active: false, version: 0 });
+      topic = { id: 5, name: "Chỉ mục B-tree", active: false, version: 1 };
       return route.fulfill({ json: ok(topic) });
     }
     return route.fulfill({ json: ok(topic ? [topic] : []) });
   });
   await signIn(page);
   await goTo(page, "/lecturer/topics");
-  await chooseOption(page, "Môn học", /Cơ sở dữ liệu/);
-  await page.getByRole("textbox", { name: "Tên chủ đề mới" }).fill("Chỉ mục");
+  await expect(page.locator(".subject-workspace")).toHaveCSS("display", "grid");
   await page.getByRole("button", { name: "Tạo chủ đề" }).click();
+  await page.getByRole("textbox", { name: "Tên chủ đề mới" }).fill("Chỉ mục");
+  await page.getByRole("form").getByRole("button", { name: "Tạo chủ đề" }).click();
+  await page.getByRole("button", { name: "Chỉnh sửa Chỉ mục" }).click();
+  await page.getByText("Đang hoạt động", { exact: true }).click();
+  await expect(page.getByRole("switch")).not.toBeChecked();
   const name = page.getByRole("textbox", { name: "Tên chủ đề", exact: true });
   await expect(name).toHaveValue("Chỉ mục");
   await name.fill("Chỉ mục B-tree");
   await page.getByRole("button", { name: "Lưu chủ đề" }).click();
   await expect.poll(() => topic?.version).toBe(1);
-  await expect(name).toHaveValue("Chỉ mục B-tree");
+  await expect(page.getByText("Chỉ mục B-tree", { exact: true })).toBeVisible();
 });

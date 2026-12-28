@@ -2,6 +2,21 @@ import { academicState, installAcademicMock } from "./academic-fixture";
 import { chooseOption, expect, ok, profile, signIn, test } from "./fixtures";
 import { goTo } from "./social-fixture";
 
+test("exam pie fills the full circle for mixed and single difficulty levels", async ({ page }) => {
+  await installAcademicMock(page, academicState(), "LECTURER");
+  await page.route("**/api/v1/lecturer/exams/my-exams**", route => route.fulfill({ json: ok({
+    items: [
+      { exam_id: 80, question_count: 20, statistic: { easy_count: 1, medium_count: 4, hard_count: 0, unclassified_count: 15 } },
+      { exam_id: 81, question_count: 10, statistic: { easy_count: 10 } },
+    ],
+  }) }));
+  await signIn(page);
+  await goTo(page, "/lecturer/exams");
+  const pies = page.locator(".exam-pie");
+  await expect(pies.first()).toHaveCSS("background-image", /conic-gradient.*5%.*25%.*100%/);
+  await expect(pies.last()).toHaveCSS("background-image", /conic-gradient.*100%/);
+});
+
 test("exam review opens in place and downloads the export in one click", async ({ page }) => {
   await installAcademicMock(page, academicState(), "LECTURER");
   await page.route("**/mock-export/**", route => route.fulfill({ contentType: "application/pdf", body: "%PDF-1.4" }));
@@ -30,7 +45,11 @@ test("exam cursor navigation preserves the selected subject and resets when it c
   });
   await signIn(page);
   await goTo(page, "/lecturer/exams?subject_id=10");
+  await expect(page.getByRole("button", { name: "Trang trước" })).toBeDisabled();
+  await expect(page.locator(".exam-pagination [aria-current]")).toHaveText("Trang 1");
   await page.getByRole("button", { name: "Trang sau" }).click();
+  await expect(page.locator(".exam-pagination [aria-current]")).toHaveText("Trang 2");
+  await expect(page.getByRole("button", { name: "Trang sau" })).toBeDisabled();
   await page.getByRole("button", { name: "Trang trước" }).click();
   await expect.poll(() => calls.some(query => {
     const p = new URLSearchParams(query);

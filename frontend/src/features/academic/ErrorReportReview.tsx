@@ -266,7 +266,6 @@ export function ErrorReportGroups() {
       {groups.error ? <QueryError error={groups.error} retry={() => void groups.refetch()} /> :
         groups.isPending ? <Loading label="Đang tải câu hỏi…" /> : <>
           {!groups.data.items?.length && <EmptyState title="Không có câu hỏi khớp bộ lọc" />}
-          <h2>Th?m ??nh b?o l?i</h2>
           <h2>Thẩm định báo lỗi</h2>
           <div className="moderation-card-list">
             {groups.data.items?.map(group => {

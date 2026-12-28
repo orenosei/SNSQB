@@ -720,15 +720,20 @@
   border-bottom: 1px solid var(--x-border);
   flex-wrap: wrap;
 }
-.exam-page .exam-list-footer { margin-inline: auto; border: 0; padding: 0; }
+.exam-page .exam-pagination { margin-inline: auto; flex-wrap: wrap; justify-content: center; gap: .5rem; }
+.exam-pagination [aria-current="page"] { font-weight: 600; font-variant-numeric: tabular-nums; }
 .exam-ui .exam-pie-layout {
+  --pie-easy: #109866;
+  --pie-medium: #d97706;
+  --pie-hard: #db3548;
+  --pie-unclassified: #94a3b8;
   display: flex;
   align-items: center;
   gap: 1.25rem;
   flex-wrap: wrap;
   padding-block: .5rem;
 }
-.exam-ui .exam-pie { width: 5rem; height: 5rem; flex: none; cursor: help; }
+.exam-ui .exam-pie { width: 5rem; height: 5rem; flex: none; border-radius: 50%; cursor: help; }
 .exam-ui .exam-pie-layout .exam-difficulty-legend {
   display: grid;
   flex: 1 1 9rem;
@@ -737,10 +742,10 @@
 }
 .exam-pie-layout .exam-difficulty-legend > div { justify-content: space-between; }
 .exam-pie-layout .exam-difficulty-legend dd { font-weight: 600; color: var(--x-text); }
-.exam-ui .exam-pie-layout [data-level="easy"] { --exam-level: #109866; }
-.exam-ui .exam-pie-layout [data-level="medium"] { --exam-level: #d97706; }
-.exam-ui .exam-pie-layout [data-level="hard"] { --exam-level: #db3548; }
-.exam-ui .exam-pie-layout [data-level="unclassified"] { --exam-level: #94a3b8; }
+.exam-ui .exam-pie-layout [data-level="easy"] { --exam-level: var(--pie-easy); }
+.exam-ui .exam-pie-layout [data-level="medium"] { --exam-level: var(--pie-medium); }
+.exam-ui .exam-pie-layout [data-level="hard"] { --exam-level: var(--pie-hard); }
+.exam-ui .exam-pie-layout [data-level="unclassified"] { --exam-level: var(--pie-unclassified); }
 .exam-ui .exam-pie-layout .exam-difficulty-legend span { background: var(--exam-level); }
 .teaching-dialog-content.exam-preview-dialog {
   width: min(48rem, 95vw);

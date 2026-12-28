@@ -1,10 +1,11 @@
 import { isAxiosError } from "axios";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router";
 import { BookOpen, Download, Layers, Pencil, Plus, Search } from "lucide-react";
 import { Button } from "@/components/teaching/ui/button";
-import { Checkbox } from "@/components/teaching/ui/checkbox";
+import { SwitchToggle } from "../../components/ui/SwitchToggle";
+import "../../styles/teaching-management.css";
 import { Input } from "@/components/teaching/ui/input";
 import { Tooltip } from "@/components/teaching/ui/tooltip";
 import { ErrorNotice, Loading } from "../../components/Feedback";
@@ -29,7 +30,6 @@ function TopicForm({ topic, pending, error, onSave, onCancel }: {
   const [name, setName] = useState(topic?.name || "");
   const [version, setVersion] = useState(topic?.version);
   const [active, setActive] = useState(topic?.active ?? true);
-  const activeId = useId();
   const changed = topic && topic.version !== version;
   return (
     <form className="topic-inline-editor" aria-label={topic?.name || "Tạo chủ đề"}
@@ -41,10 +41,7 @@ function TopicForm({ topic, pending, error, onSave, onCancel }: {
         {topic ? "Tên chủ đề" : "Tên chủ đề mới"}
         <Input autoFocus required maxLength={100} value={name} disabled={pending} onChange={event => setName(event.target.value)} />
       </label>
-      <label className="management-check" htmlFor={activeId}>
-        <Checkbox id={activeId} checked={active} disabled={pending} onCheckedChange={value => setActive(value === true)} />
-        Đang hoạt động
-      </label>
+      <SwitchToggle label="Đang hoạt động" checked={active} disabled={pending} onChange={setActive} />
       <div className="topic-inline-actions">
         <Button type="button" disabled={pending} onClick={onCancel}>Hủy</Button>
         <Button type="submit" variant="primary" disabled={pending || !!changed || !name.trim() || (name.trim() === topic?.name && active === topic?.active)}>

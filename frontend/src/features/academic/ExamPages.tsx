@@ -91,20 +91,19 @@ function DifficultyBreakdown({ statistic, questionCount }: {
   const counted = rows.reduce((sum, row) => sum + row.count, 0);
   const total = Math.max(questionCount ?? 0, counted);
   rows[3].count += total - counted;
+  let cumulative = 0;
+  const slices = rows.filter(row => row.count > 0).map(({ key, count }) => {
+    const start = 100 * cumulative / total;
+    cumulative += count;
+    const color = `var(--pie-${key})`;
+    return `${color} ${start}%, ${color} ${100 * cumulative / total}%`;
+  });
   const summary = rows.map(row => `${row.label}: ${row.count} câu`).join(" · ");
   return (
     <div className="exam-pie-layout">
       <Tooltip label={summary}>
-        <svg viewBox="0 0 100 100" className="exam-pie" tabIndex={0} role="img" aria-label={summary}>
-          <circle cx="50" cy="50" r="49" fill="var(--x-border)" />
-          {rows.map(({ key, count }, index) => {
-            if (!count) return null;
-            const preceding = rows.slice(0, index).reduce((sum, row) => sum + row.count, 0);
-            return <circle key={key} data-level={key} cx="50" cy="50" r="25" fill="none"
-              stroke="var(--exam-level)" strokeWidth="50" pathLength="100" transform="rotate(-90 50 50)"
-              strokeDasharray={`${100 * count / total} 100`} strokeDashoffset={-100 * preceding / total} />;
-          })}
-        </svg>
+        <span className="exam-pie" tabIndex={0} role="img" aria-label={summary}
+          style={{ background: total ? `conic-gradient(${slices.join(", ")})` : "var(--x-border)" }} />
       </Tooltip>
       <dl className="exam-difficulty-legend">
         {rows.map(({ key, label, count }) => (
@@ -130,8 +129,11 @@ export function ExamsPage() {
   const prev = pagination?.has_prev && validId(pagination.before) && pagination.before !== before ? pagination.before : undefined;
   const next = pagination?.has_next && validId(pagination.after) && pagination.after !== after ? pagination.after : undefined;
   const backTo = params.size ? `${examListPath}?${params}` : examListPath;
-  function changePage(direction: "before" | "after", cursor: number) {
-    setParams({ ...(subject ? { subject_id: subject } : {}), [direction]: String(cursor) });
+  const page = before || after ? routeId(params.get("page") || undefined) ?? (after ? 2 : 1) : 1;
+  function changePage(direction: "before" | "after", cursor?: number) {
+    if (!cursor) return;
+    const target = direction === "after" ? page + 1 : Math.max(1, page - 1);
+    setParams({ ...(subject ? { subject_id: subject } : {}), [direction]: String(cursor), page: String(target) });
   }
 
   return (
@@ -144,13 +146,11 @@ export function ExamsPage() {
         <div className="exam-list-toolbar">
           <SubjectSelect selectVariant="compact" subjects={subjects.data} value={subject}
             onChange={value => setParams(value ? { subject_id: value } : {})} />
-            {(prev || next) && <div className="exam-list-footer">
-
-              {(prev || next) && <nav className="exam-pagination" aria-label="Phân trang đề thi">
-                {prev && <Button onClick={() => changePage("before", prev)}>Trang trước</Button>}
-                {next && <Button onClick={() => changePage("after", next)}>Trang sau</Button>}
-              </nav>}
-            </div>}
+          <nav className="exam-pagination" aria-label="Phân trang đề thi">
+            <Button disabled={!prev} onClick={() => changePage("before", prev)}>Trang trước</Button>
+            <span aria-current="page" aria-live="polite">Trang {page}</span>
+            <Button disabled={!next} onClick={() => changePage("after", next)}>Trang sau</Button>
+          </nav>
         </div>
         {subjects.error && <QueryError error={subjects.error} retry={() => void subjects.refetch()} />}
         {query.isPending ? <Loading label="Đang tải đề thi…" /> : (
