@@ -43,8 +43,8 @@ for (const role of ["STUDENT", "LECTURER"] as const) {
 
     await goTo(page, "/posts/10");
     await expect(page.getByRole("link", { name: "Sửa bài viết" })).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Wow", exact: true, expanded: false }))
-      .toHaveAccessibleDescription("Tổng số cảm xúc 1");
+    await expect(page.getByRole("button", { name: "Thích", exact: true, pressed: false }))
+      .toHaveAccessibleDescription("Tổng lượt tương tác 1");
     const form = page.getByRole("form", { name: "Viết bình luận", exact: true });
     const comment = form.getByRole("textbox");
     const reply = form.getByRole("button", { name: "Trả lời", exact: true });

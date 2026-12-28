@@ -43,7 +43,7 @@ export function LikeButton({ postId, count, reacted, currentReaction }: {
         aria-describedby={totalCount === undefined ? undefined : countId}
         aria-disabled={mutation.isPending}
         onClick={() => { if (!mutation.isPending) mutation.mutate(); }}>
-        <ThumbsUp size={17} aria-hidden="true" />
+        <ThumbsUp size={17} aria-hidden="true" fill={liked ? "currentColor" : "none"} />
         {totalCount !== undefined && <>
           <span className="x-reaction-count" aria-hidden="true">{totalCount}</span>
           <span id={countId} className="sr-only">Tổng lượt tương tác {totalCount}</span>
