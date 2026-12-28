@@ -20,7 +20,7 @@ import { StickyHeader } from "../../components/ui/StickyHeader";
 import { TabBar } from "../../components/ui/TabBar";
 import type { Game1PredictionRequest, LeaderboardEntryDto, LeaderboardResponse, LeaderboardSearchResponse } from "../../lib/contracts/v2";
 import { api, ApiError, type ApiEnvelope, errorMessage, unwrap } from "../../lib/api";
-import { formatTime, nextCursor, routeId, validId } from "../../lib/cursor";
+import { nextCursor, routeId, validId } from "../../lib/cursor";
 import { useSubjects } from "../academic/api";
 import { MoreGames, challenges } from "./MoreGames";
 import { BadgeCollection } from "./BadgePages";
@@ -28,8 +28,8 @@ import { CosmeticsCollection } from "./CosmeticsPage";
 import { RewardResults } from "./RewardResults";
 import { useProfile } from "../profile/api";
 import type { UserBadgeResponseDto } from "../../lib/contracts/v2";
-import { readRewards } from "./api";
-import type { CursorPaginationDto } from "../social/types";
+import { readRewards, useRewardBalance } from "./api";
+import { ChallengeHistory, type Prediction } from "./ChallengeHistory";
 
 type CheckIn = {
   current_streak?: number;
@@ -53,67 +53,12 @@ type PredictionClass = {
 const maximumParticipants = 1_000_000;
 const validParticipantCount = (n: number) => Number.isInteger(n) && n >= 1 && n <= maximumParticipants;
 
-export type Prediction = {
-  prediction_id: number;
-  game_type?: string;
-  status?: string;
-  created_at?: string;
-  is_correct?: boolean;
-  target_date?: string;
-  resolved_at?: string;
-  target_id?: number;
-  prediction_data?: Record<string, unknown>;
-  actual_data?: Record<string, unknown>;
-};
-
-
-const gameNames: Record<string, string> = {
-  GAME_1_PARTICIPANTS: "Nộp bài ngày mai",
-  GAME_2_APPROVED_QUESTIONS: "Dự đoán số câu được duyệt",
-  GAME_3_AUTHOR_CONFIDENCE: "Độ tự tin của tác giả",
-  GAME_4_SUBJECT_BANK_SIZE: "Quy mô ngân hàng câu hỏi",
-  GAME_5_REPORT_ERROR: "Thợ săn lỗi",
-  GAME_6_LLM_IDENTIFICATION: "Phán đoán AI",
-};
-
-export function predictionOutcome(item: Prediction): { label: string; tone: string } {
-  if (item.status === "PENDING") return { label: "Đang chờ", tone: "status-pending" };
-  if (item.status !== "RESOLVED") return { label: "Chưa có trạng thái", tone: "status-unknown" };
-  if (item.game_type === "GAME_3_AUTHOR_CONFIDENCE") {
-    switch (item.actual_data?.outcome) {
-      case "WON": return { label: "Chính xác", tone: "status-approved" };
-      case "LOST": return { label: "Chưa chính xác", tone: "status-rejected" };
-      case "INSUFFICIENT_RATINGS": return { label: "Chưa đủ dữ liệu", tone: "status-unknown" };
-      default: return { label: "Đã có kết quả", tone: "status-unknown" };
-    }
-  }
-  if (item.is_correct === true) return { label: "Chính xác", tone: "status-approved" };
-  if (item.is_correct === false) return { label: "Chưa chính xác", tone: "status-rejected" };
-  return { label: "Đã có kết quả", tone: "status-unknown" };
-}
-
-function formatDateOnly(value?: string) {
-  if (!value) return "Chưa rõ";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  return new Intl.DateTimeFormat("vi-VN", {
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-    timeZone: "Asia/Ho_Chi_Minh",
-  }).format(date);
-}
-
 function RewardsSummaryStrip() {
   const checkIn = useQuery({
     queryKey: ["rewards", "/games/check-in"],
     queryFn: ({ signal }) => readRewards<CheckIn>("/games/check-in", signal),
   });
-  const shop = useQuery({
-    queryKey: ["rewards", "/cosmetics/shop", "summary"],
-    queryFn: ({ signal }) =>
-      readRewards<{ user_points?: number }>("/cosmetics/shop", signal, { limit: 1 }),
-  });
+  const shop = useRewardBalance();
   const myBadges = useQuery({
     queryKey: ["rewards", "/badges/me"],
     queryFn: ({ signal }) => readRewards<UserBadgeResponseDto[]>("/badges/me", signal),
@@ -327,7 +272,7 @@ function Leaderboard() {
     <>
       <div className="reward-toolbar">
       <SearchForm
-        compact searchInput aria-describedby={searchError ? "leaderboard-search-error" : undefined}
+        compact searchInput
         label="Tìm thành viên trong bảng xếp hạng"
         placeholder="Tìm theo tên hoặc mã người dùng"
         value={draft}
@@ -472,24 +417,6 @@ function Predictions() {
     queryKey,
     queryFn: ({ signal }) => readRewards<PredictionClass[]>(path, signal),
   });
-  const [params, setParams] = useSearchParams();
-  const before = routeId(params.get("before") || undefined);
-  const after = before ? undefined : routeId(params.get("after") || undefined);
-  const history = useQuery({
-    queryKey: ["rewards", "/games/my-predictions", before, after],
-    queryFn: ({ signal }) => readRewards<{ contents?: Prediction[]; pagination?: CursorPaginationDto }>(
-      "/games/my-predictions", signal, { before, after, limit: 20 },
-    ),
-  });
-  const entries = [...new Map((history.data?.contents || []).map((item) => [item.prediction_id, item])).values()];
-  const pagination = history.data?.pagination;
-  function changePage(direction: "before" | "after", cursor: number) {
-    const next = new URLSearchParams(params);
-    next.delete("before");
-    next.delete("after");
-    next.set(direction, String(cursor));
-    setParams(next);
-  }
   const selectedClass = classes.data?.find(
     (item) => item.course_class_id === routeId(selected),
   );
@@ -522,13 +449,14 @@ function Predictions() {
     validParticipantCount(predictedCount);
   return (
     <>
-      <section className="surface rewards-panel game-panel-stack">
+      <section className="surface rewards-panel game-panel-stack challenge-form-panel">
         <div>
-          <h2>Số sinh viên nộp bài ngày mai</h2>
-          <p className="x-post-meta">
-            Dự đoán số sinh viên sẽ đề xuất câu hỏi trong một lớp học phần. Đặt trước 22:00.
-            Kết quả được chốt từ 00:05 sau ngày dự đoán, theo giờ Việt Nam.
-          </p>
+          <p>Dự đoán số sinh viên sẽ nộp bộ câu hỏi trong lớp học phần.</p>
+          <div className="challenge-deadlines">
+            <span>Hạn gửi <strong>22:00 hôm nay</strong></span>
+            <span>Chốt từ <strong>00:05 sau ngày dự đoán</strong></span>
+            <small>Giờ Việt Nam</small>
+          </div>
         </div>
         {classes.isPending ? (
           <Loading label="Đang tải lớp học phần…" />
@@ -593,7 +521,7 @@ function Predictions() {
                 }}
               >
                 <label>
-                  Số sinh viên dự đoán ({selectedClass.class_code || selectedClass.subject_name})
+                  Số sinh viên dự đoán
                   <input
                     type="number"
                     min="1"
@@ -611,8 +539,6 @@ function Predictions() {
                   {prediction.isPending ? "Đang gửi…" : "Gửi dự đoán"}
                 </button>
               </form>
-            ) : !classes.data.every((item) => item.already_predicted) ? (
-              <p className="x-post-meta">Chọn một lớp học phần bên trên để đặt dự đoán.</p>
             ) : null}
           </>
         )}
@@ -621,91 +547,96 @@ function Predictions() {
           <ErrorNotice message={errorMessage(prediction.error)} />
         )}
       </section>
-      <div className="game-section-head">
-        <div>
-          <h2 className="rewards-section-title">Lịch sử dự đoán</h2>
-          <p className="x-post-meta">Ngày đặt và ngày dự đoán của Game 1 hiển thị theo giờ Việt Nam.</p>
-        </div>
-        <button
-          type="button"
-          className="button button-secondary"
-          disabled={history.isFetching}
-          onClick={() => void history.refetch()}
-        >
-          {history.isFetching ? "Đang tải…" : "Làm mới"}
-        </button>
-      </div>
-      {history.isPending && <Loading label="Đang tải lịch sử dự đoán…" />}
-      {history.isError && <QueryError error={history.error} retry={() => void history.refetch()} />}
-      {history.isSuccess && !entries.length && <EmptyState title="Bạn chưa có lượt dự đoán nào" />}
-        {!!entries.length && (
-          <ul className="surface rewards-list">
-            {entries.map((item) => {
-              const outcome = predictionOutcome(item);
-              return (
-                <li key={item.prediction_id} className="rewards-row">
-                  <div>
-                    <strong>
-                      {gameNames[item.game_type || ""] || "Dự đoán"}
-                    </strong>
-                    <div className="muted">
-                      Đặt lúc {formatTime(item.created_at)}
-                      {item.resolved_at ? ` · Chốt lúc ${formatTime(item.resolved_at)}` : ""}
-                    </div>
-                    {item.target_date && (
-                      <div className="muted">Dự đoán cho ngày {formatDateOnly(item.target_date)}</div>
-                    )}
-                  </div>
-                  <span className={`academic-badge rewards-end ${outcome.tone}`}>
-                    {outcome.label}
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      <div className="inline-actions">
-        {pagination?.has_prev && validId(pagination.before) && pagination.before !== before && (
-          <button type="button" className="button button-secondary" onClick={() => changePage("before", pagination.before!)}>Trang trước</button>
-        )}
-        {pagination?.has_next && validId(pagination.after) && pagination.after !== after && (
-          <button type="button" className="button button-secondary" onClick={() => changePage("after", pagination.after!)}>Trang sau</button>
-        )}
-      </div>
     </>
   );
 }
 
 const tabs = [
-  ["check-in", "Điểm danh"],
-  ["leaderboard", "Xếp hạng"],
-  ["predictions", "Dự đoán"],
-  ["games", "Minigame"],
-  ["error-reports", "Báo lỗi của tôi"],
-] as const;
+  { id: "overview", label: "Tổng quan", icon: LayoutDashboard },
+  { id: "leaderboard", label: "Xếp hạng", icon: Trophy },
+  { id: "challenges", label: "Thử thách", icon: Target },
+  { id: "badges", label: "Huy hiệu", icon: Award },
+  { id: "shop", label: "Cửa hàng", icon: ShoppingBag },
+];
+const legacyGames = new Set(challenges.map(item => item.id));
+
+export function LegacyRewardsPage({ section }: { section: "badges" | "shop" }) {
+  const [params] = useSearchParams();
+  const next = new URLSearchParams(params);
+  const previous = next.get("tab");
+  next.set("tab", section);
+  if (section === "badges") next.set("view", previous === "mine" ? "mine" : "catalog");
+  if (section === "shop" && previous === "inventory") next.set("view", "inventory");
+  const { hash } = useLocation();
+  return <Navigate replace to={`/rewards?${next}${hash}`} />;
+}
 
 export function RewardsPage() {
   const [params] = useSearchParams();
-  const active =
-    tabs.find(([id]) => id === params.get("tab"))?.[0] || "check-in";
+  const location = useLocation();
+  const requested = params.get("tab");
+  const oldGame = requested === "predictions" || requested === "games";
+  const active = oldGame ? "challenges" : tabs.find(tab => tab.id === requested)?.id || "overview";
+  const legacyGame = requested === "predictions" ? "participants" : requested === "games" ? "approved-questions" : undefined;
+  const game = params.get("game") || legacyGame;
+  const challenge = challenges.find(item => item.id === game);
+  const history = params.get("view") === "history" || (requested === "predictions" && (params.has("before") || params.has("after")));
+  if (requested === "error-reports") {
+    const next = new URLSearchParams(params);
+    next.set("tab", "error-reports");
+    return <Navigate replace to={`/submissions?${next}${location.hash}`} />;
+  }
+  if (oldGame || requested === "check-in") {
+    const next = new URLSearchParams(params);
+    next.set("tab", active);
+    if (history) next.set("view", "history");
+    if (game && legacyGames.has(game)) next.set("game", game);
+    return <Navigate replace to={`/rewards?${next}${location.hash}`} />;
+  }
+
   return (
-    <div className="x-feed-page">
-      <StickyHeader title="Hoạt động &amp; Thành tích">
-        <RewardsTabs tabs={tabs} active={active} href="/rewards" />
+    <div className="academic-page learning-page learning-set-page rewards-workspace">
+      <StickyHeader title="Thành tích">
+        <TabBar tabs={tabs.map(({ id, label, icon: Icon }) => ({
+          id, label, icon: <Icon size={17} aria-hidden="true" />, to: id === "overview" ? "/rewards" : `/rewards?tab=${id}`,
+        }))} activeId={active} ariaLabel="Không gian thành tích" />
       </StickyHeader>
-      <div className="x-rewards-body rewards-page">
-        <RewardsSummaryStrip />
-        {active === "check-in" ? (
-          <CheckInPanel />
-        ) : active === "leaderboard" ? (
-          <Leaderboard />
-        ) : active === "predictions" ? (
-          <Predictions />
-        ) : active === "error-reports" ? (
-          <MyErrorReports />
-        ) : (
-          <MoreGames />
-        )}
+      <div className="learning-workspace-body">
+        <div className="learning-workspace-main rewards-page">
+          {active === "overview" && <><RewardsSummaryStrip /><CheckInPanel /></>}
+          {active === "leaderboard" && <Leaderboard />}
+          {active === "badges" && <BadgeCollection />}
+          {active === "shop" && <CosmeticsCollection />}
+          {active === "challenges" && (
+            <>
+              <div className="game-section-head">
+                {history || challenge
+                  ? <Link className="button button-secondary" to="/rewards?tab=challenges"><ArrowLeft size={17} aria-hidden="true" /> Tất cả thử thách</Link>
+                  : <h2>Thử thách</h2>}
+                {!history && <Link className="button button-secondary" to="/rewards?tab=challenges&view=history"><History size={17} aria-hidden="true" /> Lịch sử</Link>}
+              </div>
+              {history ? <ChallengeHistory /> : challenge ? (
+                <>
+                  <div className="challenge-detail-heading" data-reward-tone={challenge.tone}>
+                    <span className="reward-icon"><challenge.icon size={22} aria-hidden="true" /></span>
+                    <h2>{challenge.label}</h2>
+                  </div>
+                  {challenge.id === "participants" ? <Predictions /> : <MoreGames key={challenge.id} game={challenge.id} />}
+                </>
+              ) : (
+                <div className="game-hub-grid">
+                  {challenges.map(({ id, label, reward, icon: Icon, tone, action }) => (
+                    <Link className="game-hub-card" key={id} data-reward-tone={tone} to={`/rewards?tab=challenges&game=${id}`}>
+                      <span className="reward-icon"><Icon size={22} aria-hidden="true" /></span>
+                      <span className="game-hub-copy"><strong>{label}</strong><small>{reward}</small></span>
+                      <span className="game-hub-action">{action}</span>
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </>
+          )}
+        </div>
       </div>
     </div>
   );

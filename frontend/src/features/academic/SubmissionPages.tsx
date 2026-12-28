@@ -12,6 +12,8 @@ import {
   QueryError,
 } from "../../components/SocialFeedback";
 import { OverflowActions } from "../../components/ui/OverflowActions";
+import { TabBar } from "../../components/ui/TabBar";
+import { MyErrorReports } from "./ErrorReportReview";
 import { SelectMenu } from "../../components/ui/SelectMenu";
 import { errorMessage } from "../../lib/api";
 import { formatTime, routeId, validId } from "../../lib/cursor";
@@ -45,6 +47,28 @@ function submissionContext(session: SubmissionSessionSummaryDto) {
 
 export function SubmissionsPage() {
   const student = useProfile().data?.role === "STUDENT";
+  const [params] = useSearchParams();
+  const reports = student && params.get("tab") === "error-reports";
+  const collections = new URLSearchParams(params);
+  collections.delete("tab");
+  const reportsParams = new URLSearchParams(collections);
+  reportsParams.set("tab", "error-reports");
+  return (
+    <AcademicPage tabsOnly className={student ? "learning-set-page learning-submissions" : undefined}>
+      {student && (
+        <div className="learning-contribution-tabs">
+          <TabBar variant="segmented" ariaLabel="Đóng góp của tôi" activeId={reports ? "reports" : "collections"} tabs={[
+            { id: "collections", label: "Bộ câu hỏi", to: collections.size ? `/submissions?${collections}` : "/submissions" },
+            { id: "reports", label: "Báo lỗi của tôi", to: `/submissions?${reportsParams}` },
+          ]} />
+        </div>
+      )}
+      {reports ? <div className="learning-contribution-reports"><MyErrorReports /></div> : <SubmissionCollections student={student} />}
+    </AcademicPage>
+  );
+}
+
+function SubmissionCollections({ student }: { student: boolean }) {
   const [params, setParams] = useSearchParams();
   const subject = params.get("subject") || "";
   const status = params.get("status") || "";
@@ -76,7 +100,7 @@ export function SubmissionsPage() {
   }
 
   return (
-    <AcademicPage tabsOnly className={student ? "learning-set-page learning-submissions" : undefined}>
+    <>
       <div className={student ? "x-academic-toolbar learning-practice-toolbar" : "x-academic-toolbar"}>
         {student && <SearchForm compact searchInput maxLength={200} label="Tìm bộ câu hỏi đã đóng góp"
           placeholder="Tên bộ, mã bộ hoặc môn học" value={draft} onChange={setDraft}
@@ -191,7 +215,7 @@ export function SubmissionsPage() {
       {!student && <p className="academic-help">
         Chỉ bộ câu hỏi đang chờ duyệt mới được chỉnh sửa hoặc xóa.
       </p>}
-    </AcademicPage>
+    </>
   );
 }
 export function SubmissionDetailPage() {

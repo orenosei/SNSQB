@@ -345,10 +345,9 @@ export function MyErrorReports() {
       {!reports.data.items?.length && (
         <EmptyState
           title="Bạn chưa gửi báo lỗi câu hỏi nào"
-          description="Khi phát hiện sai sót trong lúc luyện tập, hãy báo lỗi để giảng viên kiểm tra và nhận thưởng."
           action={
             <Link className="button button-primary" to="/practice-catalog">
-              Mở kho luyện tập
+              Luyện tập câu hỏi
             </Link>
           }
         />
@@ -358,7 +357,7 @@ export function MyErrorReports() {
           <article key={item.question_id ?? index} className="x-report-item">
             <div className="x-report-item-header">
               <p className="x-question-set-meta">
-                {[item.subject_name, item.submitted_at && formatTime(item.submitted_at)].filter(Boolean).join(" · ")}
+                {[item.question_id && `Câu #${item.question_id}`, item.subject_name, item.submitted_at && formatTime(item.submitted_at)].filter(Boolean).join(" · ")}
               </p>
               <span
                 className={`academic-badge ${

@@ -1,17 +1,20 @@
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router";
-import { Image } from "lucide-react";
-import { imageUrl } from "../../components/Avatar";
+import { Coins, Image } from "lucide-react";
+import { Avatar, imageUrl } from "../../components/Avatar";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { ErrorNotice } from "../../components/Feedback";
 import { SelectMenu } from "../../components/ui/SelectMenu";
-import { StickyHeader } from "../../components/ui/StickyHeader";
+import { TabBar } from "../../components/ui/TabBar";
+import { Modal } from "../../components/Modal";
+import { useProfile } from "../profile/api";
 import { api, type ApiEnvelope, errorMessage, unwrap } from "../../lib/api";
 import { formatTime, validId } from "../../lib/cursor";
 import type { CursorPaginationDto } from "../social/types";
 import { useRewardsPages } from "./api";
-import { RewardResults, RewardsTabs } from "./RewardsPages";
+import { RewardResults } from "./RewardResults";
+import { useRewardBalance } from "./api";
 
 type CosmeticType = "AVATAR_FRAME" | "CHAT_BUBBLE";
 type Item = {
@@ -53,6 +56,10 @@ const rarities: Record<string, string> = {
 
 function CosmeticCatalog({ inventory }: { inventory: boolean }) {
   const [type, setType] = useState("");
+  const [sort, setSort] = useState("");
+  const [preview, setPreview] = useState<Item>();
+  const profile = useProfile().data;
+  const balance = useRewardBalance(inventory);
   const [buying, setBuying] = useState<Item>();
   const [unequipping, setUnequipping] = useState<Item>();
   const client = useQueryClient();
@@ -60,10 +67,11 @@ function CosmeticCatalog({ inventory }: { inventory: boolean }) {
   const inventoryPath = "/cosmetics/my-inventory";
   const query = useRewardsPages<ShopPage & InventoryPage>(
     inventory ? inventoryPath : shopPath,
-    { type: type || undefined },
+    { type: type || undefined, sort_by: inventory ? undefined : sort || undefined },
   );
   const pages = query.data?.pages || [];
   const first = pages[0];
+  const points = inventory ? balance.data?.user_points : first?.user_points;
   const items = pages.flatMap(
     (page) => (inventory ? page.inventory : page.items) || [],
   );
@@ -100,46 +108,38 @@ function CosmeticCatalog({ inventory }: { inventory: boolean }) {
   });
   return (
     <>
-      <div className="rewards-filter" style={{ display: "flex", alignItems: "center", gap: 10 }}>
-        <span>Loại vật phẩm</span>
+      <div className="reward-toolbar">
         <SelectMenu
-          variant="pill"
+          variant="compact"
           ariaLabel="Loại vật phẩm"
           value={type}
           disabled={change.isPending}
           onChange={setType}
           options={[
-            { value: "", label: "Tất cả" },
+            { value: "", label: "Mọi loại vật phẩm" },
             ...Object.entries(typeNames).map(([key, name]) => ({
               value: key,
               label: name,
             })),
           ]}
         />
+        {!inventory && <SelectMenu variant="compact" ariaLabel="Sắp xếp vật phẩm" value={sort}
+          onChange={setSort} disabled={change.isPending}
+          options={[
+            { value: "", label: "Mới nhất" }, { value: "PRICE_ASC", label: "Giá thấp đến cao" },
+            { value: "PRICE_DESC", label: "Giá cao đến thấp" }, { value: "RARITY", label: "Độ hiếm" },
+          ]} />}
+        {points != null && <span className="reward-balance"><Coins size={18} aria-hidden="true" /> <strong>{points}</strong> xu SQB</span>}
       </div>
-      {inventory
-        ? first && (
-            <section className="surface rewards-panel">
-              <h2>Bộ sưu tập</h2>
-              {first.summary?.total_unlocked != null && (
-                <p>{first.summary.total_unlocked} vật phẩm đã mở khóa</p>
-              )}
-              {first.summary?.collection_completion_percent != null && (
-                <p>Đã sưu tập {first.summary.collection_completion_percent}%</p>
-              )}
-              {Object.entries(typeNames).map(([slot, label]) => (
-                <p key={slot}>
-                  {label} ·{" "}
-                  {first.currently_equipped?.[slot]?.name || "Mặc định"}
-                </p>
-              ))}
-            </section>
-          )
-        : first?.user_points != null && (
-            <p className="surface rewards-panel">
-              Số dư <strong>{first.user_points} xu</strong>
-            </p>
-          )}
+      {inventory && first && (
+        <div className="surface reward-equipped">
+          {first.summary?.total_unlocked != null && <strong>{first.summary.total_unlocked} vật phẩm</strong>}
+          {first.summary?.collection_completion_percent != null && <span>Đã sưu tập {first.summary.collection_completion_percent}%</span>}
+          {Object.entries(typeNames).map(([slot, label]) => (
+            <span key={slot}>{label} · {first.currently_equipped?.[slot]?.name || "Mặc định"}</span>
+          ))}
+        </div>
+      )}
       {change.isSuccess && (
         <p role="status">
           {change.variables?.action === "buy"
@@ -161,7 +161,7 @@ function CosmeticCatalog({ inventory }: { inventory: boolean }) {
         }
       >
         {!!items.length && (
-          <div className="rewards-grid">
+          <div className="rewards-grid reward-shop-grid">
             {items.map((item) => {
               const image = imageUrl(item.asset_url);
               const equipped =
@@ -183,7 +183,7 @@ function CosmeticCatalog({ inventory }: { inventory: boolean }) {
                   className="surface rewards-panel cosmetic-card"
                   key={item.cosmetic_id}
                 >
-                  <div className="cosmetic-preview">
+                  <button type="button" className="cosmetic-preview" aria-label={`Xem trước ${item.name || "vật phẩm"}`} onClick={() => setPreview(item)}>
                     {image ? (
                       <img
                         src={image}
@@ -194,7 +194,7 @@ function CosmeticCatalog({ inventory }: { inventory: boolean }) {
                     ) : (
                       <Image size={32} aria-hidden="true" />
                     )}
-                  </div>
+                  </button>
                   <h2>{item.name || "Vật phẩm"}</h2>
                   <p className="muted">
                     {[
@@ -211,6 +211,7 @@ function CosmeticCatalog({ inventory }: { inventory: boolean }) {
                       {formatTime(item.available_until)}
                     </p>
                   )}
+                  {!inventory && item.price != null && <strong className="reward-item-price"><Coins size={16} aria-hidden="true" /> {item.price} xu</strong>}
                   {inventory ? (
                     <button
                       className="button button-secondary"
@@ -244,7 +245,7 @@ function CosmeticCatalog({ inventory }: { inventory: boolean }) {
                           ? "Đã hết hạn"
                           : item.price == null
                             ? "Chưa có giá"
-                            : `Mua · ${item.price} xu`}
+                            : "Mua"}
                     </button>
                   )}
                 </article>
@@ -253,6 +254,18 @@ function CosmeticCatalog({ inventory }: { inventory: boolean }) {
           </div>
         )}
       </RewardResults>
+      {preview && (
+        <Modal title={preview.name || "Xem trước vật phẩm"} onClose={() => setPreview(undefined)}>
+          <div className="reward-preview-dialog">
+            {preview.type === "AVATAR_FRAME" ? (
+              <Avatar name={profile?.full_name} url={profile?.avatar_url} frame={preview.asset_url} large />
+            ) : imageUrl(preview.asset_url) ? (
+              <img src={imageUrl(preview.asset_url)} alt={preview.name || "Vật phẩm"} />
+            ) : <Image size={32} aria-hidden="true" />}
+          </div>
+          {preview.description && <p>{preview.description}</p>}
+        </Modal>
+      )}
       {buying && (
         <ConfirmDialog
           title="Mua vật phẩm"
@@ -284,24 +297,16 @@ function CosmeticCatalog({ inventory }: { inventory: boolean }) {
   );
 }
 
-export function CosmeticsPage() {
+export function CosmeticsCollection() {
   const [params] = useSearchParams();
-  const inventory = params.get("tab") === "inventory";
+  const inventory = params.get("view") === "inventory";
   return (
-    <div className="x-feed-page">
-      <StickyHeader title="Vật phẩm trang trí" backTo="/rewards">
-        <RewardsTabs
-          tabs={[
-            ["shop", "Cửa hàng"],
-            ["inventory", "Kho của tôi"],
-          ]}
-          active={inventory ? "inventory" : "shop"}
-          href="/cosmetics"
-        />
-      </StickyHeader>
-      <div className="x-rewards-body rewards-page">
-        <CosmeticCatalog key={String(inventory)} inventory={inventory} />
-      </div>
-    </div>
+    <>
+      <TabBar variant="segmented" ariaLabel="Cửa hàng và tủ đồ" activeId={inventory ? "inventory" : "shop"} tabs={[
+        { id: "shop", label: "Cửa hàng", to: "/rewards?tab=shop" },
+        { id: "inventory", label: "Tủ đồ", to: "/rewards?tab=shop&view=inventory" },
+      ]} />
+      <CosmeticCatalog key={String(inventory)} inventory={inventory} />
+    </>
   );
 }

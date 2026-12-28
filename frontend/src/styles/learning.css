@@ -645,3 +645,13 @@
     grid-row: 1;
   }
 }
+
+.learning-contribution-tabs,
+.learning-contribution-reports {
+  padding: var(--space-4) var(--space-5);
+}
+.learning-contribution-tabs { padding-bottom: 0; }
+@media (max-width: 40rem) {
+  .learning-contribution-tabs,
+  .learning-contribution-reports { padding-inline: var(--space-3); }
+}

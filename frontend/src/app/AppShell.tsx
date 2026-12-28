@@ -2,7 +2,6 @@ import * as AccountMenu from "@radix-ui/react-dropdown-menu";
 import { Suspense, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { onlineManager, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  Award,
   Bell,
   BookOpen,
   ClipboardCheck,
@@ -19,7 +18,6 @@ import {
   School,
   Search,
   Settings,
-  ShoppingBag,
   Sun,
   Trophy,
   UserRound,
@@ -74,9 +72,7 @@ const drawerTeaching = [
 
 const drawerAccount = [
   { label: "Hồ sơ cá nhân", icon: UserRound, to: "/me", end: true },
-  { label: "Hoạt động & Thành tích", icon: Trophy, to: "/rewards" },
-  { label: "Huy hiệu", icon: Award, to: "/badges" },
-  { label: "Vật phẩm trang trí", icon: ShoppingBag, to: "/cosmetics" },
+  { label: "Thành tích", icon: Trophy, to: "/rewards" },
   { label: "Thiết bị đăng nhập", icon: Monitor, to: "/settings/devices" },
   { label: "Cài đặt thông báo", icon: Settings, to: "/settings/notifications" },
 ];
@@ -326,43 +322,6 @@ export function AppShell() {
 
                 {moreOpen && (
                   <div className="x-popover-menu" role="menu" aria-label="Tùy chọn mở rộng">
-                    <Link
-                      to="/videos"
-                      role="menuitem"
-                      className="x-popover-item"
-                      onClick={() => setMoreOpen(false)}
-                    >
-                      <Video size={18} />
-                      <span>Video bài giảng</span>
-                    </Link>
-                    <Link
-                      to="/submissions"
-                      role="menuitem"
-                      className="x-popover-item"
-                      onClick={() => setMoreOpen(false)}
-                    >
-                      <GraduationCap size={18} />
-                      <span>Bộ câu hỏi của tôi</span>
-                    </Link>
-                    <Link
-                      to="/badges"
-                      role="menuitem"
-                      className="x-popover-item"
-                      onClick={() => setMoreOpen(false)}
-                    >
-                      <Award size={18} />
-                      <span>Huy hiệu</span>
-                    </Link>
-                    <Link
-                      to="/cosmetics"
-                      role="menuitem"
-                      className="x-popover-item"
-                      onClick={() => setMoreOpen(false)}
-                    >
-                      <ShoppingBag size={18} />
-                      <span>Cửa hàng trang bị</span>
-                    </Link>
-                    <div className="x-popover-divider" />
                     <Link
                       to="/settings/notifications"
                       role="menuitem"

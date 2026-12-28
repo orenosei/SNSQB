@@ -8,28 +8,28 @@ test("only the selected link tab is highlighted in rewards, cosmetics and badges
   await page.route("**/api/v1/subjects", (route) => route.fulfill({ json: ok([]) }));
   await signIn(page);
 
-  const tabs = page.getByRole("tablist", { name: "Các mục trên trang" });
-  const highlighted = tabs.locator(".x-tab-indicator:visible");
-  for (const [path, defaultTab, nextTab] of [
-    ["/rewards", "Điểm danh", "Xếp hạng"],
-    ["/cosmetics", "Cửa hàng", "Kho của tôi"],
-    ["/badges", "Danh mục", "Huy hiệu của tôi"],
+  for (const [path, tablist, defaultTab, nextTab] of [
+    ["/rewards", "Không gian thành tích", "Tổng quan", "Xếp hạng"],
+    ["/cosmetics", "Cửa hàng và tủ đồ", "Cửa hàng", "Tủ đồ"],
+    ["/badges", "Bộ sưu tập huy hiệu", "Danh mục", "Của tôi"],
   ]) {
     await goTo(page, path);
+    const tabs = page.getByRole("tablist", { name: tablist });
+    const selected = tabs.locator(".x-tab-active");
     const initial = tabs.getByRole("link", { name: defaultTab, exact: true });
     const next = tabs.getByRole("link", { name: nextTab, exact: true });
-    await expect(highlighted).toHaveCount(1);
+    await expect(selected).toHaveCount(1);
     await expect(initial).toHaveAttribute("aria-current", "page");
-    await expect(initial.locator(".x-tab-indicator")).toBeVisible();
+    await expect(initial).toHaveClass(/x-tab-active/);
 
     await next.click();
-    await expect(highlighted).toHaveCount(1);
+    await expect(selected).toHaveCount(1);
     await expect(next).toHaveAttribute("aria-current", "page");
-    await expect(next.locator(".x-tab-indicator")).toBeVisible();
+    await expect(next).toHaveClass(/x-tab-active/);
     await expect(initial).not.toHaveAttribute("aria-current", "page");
     await page.goBack();
     await expect(initial).toHaveAttribute("aria-current", "page");
-    await expect(highlighted).toHaveCount(1);
+    await expect(selected).toHaveCount(1);
   }
 });
 

@@ -187,7 +187,7 @@ export function ProfilePage() {
               <strong>{valueOrEmpty(profile.following_count)}</strong> đang theo
               dõi
             </Link>
-            <Link to="/badges?tab=mine">
+            <Link to="/rewards?tab=badges">
               <strong>{valueOrEmpty(profile.badges_count)}</strong> huy hiệu
             </Link>
           </div>

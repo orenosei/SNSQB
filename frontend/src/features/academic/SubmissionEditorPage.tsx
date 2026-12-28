@@ -499,7 +499,7 @@ function SubmissionForm({
           {validId(createdWithoutGame2) ? (
             <div className="game-panel-stack">
               <p className="notice notice-success" role="status">
-                Bộ câu hỏi đã được gửi thành công (#{createdWithoutGame2}), nhưng chưa thể gửi dự đoán Game 2.
+                Bộ câu hỏi đã được gửi thành công (#{createdWithoutGame2}), nhưng chưa thể gửi dự đoán số câu được duyệt.
               </p>
               {game2Error && <ErrorNotice message={game2Error} />}
               <div className="form-actions">

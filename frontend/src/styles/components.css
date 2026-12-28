@@ -122,6 +122,29 @@
   display: block;
 }
 
+.x-tabs.x-tabs-segmented {
+  display: inline-flex;
+  align-items: stretch;
+  justify-self: start;
+  width: fit-content;
+  max-width: 100%;
+  padding: 3px;
+  gap: 2px;
+  border-radius: var(--x-radius-control);
+  background: var(--x-surface-input);
+}
+.x-tabs-segmented .x-tab {
+  flex: 1 0 auto;
+  height: 34px;
+  padding-inline: var(--space-3);
+  border-radius: calc(var(--x-radius-control) - 3px);
+}
+.x-tabs-segmented .x-tab-active {
+  background: var(--x-bg);
+  color: var(--x-text);
+  box-shadow: 0 0 0 1px var(--x-border);
+}
+
 /* Buttons & Icon Buttons */
 .x-icon-btn {
   display: inline-flex;
